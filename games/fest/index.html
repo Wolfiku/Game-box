@@ -219,12 +219,10 @@
     <!-- Start Menu -->
     <div id="start-screen" class="screen active">
         <h1>1 Month<br>Game Fest</h1>
-        <div id="user-greeting" style="color: #ff4757;">Prüfe Account...</div>
         <p>1 Monat GameBox. Weiche den Bällen aus. Je länger du überlebst, desto schwieriger wird es!</p>
         
         <div class="btn-group">
-            <button id="btn-play" disabled>Laden...</button>
-            <button id="btn-lb" class="sec">Rangliste</button>
+            <button id="btn-play">Spielen</button>
             <button id="btn-info" class="sec">Informationen</button>
         </div>
     </div>
@@ -283,184 +281,19 @@
     </div>
 
 <script>
-    // --- GAMEBOX BACKEND INTEGRATION ---
-    const GB_API = 'https://gameboxsaves.db.scoodol.de';
-    const GAME_ID = '1monthfest';
-    const BOARD_KEY = 'survival';
-
-    let globalUsername = 'Gast';
-    let gbAuthPromise = null;
-
-    // Funktion um den Username vom Parent iframe zu lesen
-    const parentDbGet = key => new Promise(res => {
-        const id = 'gbg_' + Math.random().toString(36).slice(2);
-        const h = e => {
-            if (e.data && e.data.__gbRes === id) {
-                window.removeEventListener('message', h);
-                res(e.data.value);
-            }
-        };
-        window.addEventListener('message', h);
-        window.parent.postMessage({ __gbGet: key, __gbReqId: id }, '*');
-        setTimeout(() => { window.removeEventListener('message', h); res(null); }, 1500);
-    });
-
-    async function gbAuth() {
-        if(gbAuthPromise) return gbAuthPromise;
-        gbAuthPromise = (async () => {
-            try {
-                const [account_id, account_key, console_key, username] = await Promise.all([
-                    parentDbGet('account_id'), parentDbGet('account_key'),
-                    parentDbGet('console_key'), parentDbGet('account_username')
-                ]);
-                
-                let finalConsoleKey = console_key;
-                
-                // Fallback Registrierung (Wird im Hintergrund gemacht, 
-                // aber der Nutzer bleibt als 'Gast' eingestuft, wenn er keinen Account hat)
-                if (!account_id && !finalConsoleKey) {
-                    let localKey = localStorage.getItem('1month_console_key_normal');
-                    if(localKey) {
-                        finalConsoleKey = localKey;
-                    } else {
-                        const res = await fetch(GB_API + '/api/console/register', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ label: '1MonthFest-Normal' })
-                        });
-                        if (res.ok) {
-                            const data = await res.json();
-                            finalConsoleKey = data.console_key;
-                            localStorage.setItem('1month_console_key_normal', finalConsoleKey);
-                        }
-                    }
-                }
-
-                globalUsername = username || 'Gast';
-                
-                const btnPlay = document.getElementById('btn-play');
-                const userGreeting = document.getElementById('user-greeting');
-                
-                if (globalUsername === 'Gast') {
-                    userGreeting.innerText = `Bitte melde dich bei GameBox an!`;
-                    userGreeting.style.color = 'var(--danger)';
-                    btnPlay.disabled = true;
-                    btnPlay.innerText = 'Anmeldung nötig';
-                } else {
-                    userGreeting.innerText = `Eingeloggt als: ${globalUsername}`;
-                    userGreeting.style.color = 'var(--accent2)';
-                    btnPlay.disabled = false;
-                    btnPlay.innerText = 'Spielen';
-                }
-
-                return { account_id, account_key, console_key: finalConsoleKey, username: globalUsername };
-            } catch (e) {
-                globalUsername = 'Gast';
-                document.getElementById('user-greeting').innerText = `Fehler beim Account abrufen.`;
-                document.getElementById('user-greeting').style.color = 'var(--danger)';
-                document.getElementById('btn-play').disabled = true;
-                document.getElementById('btn-play').innerText = 'Anmeldung nötig';
-                return { username: 'Gast' };
-            }
-        })();
-        return gbAuthPromise;
-    }
-
-    async function gbEnsureBoard() {
-        try {
-            await fetch(GB_API + '/api/leaderboard/create', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    game_id: GAME_ID, 
-                    board_key: BOARD_KEY, 
-                    label: 'Survival Time (ms)', 
-                    sort_order: 'DESC' 
-                })
-            });
-        } catch (e) {}
-    }
-
-    async function submitScore(scoreMs) {
-        document.getElementById('go-status').innerText = "Speichere Score...";
-        const auth = await gbAuth();
-        
-        // Wenn der Nutzer ein Gast ist, wird der Score nicht gespeichert.
-        if (auth.username === 'Gast') {
-            document.getElementById('go-status').innerText = "Gast-Score wird nicht gespeichert.";
-            return;
-        }
-
-        let body = {
-            game_id: GAME_ID,
-            board_key: BOARD_KEY,
-            score: Math.floor(scoreMs),
-            username: auth.username
-        };
-
-        if (auth.account_id && auth.account_key) {
-            body.account_id = auth.account_id;
-            body.account_key = auth.account_key;
-        } else if (auth.console_key) {
-            body.console_key = auth.console_key;
+    function submitScore(scoreMs) {
+        const prev = parseInt(localStorage.getItem('fest_best_cs') || '0', 10);
+        const cur = Math.floor(scoreMs);
+        if (cur > prev) {
+            localStorage.setItem('fest_best_cs', String(cur));
+            document.getElementById('go-status').innerText = "Neue Bestzeit: " + (cur / 100).toFixed(2) + " s";
         } else {
-            document.getElementById('go-status').innerText = "Fehler: Keine Identität gefunden.";
-            return;
-        }
-        
-        try {
-            const res = await fetch(GB_API + '/api/leaderboard/submit', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
-            if(res.ok) {
-                document.getElementById('go-status').innerText = "Score erfolgreich gespeichert.";
-            } else {
-                document.getElementById('go-status').innerText = "Fehler beim Speichern.";
-            }
-        } catch (e) {
-            document.getElementById('go-status').innerText = "Offline - Score nicht gespeichert.";
+            document.getElementById('go-status').innerText = "Bestzeit: " + (prev / 100).toFixed(2) + " s";
         }
     }
-
-    async function loadLeaderboard() {
-        const list = document.getElementById('lb-content');
-        list.innerHTML = '<div style="text-align:center; padding: 20px;">Lade Rangliste...</div>';
-        
-        try {
-            const res = await fetch(GB_API + `/api/leaderboard/${GAME_ID}/${BOARD_KEY}/top?limit=15`);
-            if (!res.ok) throw new Error();
-            const data = await res.json();
-            
-            if (!data.entries || data.entries.length === 0) {
-                list.innerHTML = '<div style="text-align:center; padding: 20px;">Noch keine Einträge.</div>';
-                return;
-            }
-            
-            list.innerHTML = data.entries.map((e, i) => {
-                let timeStr = (e.score / 100).toFixed(2) + ' s';
-                return `<div class="lb-entry">
-                    <div class="lb-rank">#${i + 1}</div>
-                    <div class="lb-name">${e.username}</div>
-                    <div class="lb-score">${timeStr}</div>
-                </div>`;
-            }).join('');
-            
-        } catch (e) {
-            list.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--danger);">Verbindung fehlgeschlagen.</div>';
-        }
-    }
-
-    gbAuth().then(gbEnsureBoard);
 
     // --- UI LOGIC ---
     function showScreen(id) {
-        // Play Button Klick als Gast blockieren
-        if (id === 'game' && globalUsername === 'Gast') {
-            alert('Bitte melde dich bei GameBox an, um am GameFest teilzunehmen!');
-            return;
-        }
-
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById('game-container').style.display = 'none';
         
@@ -469,13 +302,11 @@
             startGame();
         } else {
             document.getElementById(id).classList.add('active');
-            if (id === 'lb-screen') loadLeaderboard();
         }
     }
 
     document.getElementById('btn-play').onclick = () => showScreen('game');
     document.getElementById('btn-restart').onclick = () => showScreen('game');
-    document.getElementById('btn-lb').onclick = () => showScreen('lb-screen');
     document.getElementById('btn-info').onclick = () => showScreen('info-screen');
 
     // --- COUNTDOWN LOGIC ---

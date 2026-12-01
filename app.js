@@ -181,16 +181,17 @@ document.getElementById('upd-later').addEventListener('click', async () => {
   document.getElementById('update-overlay').classList.remove('show');
   _dialogShown = false;
 });
+const hadSwController = Boolean(navigator.serviceWorker?.controller);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', e => {
-    if (e.data?.type === 'SW_UPDATED') showUpdateDialog();
+    if (e.data?.type === 'SW_UPDATED' && hadSwController) showUpdateDialog();
   });
   navigator.serviceWorker.ready.then(reg => {
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       if (!nw) return;
       nw.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateDialog();
+        if (nw.state === 'installed' && hadSwController && navigator.serviceWorker.controller) showUpdateDialog();
       });
     });
     setInterval(() => reg.update(), 5 * 60 * 1000);
@@ -209,13 +210,7 @@ function applyTheme(dark) {
 }
 function runLoader(then) {
   show('screen-loading');
-  const bar = document.getElementById('load-bar');
-  const t0  = performance.now();
-  (function tick(now) {
-    const pct = Math.min(100, (now - t0) / 30);
-    bar.style.width = pct + '%';
-    pct < 100 ? requestAnimationFrame(tick) : setTimeout(then, 120);
-  })(t0);
+  setTimeout(then, 2000);
 }
 
 // ── Setup Error Helper ────────────────────────────────────────────────────────
@@ -408,45 +403,384 @@ async function loadGames() {
     return (await r.json()).games || [];
   } catch { return []; }
 }
-function renderGames(games) {
-  const grid = document.getElementById('game-grid');
-  grid.innerHTML = '';
-  if (!games.length) {
-    grid.innerHTML = `<div class="no-games">
-      <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 10v4M6 12h4"/></svg>
-      <br>No games yet.<br><small>Add entries to games/gamelist.json</small>
-    </div>`;
-    return;
+let _fsAction = null;
+
+function openCardFullscreen({ bgSrc, isSettings, iconHtml, title, desc, startLabel, onStart }) {
+  const fs = document.getElementById('card-fullscreen');
+  const bg = document.getElementById('fs-bg');
+  if (bgSrc) {
+    bg.src = bgSrc;
+    bg.style.display = 'block';
+  } else {
+    bg.removeAttribute('src');
+    bg.style.display = 'none';
   }
-  games.forEach(game => {
-    const card = document.createElement('div');
-    card.className = 'game-card';
-    const hasPatch = game.patchlogs && game.patchlogs.length > 0;
-    card.innerHTML = `
-      <img class="game-icon" src="${BASE}${game.icon}" alt="${game.name}"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
-      <div class="game-icon-fallback" style="display:none">
-        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
-      </div>
-      <div class="game-name">${game.name}</div>
-      ${hasPatch ? `<div class="game-version">${game.patchlogs[0].version}</div>` : ''}
+  fs.classList.toggle('settings-card-bg', Boolean(isSettings));
+  document.getElementById('fs-icon-wrap').innerHTML = iconHtml;
+  document.getElementById('fs-title').textContent = title;
+  document.getElementById('fs-desc').textContent = desc || '';
+  const playSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+  document.getElementById('fs-start-btn').innerHTML = `${playSvg} ${startLabel || 'Start'}`;
+  _fsAction = onStart;
+  fs.classList.add('show');
+  fs.setAttribute('aria-hidden', 'false');
+}
+
+function closeCardFullscreen() {
+  const fs = document.getElementById('card-fullscreen');
+  fs.classList.remove('show');
+  fs.setAttribute('aria-hidden', 'true');
+  _fsAction = null;
+}
+
+document.getElementById('fs-close-btn').addEventListener('click', closeCardFullscreen);
+document.getElementById('fs-start-btn').addEventListener('click', async () => {
+  const action = _fsAction;
+  closeCardFullscreen();
+  if (action) await action();
+});
+
+function updateHomeClock() {
+  const el = document.getElementById('home-clock');
+  if (!el) return;
+  const now = new Date();
+  el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+updateHomeClock();
+setInterval(updateHomeClock, 15000);
+
+document.getElementById('btn-top-settings').addEventListener('click', async () => {
+  await updateSettingsAccountUI();
+  document.getElementById('settings-overlay').classList.add('show');
+});
+document.getElementById('btn-top-brush').addEventListener('click', () => {
+  document.getElementById('brush-overlay').classList.add('show');
+});
+document.getElementById('close-brush-btn').addEventListener('click', () => {
+  document.getElementById('brush-overlay').classList.remove('show');
+});
+document.getElementById('brush-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
+});
+document.getElementById('btn-top-action').addEventListener('click', () => {
+  document.getElementById('action-overlay').classList.add('show');
+});
+document.getElementById('close-action-btn').addEventListener('click', () => {
+  document.getElementById('action-overlay').classList.remove('show');
+});
+document.getElementById('action-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
+});
+
+function openArchiveOverlay() {
+  const overlay = document.getElementById('archive-overlay');
+  overlay.classList.add('show');
+  overlay.setAttribute('aria-hidden', 'false');
+}
+
+function closeArchiveOverlay() {
+  const overlay = document.getElementById('archive-overlay');
+  overlay.classList.remove('show');
+  overlay.setAttribute('aria-hidden', 'true');
+}
+
+document.getElementById('close-archive-btn').addEventListener('click', closeArchiveOverlay);
+document.getElementById('archive-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeArchiveOverlay();
+});
+
+function openAllGamesOverlay() {
+  const overlay = document.getElementById('all-games-overlay');
+  overlay.classList.add('show');
+  overlay.setAttribute('aria-hidden', 'false');
+}
+
+function closeAllGamesOverlay() {
+  const overlay = document.getElementById('all-games-overlay');
+  overlay.classList.remove('show');
+  overlay.setAttribute('aria-hidden', 'true');
+}
+
+document.getElementById('btn-all-games').addEventListener('click', openAllGamesOverlay);
+document.getElementById('close-all-games-btn').addEventListener('click', closeAllGamesOverlay);
+document.getElementById('all-games-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeAllGamesOverlay();
+});
+
+// Hoch-Scrollen / Hoch-Swipen auf der Startseite öffnet "Alle Games"
+(() => {
+  const startPage = document.getElementById('home-page-start');
+  let touchStartY = null;
+  let touchStartX = null;
+  startPage.addEventListener('wheel', e => {
+    if (e.deltaY > 24 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) openAllGamesOverlay();
+  }, { passive: true });
+  startPage.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      touchStartY = e.touches[0].clientY;
+      touchStartX = e.touches[0].clientX;
+    }
+  }, { passive: true });
+  startPage.addEventListener('touchend', e => {
+    if (touchStartY === null || !e.changedTouches.length) return;
+    const dy = touchStartY - e.changedTouches[0].clientY;
+    const dx = Math.abs(touchStartX - e.changedTouches[0].clientX);
+    if (dy > 48 && dy > dx) openAllGamesOverlay();
+    touchStartY = null;
+    touchStartX = null;
+  }, { passive: true });
+})();
+
+// Flüssige Parallax- & Tiefen-Animation beim Swipen zwischen Startseite und Kachel-Menü
+(() => {
+  const pager = document.getElementById('home-pager');
+  const startBg = document.getElementById('home-bg');
+  const startScrim = document.getElementById('home-scrim');
+  const promo = document.querySelector('#home-page-start .promo-widget');
+  const bottom = document.querySelector('#home-page-start .start-bottom');
+  const carousel = document.getElementById('game-grid');
+  const dots = document.getElementById('home-dots');
+
+  function updatePagerTransition() {
+    const w = pager.clientWidth || 1;
+    const p = Math.max(0, Math.min(1, pager.scrollLeft / w));
+    if (startBg) {
+      startBg.style.opacity = String(Math.max(0, 1 - p));
+      startBg.style.transform = `scale(${(1.02 + p * 0.06).toFixed(3)})`;
+    }
+    if (startScrim) {
+      startScrim.style.opacity = String(Math.max(0, 1 - p));
+    }
+    if (promo) {
+      promo.style.opacity = String(Math.max(0, 1 - p * 1.45));
+      promo.style.transform = `translate3d(${(-p * 28).toFixed(1)}px, 0, 0)`;
+    }
+    if (bottom) {
+      bottom.style.opacity = String(Math.max(0, 1 - p * 1.45));
+      bottom.style.transform = `translate3d(0, ${(p * 20).toFixed(1)}px, 0)`;
+    }
+    if (carousel) {
+      carousel.style.opacity = String(p);
+      carousel.style.transform = `scale(${(0.94 + p * 0.06).toFixed(3)})`;
+    }
+    if (dots) dots.style.opacity = String(p);
+  }
+  pager.addEventListener('scroll', updatePagerTransition, { passive: true });
+  window.addEventListener('resize', updatePagerTransition, { passive: true });
+  updatePagerTransition();
+})();
+
+function renderGames(games) {
+  const dock = document.getElementById('home-dock');
+  if (dock) {
+    dock.innerHTML = '';
+    games.slice(0, 4).forEach(game => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dock-item';
+      btn.title = game.name;
+      btn.setAttribute('aria-label', game.name);
+      btn.innerHTML = `<img src="${BASE}${game.icon}" alt="${game.name}"/>`;
+      btn.addEventListener('click', () => launchGame(game));
+      dock.appendChild(btn);
+    });
+    const divider = document.createElement('div');
+    divider.className = 'dock-divider';
+    dock.appendChild(divider);
+
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'dock-item dock-settings-btn';
+    settingsBtn.title = 'Settings';
+    settingsBtn.setAttribute('aria-label', 'Settings');
+    settingsBtn.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
     `;
-    card.addEventListener('click', () => launchGame(game));
+    settingsBtn.addEventListener('click', async () => {
+      await updateSettingsAccountUI();
+      document.getElementById('settings-overlay').classList.add('show');
+    });
+    dock.appendChild(settingsBtn);
+  }
+
+  const allGamesGrid = document.getElementById('all-games-grid');
+  if (allGamesGrid) {
+    allGamesGrid.innerHTML = '';
+    games.forEach(game => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'app-icon-tile';
+      tile.innerHTML = `
+        <div class="app-icon-box">
+          <img src="${BASE}${game.icon}" alt="${game.name}"/>
+        </div>
+        <span class="app-icon-label">${game.name}</span>
+      `;
+      tile.addEventListener('click', () => {
+        closeAllGamesOverlay();
+        launchGame(game);
+      });
+      allGamesGrid.appendChild(tile);
+    });
+  }
+
+  const grid = document.getElementById('game-grid');
+  const dotsWrap = document.getElementById('home-dots');
+  grid.innerHTML = '';
+  if (dotsWrap) dotsWrap.innerHTML = '';
+
+  games.forEach(game => {
+    const card = document.createElement('article');
+    card.className = 'showcase-card';
+    const hasPatch = game.patchlogs && game.patchlogs.length > 0;
+    const bgSrc = game.screenshot ? `${BASE}${game.screenshot}` : `${BASE}${game.icon}`;
+    const iconHtml = `
+      <img class="showcase-icon" src="${BASE}${game.icon}" alt="${game.name}"
+           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="showcase-icon-fallback" style="display:none">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
+      </div>
+    `;
+    card.innerHTML = `
+      <img class="showcase-bg" src="${bgSrc}" alt="${game.name} Screenshot" loading="lazy"/>
+      <div class="showcase-scrim"></div>
+      ${hasPatch ? `<button class="showcase-badge" type="button" title="Patch Notes">v${game.patchlogs[0].version}</button>` : ''}
+      <div class="showcase-icon-wrap">${iconHtml}</div>
+      <div class="showcase-footer">
+        <h2 class="showcase-title">${game.name}</h2>
+        <p class="showcase-desc">${game.description || ''}</p>
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      openCardFullscreen({
+        bgSrc,
+        isSettings: false,
+        iconHtml,
+        title: game.name,
+        desc: game.description || '',
+        startLabel: 'Start',
+        onStart: () => launchGame(game)
+      });
+    });
     if (hasPatch) {
-      let pressTimer;
-      card.addEventListener('contextmenu', e => { e.preventDefault(); openPatchlog(game); });
-      card.addEventListener('touchstart', () => { pressTimer = setTimeout(() => openPatchlog(game), 500); }, { passive: true });
-      card.addEventListener('touchend',   () => clearTimeout(pressTimer));
-      card.addEventListener('touchmove',  () => clearTimeout(pressTimer));
-      const info = document.createElement('button');
-      info.className = 'game-info-btn';
-      info.title = 'Patch Notes';
-      info.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-      info.addEventListener('click', e => { e.stopPropagation(); openPatchlog(game); });
-      card.appendChild(info);
+      card.querySelector('.showcase-badge').addEventListener('click', e => {
+        e.stopPropagation();
+        openPatchlog(game);
+      });
     }
     grid.appendChild(card);
   });
+
+  const archiveGames = [
+    { name: 'Tic Tac Toe', desc: 'Klassisches 3×3-Duell', icon: 'games/tto/icon.jpeg', path: 'games/tto/index.html' },
+    { name: 'Breakout 404', desc: 'Arcade-Brick-Breaker', icon: 'games/breakout-404/icon.png', path: 'games/breakout-404/index.html' },
+    { name: 'One Month Game Fest', desc: 'Survival-Event ohne Account', icon: 'games/fest/icon.jpeg', path: 'games/fest/index.html' }
+  ];
+  const archiveList = document.getElementById('archive-list');
+  if (archiveList) {
+    archiveList.innerHTML = '';
+    archiveGames.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'archive-item';
+      btn.innerHTML = `
+        <img class="archive-item-icon" src="${BASE}${item.icon}" alt="${item.name}"/>
+        <div class="archive-item-copy">
+          <strong>${item.name}</strong>
+          <span>${item.desc}</span>
+        </div>
+        <span class="archive-item-play">Start</span>
+      `;
+      btn.addEventListener('click', () => {
+        closeArchiveOverlay();
+        launchGame(item);
+      });
+      archiveList.appendChild(btn);
+    });
+  }
+
+  const archiveIconHtml = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="4" width="20" height="5" rx="1.5"/>
+      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/>
+      <path d="M10 13h4"/>
+    </svg>
+  `;
+  const archiveTile = document.createElement('article');
+  archiveTile.className = 'showcase-card';
+  archiveTile.innerHTML = `
+    <img class="showcase-bg" src="${BASE}assets/archive-bg.jpg" alt="Archive"/>
+    <div class="showcase-scrim"></div>
+    <div class="showcase-icon-wrap">${archiveIconHtml}</div>
+    <div class="showcase-footer">
+      <h2 class="showcase-title">Archive</h2>
+      <p class="showcase-desc">Tic Tac Toe, Breakout 404 und One Month Game Fest.</p>
+    </div>
+  `;
+  archiveTile.addEventListener('click', openArchiveOverlay);
+  grid.appendChild(archiveTile);
+
+  const settingsIconHtml = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  `;
+  const settingsTile = document.createElement('article');
+  settingsTile.className = 'showcase-card settings-card';
+  settingsTile.innerHTML = `
+    <div class="showcase-scrim"></div>
+    <div class="showcase-icon-wrap">${settingsIconHtml}</div>
+    <div class="showcase-footer">
+      <h2 class="showcase-title">Settings</h2>
+      <p class="showcase-desc">Erscheinungsbild, Profil, Konsole und Account verwalten.</p>
+    </div>
+  `;
+  settingsTile.addEventListener('click', () => {
+    openCardFullscreen({
+      bgSrc: null,
+      isSettings: true,
+      iconHtml: settingsIconHtml,
+      title: 'Settings',
+      desc: 'Erscheinungsbild, Profil, Konsole und Account verwalten.',
+      startLabel: 'Start',
+      onStart: async () => {
+        await updateSettingsAccountUI();
+        document.getElementById('settings-overlay').classList.add('show');
+      }
+    });
+  });
+  grid.appendChild(settingsTile);
+
+  const cards = Array.from(grid.querySelectorAll('.showcase-card'));
+  if (dotsWrap && cards.length) {
+    cards.forEach((c, idx) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'home-dot' + (idx === 0 ? ' active' : '');
+      dot.setAttribute('aria-label', `Karte ${idx + 1}`);
+      dot.addEventListener('click', () => {
+        c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+      dotsWrap.appendChild(dot);
+    });
+
+    const syncDots = () => {
+      const center = grid.scrollLeft + grid.clientWidth / 2;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      cards.forEach((c, idx) => {
+        const cCenter = c.offsetLeft + c.offsetWidth / 2;
+        const dist = Math.abs(cCenter - center);
+        if (dist < bestDist) { bestDist = dist; bestIdx = idx; }
+      });
+      dotsWrap.querySelectorAll('.home-dot').forEach((d, idx) => d.classList.toggle('active', idx === bestIdx));
+    };
+    grid.addEventListener('scroll', syncDots, { passive: true });
+  }
 }
 function openPatchlog(game) {
   const overlay = document.getElementById('patchlog-overlay');
@@ -492,7 +826,7 @@ document.getElementById('confirm-close').addEventListener('click', () => {
 });
 
 // ── Settings ──────────────────────────────────────────────────────────────────
-document.getElementById('open-settings-btn').addEventListener('click', async () => {
+document.getElementById('open-settings-btn')?.addEventListener('click', async () => {
   await updateSettingsAccountUI();
   document.getElementById('settings-overlay').classList.add('show');
 });
@@ -507,26 +841,82 @@ document.getElementById('home-theme-checkbox').addEventListener('change', async 
   await dbSet('theme', e.target.checked ? 'dark' : 'light');
 });
 document.getElementById('setup-theme-checkbox').addEventListener('change', e => applyTheme(e.target.checked));
-document.querySelectorAll('.os-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.os-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    ['android','ios','desktop'].forEach(os => {
-      const el = document.getElementById('os-steps-' + os);
-      if (el) el.style.display = os === btn.dataset.os ? 'flex' : 'none';
-    });
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+function selectHelpOS(os) {
+  document.querySelectorAll('.os-tab').forEach(b => b.classList.toggle('active', b.dataset.os === os));
+  ['ios', 'android', 'desktop'].forEach(k => {
+    const el = document.getElementById('os-steps-' + k);
+    if (el) el.style.display = k === os ? 'flex' : 'none';
   });
+}
+
+function openHelpOverlay(defaultOS) {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const os = defaultOS || (isIOS ? 'ios' : isAndroid ? 'android' : 'desktop');
+  selectHelpOS(os);
+  const overlay = document.getElementById('nopwa-help-overlay');
+  overlay.classList.add('show');
+  overlay.setAttribute('aria-hidden', 'false');
+}
+
+function closeHelpOverlay() {
+  const overlay = document.getElementById('nopwa-help-overlay');
+  overlay.classList.remove('show');
+  overlay.setAttribute('aria-hidden', 'true');
+}
+
+document.querySelectorAll('.os-tab').forEach(btn => {
+  btn.addEventListener('click', () => selectHelpOS(btn.dataset.os));
+});
+document.getElementById('btn-pwa-help').addEventListener('click', () => openHelpOverlay());
+document.getElementById('btn-pwa-help-close').addEventListener('click', closeHelpOverlay);
+document.getElementById('nopwa-help-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeHelpOverlay();
+});
+document.getElementById('btn-pwa-install').addEventListener('click', async () => {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    return;
+  }
+  openHelpOverlay();
 });
 
 // ── Home ──────────────────────────────────────────────────────────────────────
 async function goHome(displayName, consoleName) {
-  document.getElementById('home-meta-label').textContent = displayName + '  \u00b7  ' + consoleName;
+  const metaEl = document.getElementById('home-meta-label');
+  if (metaEl) metaEl.textContent = displayName + '  \u00b7  ' + consoleName;
   document.getElementById('settings-profile-label').textContent = displayName;
   document.getElementById('settings-console-label').textContent = consoleName;
   const games = await loadGames();
   renderGames(games);
+  const pager = document.getElementById('home-pager');
+  if (pager) {
+    pager.scrollLeft = 0;
+    pager.dispatchEvent(new Event('scroll'));
+  }
   show('screen-home');
 }
+
+// ── Welcome Screen ────────────────────────────────────────────────────────────
+document.getElementById('btn-welcome-start').addEventListener('click', async () => {
+  navigator.storage?.persist?.().catch(() => {});
+  await Promise.all([
+    dbSet('setupDone', true),
+    dbSet('storageAsked', true),
+    dbSet('theme', 'dark'),
+    dbSet('consoleName', 'Game-Box')
+  ]);
+  const account_username = await dbGet('account_username');
+  await goHome(account_username || 'Gast', 'Game-Box');
+});
 
 // ── Storage Screen ────────────────────────────────────────────────────────────
 document.getElementById('btn-allow-storage').addEventListener('click', async () => {
@@ -547,7 +937,7 @@ async function afterLoad() {
     location.reload();
     return;
   }
-  if (theme) applyTheme(theme === 'dark');
+  applyTheme(theme ? theme === 'dark' : true);
 
   if (done) {
     // Ban-Check direkt beim Start, bevor der Home-Screen sichtbar wird
@@ -556,10 +946,9 @@ async function afterLoad() {
     if (banResult.blocked) return;
 
     const displayName = account_username || 'Gast';
-    await goHome(displayName, consoleName || 'My Game-Box');
+    await goHome(displayName, consoleName || 'Game-Box');
   } else {
-    setupGoStep(0);
-    show('screen-setup');
+    show('screen-welcome');
   }
 }
 
@@ -572,13 +961,9 @@ async function boot() {
     if (banResult.blocked) return;
   }
 
-  const isPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (!isPWA) { show('screen-nopwa'); return; }
-  const storageAsked = await dbGet('storageAsked');
-  if (!storageAsked) { show('screen-storage'); return; }
-  const theme = await dbGet('theme');
-  if (theme) applyTheme(theme === 'dark');
-  runLoader(afterLoad);
+  applyTheme(true);
+  runLoader(() => show('screen-prerelease'));
+  return;
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register(BASE + 'sw.js').catch(() => {});

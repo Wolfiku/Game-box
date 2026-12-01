@@ -3,7 +3,9 @@
     {
       "index": 1,
       "name": "Lonely Tower",
+      "description": "Verteidige deinen Turm gegen endlose Gegnerwellen und neue Drachen.",
       "icon": "games/lonely-tower/icon.png",
+      "screenshot": "assets/screenshots/lonely-tower.png",
       "path": "games/lonely-tower/index.html",
       "patchlogs": [
         {
@@ -15,7 +17,9 @@
     {
       "index": 2,
       "name": "AstroMiner",
+      "description": "Baue Ressourcen im All ab, rüste dein Schiff auf und entdecke neue Planeten.",
       "icon": "games/astrominer/icon.jpeg",
+      "screenshot": "assets/screenshots/astrominer.png",
       "path": "games/astrominer/index.html",
       "patchlogs": [
         {
@@ -23,27 +27,6 @@
           "changes": ["new planet !!!"]
         }
       ]
-    },
-    {
-      "index": 5,
-      "name": "Breakout 404",
-      "icon": "games/breakout-404/icon.png",
-      "path": "games/breakout-404/index.html",
-      "patchlogs": []
-    },
-    {
-      "index": 7,
-      "name": "Tic Tac Toe",
-      "icon": "games/tto/icon.jpeg",
-      "path": "games/tto/index.html",
-      "patchlogs": []
-    },
-    {
-      "index": 100,
-      "name": "1 Month Fest",
-      "icon": "games/fest/icon.jpeg",
-      "path": "games/fest/index.html",
-      "patchlogs": []
     }
   ]
 }

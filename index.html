@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
@@ -19,7 +19,7 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('assets/hintergundbild.jpeg') center / cover no-repeat;
+      background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('assets/bg-wallpaper.jpg') center / cover no-repeat;
       z-index: 9999;
       justify-content: center;
       align-items: center;
@@ -65,44 +65,71 @@
 
 <!-- Rest des Original-Codes -->
 <div class="screen" id="screen-nopwa">
-  <div class="card">
-    <div class="nopwa-logo">
-      <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="6" width="20" height="12" rx="4"/>
-        <path d="M8 10v4M6 12h4"/>
-        <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
-        <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
-      </svg>
-    </div>
-    <h1>Game-Box</h1>
-    <p class="tagline">Early Dev &middot; Powered by Limbo</p>
-    <div class="os-tabs">
-      <button class="os-tab active" data-os="android">Android</button>
-      <button class="os-tab" data-os="ios">iOS / iPadOS</button>
-      <button class="os-tab" data-os="desktop">Desktop</button>
-    </div>
-    <div class="steps" id="os-steps-android">
-      <div class="step"><div class="step-num">1</div><div class="step-text"><strong>Open in Chrome</strong><span>Make sure you are using Google Chrome on Android.</span></div></div>
-      <div class="step"><div class="step-num">2</div><div class="step-text"><strong>Tap the menu</strong><span>Tap the three-dot menu in the top-right corner.</span></div></div>
-      <div class="step"><div class="step-num">3</div><div class="step-text"><strong>Add to Home Screen</strong><span>Tap "Add to Home Screen" and confirm with "Add".</span></div></div>
-    </div>
-    <div class="steps" id="os-steps-ios" style="display:none">
-      <div class="step"><div class="step-num">1</div><div class="step-text"><strong>Open in Safari</strong><span>PWA installation only works in Safari on iOS / iPadOS.</span></div></div>
-      <div class="step"><div class="step-num">2</div><div class="step-text"><strong>Tap Share</strong><span>Tap the Share button in the Safari toolbar at the bottom.</span></div></div>
-      <div class="step"><div class="step-num">3</div><div class="step-text"><strong>Add to Home Screen</strong><span>Scroll down and tap "Add to Home Screen", then "Add".</span></div></div>
-    </div>
-    <div class="steps" id="os-steps-desktop" style="display:none">
-      <div class="step"><div class="step-num">1</div><div class="step-text"><strong>Open in Chrome or Edge</strong><span>Use Google Chrome or Microsoft Edge on your computer.</span></div></div>
-      <div class="step"><div class="step-num">2</div><div class="step-text"><strong>Click the install icon</strong><span>Click the install icon in the address bar on the right side.</span></div></div>
-      <div class="step"><div class="step-num">3</div><div class="step-text"><strong>Click Install</strong><span>Confirm with "Install" in the dialog that appears.</span></div></div>
-    </div>
-    <div class="info-badge">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <circle cx="12" cy="12" r="10"/>
-        <line x1="12" y1="8" x2="12" y2="12"/>
-        <line x1="12" y1="16" x2="12.01" y2="16"/>
-      </svg>
-      Install as PWA for the full experience
+  <div class="nopwa-minimal">
+    <h1 class="nopwa-title">Game Box</h1>
+    <p class="nopwa-author">made by @wolfiku</p>
+    <button class="btn nopwa-install-btn" id="btn-pwa-install" type="button">Install</button>
+  </div>
+
+  <button class="nopwa-help-btn" id="btn-pwa-help" type="button" aria-label="Help">Help</button>
+
+  <div class="nopwa-help-overlay" id="nopwa-help-overlay" aria-hidden="true">
+    <div class="nopwa-shell">
+      <button class="nopwa-help-close" id="btn-pwa-help-close" type="button" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <div class="nopwa-aside">
+        <div class="nopwa-brand">
+          <div class="nopwa-logo">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="4"/>
+              <path d="M8 10v4M6 12h4"/>
+              <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
+              <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Game-Box</h2>
+            <p class="tagline">made by @wolfiku</p>
+          </div>
+        </div>
+
+        <div class="os-tabs" role="tablist" aria-label="Platform">
+          <button class="os-tab active" data-os="ios">iOS / iPadOS</button>
+          <button class="os-tab" data-os="android">Android</button>
+          <button class="os-tab" data-os="desktop">Desktop</button>
+        </div>
+
+        <div class="info-badge">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          Install as PWA for the full experience
+        </div>
+      </div>
+
+      <div class="nopwa-main">
+        <div class="nopwa-main-head">Installation</div>
+        <div class="steps" id="os-steps-ios">
+          <div class="step"><div class="step-num">01</div><div class="step-text"><strong>Open in Safari</strong><span>PWA installation only works in Safari on iOS / iPadOS.</span></div></div>
+          <div class="step"><div class="step-num">02</div><div class="step-text"><strong>Tap Share</strong><span>Tap the Share button in the Safari toolbar at the top or bottom.</span></div></div>
+          <div class="step"><div class="step-num">03</div><div class="step-text"><strong>Add to Home Screen</strong><span>Scroll down and tap "Add to Home Screen", then "Add".</span></div></div>
+        </div>
+        <div class="steps" id="os-steps-android" style="display:none">
+          <div class="step"><div class="step-num">01</div><div class="step-text"><strong>Open in Chrome</strong><span>Make sure you are using Google Chrome on Android.</span></div></div>
+          <div class="step"><div class="step-num">02</div><div class="step-text"><strong>Tap the menu</strong><span>Tap the three-dot menu in the top-right corner.</span></div></div>
+          <div class="step"><div class="step-num">03</div><div class="step-text"><strong>Add to Home Screen</strong><span>Tap "Add to Home Screen" and confirm with "Add".</span></div></div>
+        </div>
+        <div class="steps" id="os-steps-desktop" style="display:none">
+          <div class="step"><div class="step-num">01</div><div class="step-text"><strong>Open in Chrome or Edge</strong><span>Use Google Chrome or Microsoft Edge on your computer.</span></div></div>
+          <div class="step"><div class="step-num">02</div><div class="step-text"><strong>Click the install icon</strong><span>Click the install icon in the address bar on the right side.</span></div></div>
+          <div class="step"><div class="step-num">03</div><div class="step-text"><strong>Click Install</strong><span>Confirm with "Install" in the dialog that appears.</span></div></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -134,17 +161,55 @@
 <!-- SCREEN: Loading -->
 <div class="screen" id="screen-loading">
   <div class="load-icon">
-    <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="load-svg-base" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="6" width="20" height="12" rx="4"/>
+      <path d="M8 10v4M6 12h4"/>
+      <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
+    </svg>
+    <svg class="load-svg-shadow" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <rect x="2" y="6" width="20" height="12" rx="4"/>
       <path d="M8 10v4M6 12h4"/>
       <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
       <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
     </svg>
   </div>
-  <div class="load-title">GAME BOX</div>
-  <div class="load-sub">Early Dev</div>
-  <div class="load-bar-wrap"><div class="load-bar" id="load-bar"></div></div>
-  <div class="load-powered">Powered by Limbo</div>
+  <div class="load-credit">Wolfikuproduction</div>
+</div>
+
+<!-- SCREEN: Upcoming Pre-Release -->
+<div class="screen" id="screen-prerelease">
+  <div class="prerelease-scrim"></div>
+  <div class="prerelease-card">
+    <div class="prerelease-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="20" height="12" rx="4"/>
+        <path d="M8 10v4M6 12h4"/>
+        <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
+        <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <div class="prerelease-eyebrow">Game Box 2.0</div>
+    <h1 class="prerelease-title">Upcoming Pre-Release</h1>
+    <p class="prerelease-sub">Stay tuned</p>
+  </div>
+  <div class="load-credit">Wolfikuproduction</div>
+</div>
+
+<!-- SCREEN: Welcome -->
+<div class="screen" id="screen-welcome">
+  <div class="welcome-card">
+    <div class="welcome-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="20" height="12" rx="4"/>
+        <path d="M8 10v4M6 12h4"/>
+        <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
+        <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <h1 class="welcome-title">Willkommen bei Game Box</h1>
+    <button class="btn welcome-start-btn" id="btn-welcome-start" type="button">Los geht's</button>
+  </div>
 </div>
 
 <!-- SCREEN: Setup -->
@@ -232,29 +297,144 @@
 
 <!-- SCREEN: Home -->
 <div class="screen" id="screen-home">
-  <header class="home-header">
-    <div class="home-header-left">
-      <div class="home-logo">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="6" width="20" height="12" rx="4"/>
-          <path d="M8 10v4M6 12h4"/>
-          <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/>
-          <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/>
+  <div class="start-bg" id="home-bg" style="background-image: url('assets/bg-wallpaper.jpg')"></div>
+  <div class="start-scrim" id="home-scrim"></div>
+
+  <div class="home-topbar">
+    <span class="home-clock" id="home-clock">--:--</span>
+    <div class="home-topbar-actions">
+      <button class="topbar-btn" id="btn-top-settings" type="button" title="Settings" aria-label="Settings">
+        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
-      </div>
-      <div>
-        <div class="home-title">Game-Box</div>
-        <div class="home-meta" id="home-meta-label"></div>
-      </div>
+      </button>
+      <button class="topbar-btn" id="btn-top-brush" type="button" title="Design" aria-label="Design">
+        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/>
+          <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/>
+          <path d="M14.5 17.5 4.5 15"/>
+        </svg>
+      </button>
+      <button class="topbar-btn" id="btn-top-action" type="button" title="Actions" aria-label="Actions">
+        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+      </button>
     </div>
-    <button class="settings-btn" id="open-settings-btn" title="Settings">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <circle cx="12" cy="12" r="3"/>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-      </svg>
-    </button>
-  </header>
-  <div class="home-grid" id="game-grid"></div>
+  </div>
+
+  <div class="home-pager" id="home-pager">
+    <!-- Seite 1: Startseite -->
+    <section class="home-page home-start-page" id="home-page-start">
+      <div class="promo-widget">
+        <span class="promo-pill">2.0</span>
+        <div class="promo-copy">
+          <strong>Game box 2.0</strong>
+          <span>Neu gestaltet &middot; Bereit zum Spielen</span>
+        </div>
+      </div>
+
+      <div class="start-bottom">
+        <div class="home-dock" id="home-dock"></div>
+        <button class="swipe-hint-btn" id="btn-all-games" type="button">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+          Alle Games
+        </button>
+      </div>
+    </section>
+
+    <!-- Seite 2: Kachel-Menü -->
+    <section class="home-page home-tiles-page" id="home-page-tiles">
+      <div class="home-carousel" id="game-grid"></div>
+      <div class="home-dots" id="home-dots" aria-label="Games navigation"></div>
+    </section>
+  </div>
+</div>
+
+<!-- SCREEN / OVERLAY: Archive (Fullscreen) -->
+<div class="archive-fullscreen" id="archive-overlay" aria-hidden="true">
+  <img class="showcase-bg" src="assets/archive-bg.jpg" alt=""/>
+  <div class="showcase-scrim"></div>
+  <button class="fs-close-btn" id="close-archive-btn" type="button" aria-label="Zurück">
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </button>
+  <div class="archive-fs-content">
+    <div class="archive-fs-header">
+      <h1>Archive</h1>
+      <p>Klassiker &amp; frühe Experimente</p>
+    </div>
+    <div class="archive-list" id="archive-list"></div>
+  </div>
+</div>
+
+<!-- OVERLAY: Alle Games (App Icons) -->
+<div class="all-games-overlay" id="all-games-overlay" aria-hidden="true">
+  <div class="all-games-container">
+    <div class="all-games-header">
+      <h2>Alle Games</h2>
+      <button class="settings-close all-games-close" id="close-all-games-btn" type="button" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="all-games-grid" id="all-games-grid"></div>
+  </div>
+</div>
+
+<!-- OVERLAY: Fullscreen Card Preview -->
+<div class="card-fullscreen-overlay" id="card-fullscreen" aria-hidden="true">
+  <img class="showcase-bg" id="fs-bg" src="" alt=""/>
+  <div class="showcase-scrim"></div>
+  <button class="fs-close-btn" id="fs-close-btn" type="button" aria-label="Zurück">
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </button>
+  <div class="showcase-icon-wrap fs-icon-wrap" id="fs-icon-wrap"></div>
+  <div class="showcase-footer fs-footer">
+    <h2 class="showcase-title" id="fs-title"></h2>
+    <p class="showcase-desc" id="fs-desc"></p>
+    <button class="showcase-start-btn" id="fs-start-btn" type="button">Start</button>
+  </div>
+</div>
+
+<!-- OVERLAY: Brush / Design -->
+<div class="overlay" id="brush-overlay">
+  <div class="settings-panel">
+    <div class="settings-header">
+      <div class="settings-title">Design</div>
+      <button class="settings-close" id="close-brush-btn" type="button" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <p style="color:var(--muted);font-size:.88rem;line-height:1.5;">Design-Optionen folgen in Kürze.</p>
+  </div>
+</div>
+
+<!-- OVERLAY: Action Menu -->
+<div class="overlay" id="action-overlay">
+  <div class="settings-panel">
+    <div class="settings-header">
+      <div class="settings-title">Menü</div>
+      <button class="settings-close" id="close-action-btn" type="button" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <p style="color:var(--muted);font-size:.88rem;line-height:1.5;">Neues Action-Menü — bereit für weitere Funktionen.</p>
+  </div>
 </div>
 
 <!-- SCREEN: Runner -->
