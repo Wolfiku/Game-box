@@ -106,7 +106,7 @@ Scores are read from the uploaded saves, so a leaderboard never needs its own up
 
 ## ⏳ Release countdown
 
-Until the date in `Release` (`app.js`) website and app only show a countdown, both trailers and Tag & Tal. Nobody can sign in. This is a frontend check only, the server is not involved. It opens by itself. On localhost `?start=0` opens it right away and `?start=30` after 30 seconds.
+Until the date in `Release` (`app.js`) website and app only show a countdown and both trailers. Tag & Tal is already playable in the installed app, not on the website. Nobody can sign in. This is a frontend check only, the server is not involved. It opens by itself. On localhost `?start=0` opens it right away and `?start=30` after 30 seconds.
 
 ## 🔄 Updates
 
