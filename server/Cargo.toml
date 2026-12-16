@@ -1,0 +1,21 @@
+[package]
+name = "gamebox-server"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+argon2 = "0.5"
+axum = "0.8"
+rand = "0.8"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+tower-http = { version = "0.6", features = ["cors"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

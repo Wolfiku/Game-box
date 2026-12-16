@@ -2,20 +2,23 @@
 
 > **Early Dev** · Powered by Limbo
 
-A playful, installable **Progressive Web App (PWA)** game console — runs entirely in the browser, no server needed after installation.
+A playful, installable **Progressive Web App (PWA)** game console — with one account per player, cloud saves and leaderboards. Games keep working offline.
 
 ---
 
 ## ✨ Features
 
 - **PWA installable** — works on Android, iOS, and Desktop  
-- **Non-PWA install tutorial** — shown automatically when opened in browser  
-- **Persistent storage request** — keeps saves safe via `navigator.storage.persist()` + IndexedDB  
+- **Website** — trailer on the first visit, then the install page. “Im Browser spielen” starts without installing  
+- **Accounts** — register once, every save is stored on the server and follows you to each device  
+- **Recovery code** — shown once after sign-up, sets a new password without e-mail. Settings → Account creates a new one  
+- **Leaderboards** — on the start page, in the game card and inside AstroMiner and Lonely Tower  
 - **3-second loading screen** — animated progress bar  
-- **First-start setup** — choose username, console name, and theme  
-- **Dark / Light mode toggle** — animated sun/moon switch (by [Galahhad on Uiverse.io](https://uiverse.io/Galahhad))  
+- **Menu** — four dots, top right and inside every game: switch game, volume, brightness, statistics, settings, close. Works with touch, keyboard, gamepad and TV remote  
+- **Statistics** — play time, values from every save and all leaderboards  
+- **Black console look** with an accent colour per game, last played game and best scores on the start page  
 - **Game grid homescreen** — auto-loaded from `games/gamelist.json`  
-- **In-game close button** — bottom-left ✕ with confirmation overlay  
+- **Settings app** — account, saves, sound and display, online mode, privacy  
 - **Offline support** — via Service Worker caching  
 
 ---
@@ -26,9 +29,17 @@ A playful, installable **Progressive Web App (PWA)** game console — runs entir
 Game-box/
 ├── index.html          — Main app shell (all screens)
 ├── style.css           — All styles + theme variables
-├── app.js              — Boot logic, routing, IndexedDB
+├── core.js             — Account, sync, leaderboards
+├── ui.js               — Sign-in, menu, settings
+├── stats.js            — Statistics page
+├── app.js              — Boot logic, start page, running games
+├── nav.js              — Keyboard, gamepad and TV remote
+├── trailer.js, .css    — Two trailers: "box" (all games, plays once on the website) and "ui" (the start page assembles itself)
+├── rechtliches.html   — Imprint and privacy policy (also shown in the settings)
 ├── sw.js               — Service Worker (offline cache)
 ├── manifest.json       — PWA manifest
+├── vendor/three/       — Three.js r180, local copy for 3D games (cached on install)
+├── server/             — Backend (Rust + SQLite)
 ├── icons/
 │   ├── icon-192.png    — PWA icon (required)
 │   └── icon-512.png    — PWA icon large (required)
@@ -58,7 +69,52 @@ Edit `games/gamelist.json`:
 }
 ```
 
+Optional: `"scene": "games/my-game/index.html?szene="` shows a live scene instead of the screenshot on the start page (`start`) and in the fullscreen card (`voll`). The page posts `{ gamebox: 'szene-da' }` once it is ready; until then the screenshot stays visible. See Tag & Tal.
+Optional: `"soon": true` shows the game greyed out at the bottom with "Releasing soon". It cannot be started.
+Optional: `"menuLook": "tal"` gives the menu button inside a game its own place and design (`.game-menu-btn[data-look]` in `style.css`).
+
 > **Important:** All paths in `gamelist.json` are relative to the **Game-Box root**, not the game folder. Inside your game's own HTML files, paths like `/images/x.png` are still resolved from the game file's own location inside its iframe — they work normally.
+
+---
+
+## 🗄️ Backend
+
+Rust (axum) with SQLite, one binary and one database file. Start it locally:
+
+```
+cd server
+cargo run --release
+```
+
+It listens on `http://127.0.0.1:8787`. The Game-Box uses that address on localhost and `https://backend-5.scoodol.app` everywhere else (see `core.js`).
+
+| Variable | Default | |
+|---|---|---|
+| `GAMEBOX_DB` | `server/data/gamebox.db` | Database file. Back this one up. |
+| `GAMEBOX_ADDR` | `127.0.0.1:8787` | Address and port |
+| `GAMEBOX_TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so the login limit sees real client addresses |
+
+Admin commands:
+
+```
+gamebox-server passwort <name>                   set a new password (also voids the recovery code)
+gamebox-server sperren <name> [hours] [reason]   ban
+gamebox-server entsperren <name>                 unban
+```
+
+Scores are read from the uploaded saves, so a leaderboard never needs its own upload. A manipulated save can still fake a score. Easy Chess is different: the server replays every game and checks each move (`server/src/rules.rs`).
+
+## ⏳ Release countdown
+
+Until the date in `Release` (`app.js`) website and app only show a countdown, both trailers and Tag & Tal. Nobody can sign in. This is a frontend check only, the server is not involved. It opens by itself. On localhost `?start=0` opens it right away and `?start=30` after 30 seconds.
+
+## 🔄 Updates
+
+No version numbers. On every start the service worker compares all files listed in `FILES` (`sw.js`) with the server. If anything changed it builds a complete new copy, switches to it in one step and reloads during the intro. An aborted download leaves the old copy untouched. If the app fails to start, the script at the top of `index.html` clears the stored files once and loads everything fresh; saves are never touched. Add new files of the shell to `FILES` so they work offline.
+
+3D games import Three.js from `vendor/three/three.module.min.js` (relative path, no CDN). Both files are in `FILES`, so they are stored when the Game-Box is installed.
+
+**Deploy the server before pushing the website.** The old backend does not understand the new client.
 
 ---
 

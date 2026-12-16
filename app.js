@@ -5,423 +5,162 @@ const BASE = (() => {
   return window.location.href.replace(/[^/]*$/, '');
 })();
 
-const GAMEBOX_API = 'https://gameboxsaves.db.scoodol.de';
-const DB_NAME = 'gamebox-db', DB_VER = 2;
-let db;
-
-function openDB() {
-  return new Promise((res, rej) => {
-    const req = indexedDB.open(DB_NAME, DB_VER);
-    req.onupgradeneeded = e => {
-      if (!e.target.result.objectStoreNames.contains('settings'))
-        e.target.result.createObjectStore('settings');
-    };
-    req.onsuccess = e => res(e.target.result);
-    req.onerror   = e => rej(e.target.error);
-  });
-}
-function dbGet(key) {
-  return new Promise((res, rej) => {
-    const tx = db.transaction('settings','readonly').objectStore('settings').get(key);
-    tx.onsuccess = e => res(e.target.result);
-    tx.onerror   = e => rej(e.target.error);
-  });
-}
-function dbSet(key, val) {
-  return new Promise((res, rej) => {
-    const tx = db.transaction('settings','readwrite').objectStore('settings').put(val, key);
-    tx.onsuccess = () => res();
-    tx.onerror   = e => rej(e.target.error);
-  });
-}
-
-// ── GameBox API Helpers ───────────────────────────────────────────────────────
-async function apiPost(path, body) {
-  const r = await fetch(GAMEBOX_API + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const json = await r.json();
-  if (!r.ok) throw new Error(json.error || json.message || r.statusText);
-  return json;
-}
-
-
-// ── Ban Check ──────────────────────────────────────────────────────────────
-async function checkBan(type, id) {
-  const res = await fetch(`${GAMEBOX_API}/api/system/ban-check?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`);
-  let data = null;
-  try { data = await res.json(); } catch { data = {}; }
-  if (!res.ok) throw new Error((data && (data.error || data.message)) || res.statusText);
-  return data;
-}
-
+// ── Sperre ────────────────────────────────────────────────────────────────────
 function showBanBlock(ban) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show'));
+  if ($('ban-block-overlay')) return;
+  const overlay = el('div', 'overlay center show');
+  overlay.id = 'ban-block-overlay';
+  overlay.style.zIndex = '99999';
+  const box = el('div', 'confirm-box');
+  const until = ban.until ? `Bis ${new Date(ban.until).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Dauerhaft.';
+  const out = el('button', 'btn btn-danger', 'Abmelden');
+  out.addEventListener('click', async () => { await Core.logout(); location.reload(); });
+  box.append(el('h3', '', 'Dein Account ist gesperrt'), el('p', '', `${until}${ban.reason ? ` Grund: ${ban.reason}` : ''}`), out);
+  overlay.append(box);
+  document.body.append(overlay);
+}
 
-  let overlay = document.getElementById('ban-block-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'ban-block-overlay';
-    overlay.className = 'overlay';
-    overlay.style.position = 'fixed';
-    overlay.style.inset = '0';
-    overlay.style.zIndex = '99999';
-    overlay.style.display = 'flex';
-    overlay.style.alignItems = 'center';
-    overlay.style.justifyContent = 'center';
-    overlay.innerHTML = `
-      <div class="confirm-box" style="max-width:340px;text-align:center;">
-        <h3 id="ban-block-title">Zugriff gesperrt</h3>
-        <p id="ban-block-text"></p>
-        <div class="confirm-row">
-          <button class="btn btn-danger" id="ban-block-logout">Ausloggen</button>
-        </div>
-      </div>`;
-    document.body.appendChild(overlay);
-    document.getElementById('ban-block-logout').addEventListener('click', async () => {
-      await dbSet('account_id', undefined);
-      await dbSet('account_key', undefined);
-      await dbSet('account_username', undefined);
-      location.reload();
+// ── Updates ───────────────────────────────────────────────────────────────────
+// Der Service Worker vergleicht beim Start alle Dateien (siehe sw.js). Gibt es etwas Neues, lädt die Seite noch
+// während des Intros einmal neu. Kommt es später an, wird es aktiv, sobald die Box im Hintergrund liegt, sonst beim nächsten Start
+const Updates = (() => {
+  const SEEN = 'gamebox_stand', RELOADED = 'gamebox_neu_geladen';
+  const sw = navigator.serviceWorker, hadWorker = Boolean(sw?.controller);
+  let reg = null, loaded = null, waiting = false, installed = false;
+
+  async function ask(what, ms) {
+    const worker = reg?.active;
+    if (!worker) return null;
+    return new Promise(done => {
+      const line = new MessageChannel();
+      line.port1.onmessage = e => done(e.data);
+      setTimeout(() => done(null), ms); // ältere Service Worker antworten nicht
+      worker.postMessage(what, [line.port2]);
     });
   }
-
-  const text = ban.status === 'timeban'
-    ? `Du bist noch ${ban.length_hours ?? '?'}h gebannt${ban.reason ? ' (Grund: ' + ban.reason + ')' : ''}. Bis: ${ban.banned_until ?? '-'}`
-    : `Du bist dauerhaft gebannt${ban.reason ? ' (Grund: ' + ban.reason + ')' : ''}.`;
-  document.getElementById('ban-block-text').textContent = text;
-  overlay.classList.add('show');
-  overlay.style.display = 'flex';
-}
-
-function hideBanBlock() {
-  const overlay = document.getElementById('ban-block-overlay');
-  if (overlay) {
-    overlay.classList.remove('show');
-    overlay.style.display = 'none';
+  function reload() {
+    const last = Number(sessionStorage.getItem(RELOADED)) || 0;
+    if (Date.now() - last < 60000) return false; // nie im Kreis neu laden
+    sessionStorage.setItem(RELOADED, Date.now());
+    location.reload();
+    return true;
   }
-}
-
-// Returns { blocked: bool, ban? } and shows a full-screen lock if banned.
-async function enforceBanForIdentity(identity) {
-  if (!identity) return { blocked: false };
-  let ban;
-  try {
-    ban = await checkBan(identity.type, identity.id);
-  } catch (err) {
-    console.error('Ban-check request failed:', err);
-    return { blocked: false, error: err }; // fail-open on network errors
+  // Ergebnis: 'neu', 'aktuell' oder 'fehler'
+  async function check(ms = 60000) {
+    if (!reg) return 'fehler';
+    reg.update().catch(() => {});
+    const answer = await ask('check', ms);
+    if (!answer?.ok) return 'fehler';
+    if (!loaded) { loaded = answer.stand; localStorage.setItem(SEEN, loaded); }
+    waiting = answer.stand !== loaded;
+    return waiting ? 'neu' : 'aktuell';
   }
-  if (ban.status === 'allowed') {
-    hideBanBlock();
-    return { blocked: false };
+  // Nicht neu laden, solange der Wiederherstellungscode zu sehen ist: wer ihn in eine andere App kopiert, verliert ihn sonst
+  const free = () => waiting && !_running && !$('recovery').classList.contains('show');
+
+  async function start() {
+    if (!sw) return;
+    try { reg = await sw.register(BASE + 'sw.js', { updateViaCache: 'none' }); } catch { reg = await sw.getRegistration().catch(() => null); }
+    if (!reg) return;
+    const seen = localStorage.getItem(SEEN);
+    loaded = (await ask('stand', 1500))?.stand || null;
+    installed = seen ? Boolean(loaded) && seen !== loaded : hadWorker;
+    if (loaded) localStorage.setItem(SEEN, loaded);
+    if (await check() === 'neu' && $('screen-loading').classList.contains('active') && reload()) await new Promise(() => {});
   }
-  showBanBlock(ban);
-  return { blocked: true, ban };
-}
-
-async function registerConsole(label) {
-  const data = await apiPost('/api/console/register', { label });
-  await dbSet('console_id', data.console_id);
-  await dbSet('console_key', data.console_key);
-  return data;
-}
-
-async function registerAccount(username, password) {
-  const data = await apiPost('/api/account/register', { username, password });
-  await dbSet('account_id', data.account_id);
-  await dbSet('account_key', data.account_key);
-  await dbSet('account_username', data.username);
-  return data;
-}
-
-async function loginAccount(username, password) {
-  const data = await apiPost('/api/account/login', { username, password });
-  await dbSet('account_id', data.account_id);
-  await dbSet('account_key', data.account_key);
-  await dbSet('account_username', data.username);
-  return data;
-}
-
-// Get current auth object for API calls
-async function getBanIdentity() {
-  const [account_id, console_id] = await Promise.all([
-    dbGet('account_id'), dbGet('console_id')
-  ]);
-  if (account_id) return { type: 'account', id: account_id };
-  if (console_id) return { type: 'console', id: console_id };
-  return null;
-}
-
-// ── iframe postMessage Bridge ─────────────────────────────────────────────────
-// Allows games running inside the iframe to read keys from the parent IndexedDB.
-// Game sends: { __gbGet: 'key', __gbReqId: 'unique-id' }
-// Parent replies to the iframe: { __gbRes: 'unique-id', value: ... }
-window.addEventListener('message', async e => {
-  const frame = document.getElementById('game-frame');
-  if (!frame || e.source !== frame.contentWindow) return;
-  if (!e.data || !e.data.__gbGet || !e.data.__gbReqId) return;
-  const value = await dbGet(e.data.__gbGet).catch(() => null);
-  frame.contentWindow.postMessage({ __gbRes: e.data.__gbReqId, value }, '*');
-});
-
-// ── PWA Update Dialog ─────────────────────────────────────────────────────────
-let _dialogShown = false;
-function showUpdateDialog() {
-  if (_dialogShown) return;
-  _dialogShown = true;
-  document.getElementById('update-overlay').classList.add('show');
-}
-document.getElementById('upd-now').addEventListener('click', () => { location.reload(); });
-document.getElementById('upd-later').addEventListener('click', async () => {
-  await dbSet('pendingUpdate', true);
-  document.getElementById('update-overlay').classList.remove('show');
-  _dialogShown = false;
-});
-const hadSwController = Boolean(navigator.serviceWorker?.controller);
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('message', e => {
-    if (e.data?.type === 'SW_UPDATED' && hadSwController) showUpdateDialog();
+  setInterval(() => check().catch(() => {}), 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (free()) setTimeout(() => { if (document.hidden && free()) reload(); }, 2000); } // erst Spielstände hochladen lassen
+    else check().catch(() => {});
   });
-  navigator.serviceWorker.ready.then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const nw = reg.installing;
-      if (!nw) return;
-      nw.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && hadSwController && navigator.serviceWorker.controller) showUpdateDialog();
+  return {
+    start, check, reload,
+    // Einmal nach dem Start, danach nie wieder
+    announce() { if (installed) toast('Update installiert'); installed = false; }
+  };
+})();
+
+// ── Release ───────────────────────────────────────────────────────────────────
+// Bis dahin gibt es nur den Countdown: keine Anmeldung, keine Startseite. Die Sperre ist reine Oberfläche, der Server weiß nichts davon.
+// Danach geht es von selbst los. Zum Testen, nur auf localhost: ?start=0 ist offen, ?start=30 öffnet in 30 Sekunden
+const Release = (() => {
+  const test = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('start') : null;
+  const AT = test === null ? Date.parse('2026-12-18T08:00:00+01:00') : Date.now() + Number(test) * 1000;
+  const open = () => Date.now() >= AT;
+  const two = n => String(n).padStart(2, '0');
+  let screen = 'screen-nopwa', timer = 0;
+
+  function draw() {
+    document.documentElement.classList.toggle('locked', !open());
+    const s = Math.max(0, Math.ceil((AT - Date.now()) / 1000));
+    const parts = [[Math.floor(s / 86400), 'Tage'], [Math.floor(s / 3600) % 24, 'Std'], [Math.floor(s / 60) % 60, 'Min'], [s % 60, 'Sek']];
+    document.querySelectorAll('.release-clock').forEach(clock => {
+      if (!clock.children.length) parts.forEach(() => { const p = el('div'); p.append(el('strong'), el('span')); clock.append(p); });
+      parts.forEach(([n, unit], i) => {
+        const [value, label] = clock.children[i].children;
+        if (value.textContent !== two(n)) value.textContent = two(n);
+        label.textContent = n === 1 && unit === 'Tage' ? 'Tag' : unit;
       });
     });
-    setInterval(() => reg.update(), 5 * 60 * 1000);
+  }
+  function tick() {
+    draw();
+    if (!open()) return;
+    // Läuft gerade noch ein Spiel oder ein Trailer, geht es erst danach los
+    if (_running || $('trailer') || $('screen-loading').classList.contains('active')) return;
+    clearInterval(timer);
+    if ($('screen-release').classList.contains('active')) boot();
+  }
+  draw();
+  if (!open()) timer = setInterval(tick, 250);
+
+  const note = text => { $('release-note').textContent = text; };
+  $('btn-release-update').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    const found = await Updates.check();
+    if (found === 'neu' && Updates.reload()) return;
+    btn.disabled = found !== 'fehler';
+    btn.textContent = found === 'fehler' ? 'Nochmal versuchen' : 'Alles geladen';
+    note(found === 'fehler' ? 'Das Update lädt gerade nicht. Prüf dein Internet.' : found === 'neu' ? 'Update geladen. Es ist beim nächsten Start aktiv.' : 'Version 2.0 ist auf deinem Gerät. Zum Release geht es von selbst los.');
   });
-}
+  document.querySelectorAll('.play-tal').forEach(btn => btn.addEventListener('click', async () => {
+    const game = (await loadGames()).find(g => g.path === 'games/tag-und-tal/index.html');
+    if (game) launchGame(game); else toast('Tag & Tal lädt gerade nicht.');
+  }));
+  return { open, use(id) { screen = id; }, show() { draw(); show(screen); } };
+})();
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
-function applyTheme(dark) {
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-  document.getElementById('home-theme-checkbox').checked  = dark;
-  document.getElementById('setup-theme-checkbox').checked = dark;
-}
-function runLoader(then) {
-  show('screen-loading');
-  setTimeout(then, 2000);
-}
-
-// ── Setup Error Helper ────────────────────────────────────────────────────────
-function setSetupError(msg) {
-  const el = document.getElementById('setup-error');
-  if (!msg) { el.textContent = ''; el.style.display = 'none'; return; }
-  el.textContent = msg;
-  el.style.display = 'block';
-}
-function setSetupLoading(loading) {
-  document.getElementById('btn-setup-finish').disabled = loading;
-  document.getElementById('btn-setup-finish').textContent = loading ? 'Bitte warten…' : 'Start';
-}
-
-// ── Setup Steps ───────────────────────────────────────────────────────────────
-let setupAuthMode = null; // 'register' | 'login' | 'skip'
-
-function setupGoStep(step) {
-  document.querySelectorAll('.setup-step').forEach(s => s.style.display = 'none');
-  document.querySelectorAll('.setup-dot').forEach((d, i) => d.classList.toggle('active', i === step));
-  document.getElementById('setup-step-' + step).style.display = '';
-  setSetupError(null);
-}
-
-// Step 0 → Console name
-document.getElementById('btn-setup-0').addEventListener('click', () => {
-  const val = document.getElementById('input-console').value.trim();
-  if (!val) { document.getElementById('input-console').focus(); return; }
-  setupGoStep(1);
-});
-
-// Step 1 → Auth choice
-document.getElementById('btn-auth-register').addEventListener('click', () => {
-  setupAuthMode = 'register';
-  document.getElementById('setup-auth-form-title').textContent = 'Account erstellen';
-  document.getElementById('setup-auth-password-hint').style.display = '';
-  setupGoStep(2);
-});
-document.getElementById('btn-auth-login').addEventListener('click', () => {
-  setupAuthMode = 'login';
-  document.getElementById('setup-auth-form-title').textContent = 'Anmelden';
-  document.getElementById('setup-auth-password-hint').style.display = 'none';
-  setupGoStep(2);
-});
-document.getElementById('btn-auth-skip').addEventListener('click', async () => {
-  setupAuthMode = 'skip';
-  await finishSetup();
-});
-
-// Step 2 → Account form
-document.getElementById('btn-setup-back').addEventListener('click', () => setupGoStep(1));
-document.getElementById('btn-setup-finish').addEventListener('click', async () => {
-  const username = document.getElementById('input-account-username').value.trim();
-  const password = document.getElementById('input-account-password').value;
-  if (!username) { document.getElementById('input-account-username').focus(); return; }
-  if (!password) { document.getElementById('input-account-password').focus(); return; }
-  await finishSetup(username, password);
-});
-
-async function finishSetup(username, password) {
-  const consoleName = document.getElementById('input-console').value.trim();
-  const dark = document.getElementById('setup-theme-checkbox').checked;
-  setSetupError(null);
-  setSetupLoading && setSetupLoading(true);
-
-  try {
-    // Always register console
-    await registerConsole(consoleName);
-
-    if (setupAuthMode === 'register') {
-      await registerAccount(username, password);
-    } else if (setupAuthMode === 'login') {
-      await loginAccount(username, password);
-    }
-    // 'skip' → only console_key
-
-    const banResult = await enforceBanForIdentity(await getBanIdentity());
-    if (banResult.blocked) {
-      return;
-    }
-
-    await dbSet('consoleName', consoleName);
-    await dbSet('theme', dark ? 'dark' : 'light');
-    await dbSet('setupDone', true);
-    applyTheme(dark);
-
-    const displayName = setupAuthMode !== 'skip'
-      ? (await dbGet('account_username') || username)
-      : 'Gast';
-    await goHome(displayName, consoleName);
-  } catch (err) {
-    setSetupError(err.message || 'Unbekannter Fehler');
-  } finally {
-    const btn = document.getElementById('btn-setup-finish');
-    if (btn) { btn.disabled = false; btn.textContent = 'Start'; }
-  }
-}
-
-// ── Settings Account Panel ────────────────────────────────────────────────────
-function setSettingsAccountError(msg) {
-  const el = document.getElementById('settings-account-error');
-  if (!msg) { el.textContent = ''; el.style.display = 'none'; return; }
-  el.textContent = msg;
-  el.style.display = 'block';
-}
-
-async function updateSettingsAccountUI() {
-  const [account_id, account_username, console_key] = await Promise.all([
-    dbGet('account_id'), dbGet('account_username'), dbGet('console_key')
-  ]);
-  const authSection = document.getElementById('settings-account-section');
-  const loggedInSection = document.getElementById('settings-account-loggedin');
-  const loginSection = document.getElementById('settings-account-login');
-
-  if (account_id && account_username) {
-    loggedInSection.style.display = '';
-    loginSection.style.display = 'none';
-    document.getElementById('settings-account-label').textContent = account_username;
-  } else {
-    loggedInSection.style.display = 'none';
-    loginSection.style.display = '';
-  }
-}
-
-document.getElementById('btn-settings-account-login').addEventListener('click', async () => {
-  const username = document.getElementById('settings-account-username').value.trim();
-  const password = document.getElementById('settings-account-password').value;
-  if (!username || !password) { setSettingsAccountError('Benutzername und Passwort eingeben'); return; }
-  document.getElementById('btn-settings-account-login').disabled = true;
-  setSettingsAccountError(null);
-  try {
-    const data = await loginAccount(username, password);
-    const identity = await getBanIdentity();
-    const banResult = await enforceBanForIdentity(identity);
-    if (banResult.blocked) return;
-    await updateSettingsAccountUI();
-    const consoleName = await dbGet('consoleName');
-    document.getElementById('home-meta-label').textContent = data.username + '  \u00b7  ' + consoleName;
-    document.getElementById('settings-profile-label').textContent = data.username;
-    document.getElementById('settings-account-username').value = '';
-    document.getElementById('settings-account-password').value = '';
-    setSettingsAccountError(null);
-  } catch (err) {
-    setSettingsAccountError(err.message || 'Login fehlgeschlagen');
-  } finally {
-    document.getElementById('btn-settings-account-login').disabled = false;
-  }
-});
-
-document.getElementById('btn-settings-account-register').addEventListener('click', async () => {
-  const username = document.getElementById('settings-account-username').value.trim();
-  const password = document.getElementById('settings-account-password').value;
-  if (!username || !password) { setSettingsAccountError('Benutzername und Passwort eingeben'); return; }
-  if (password.length < 6) { setSettingsAccountError('Passwort muss mindestens 6 Zeichen haben'); return; }
-  document.getElementById('btn-settings-account-register').disabled = true;
-  setSettingsAccountError(null);
-  try {
-    const data = await registerAccount(username, password);
-    const identity = await getBanIdentity();
-    const banResult = await enforceBanForIdentity(identity);
-    if (banResult.blocked) return;
-    await updateSettingsAccountUI();
-    const consoleName = await dbGet('consoleName');
-    document.getElementById('home-meta-label').textContent = data.username + '  \u00b7  ' + consoleName;
-    document.getElementById('settings-profile-label').textContent = data.username;
-    document.getElementById('settings-account-username').value = '';
-    document.getElementById('settings-account-password').value = '';
-    setSettingsAccountError(null);
-  } catch (err) {
-    setSettingsAccountError(err.message || 'Registrierung fehlgeschlagen');
-  } finally {
-    document.getElementById('btn-settings-account-register').disabled = false;
-  }
-});
-
-document.getElementById('btn-settings-account-logout').addEventListener('click', async () => {
-  await dbSet('account_id', undefined);
-  await dbSet('account_key', undefined);
-  await dbSet('account_username', undefined);
-  await updateSettingsAccountUI();
-  const consoleName = await dbGet('consoleName');
-  document.getElementById('home-meta-label').textContent = 'Gast  \u00b7  ' + consoleName;
-  document.getElementById('settings-profile-label').textContent = 'Gast';
-});
-
 // ── Games ─────────────────────────────────────────────────────────────────────
 async function loadGames() {
   try {
-    const r = await fetch(BASE + 'games/gamelist.json');
+    const r = await fetch(BASE + 'games/gamelist.json', { cache: 'no-store' });
     return (await r.json()).games || [];
   } catch { return []; }
 }
-let _fsAction = null;
+let _fsAction = null, _fsGame = null;
 
-function openCardFullscreen({ bgSrc, isSettings, iconHtml, title, desc, startLabel, onStart }) {
+function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, onStart }) {
   const fs = document.getElementById('card-fullscreen');
   const bg = document.getElementById('fs-bg');
-  if (bgSrc) {
-    bg.src = bgSrc;
-    bg.style.display = 'block';
-  } else {
-    bg.removeAttribute('src');
-    bg.style.display = 'none';
-  }
-  fs.classList.toggle('settings-card-bg', Boolean(isSettings));
+  bg.src = bgSrc;
   document.getElementById('fs-icon-wrap').innerHTML = iconHtml;
   document.getElementById('fs-title').textContent = title;
   document.getElementById('fs-desc').textContent = desc || '';
   const playSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-  document.getElementById('fs-start-btn').innerHTML = `${playSvg} ${startLabel || 'Start'}`;
+  document.getElementById('fs-start-btn').innerHTML = `${playSvg} Start`;
   _fsAction = onStart;
+  fs.style.setProperty('--game-accent', accent || '#ffffff');
+  mountBoards($('fs-boards'), path, { all: true });
+  fs.classList.toggle('soon', Boolean(soon));
+  $('fs-start-btn').disabled = Boolean(soon);
+  if (soon) $('fs-start-btn').textContent = SOON;
   fs.classList.add('show');
   fs.setAttribute('aria-hidden', 'false');
 }
@@ -431,6 +170,8 @@ function closeCardFullscreen() {
   fs.classList.remove('show');
   fs.setAttribute('aria-hidden', 'true');
   _fsAction = null;
+  _fsGame = null;
+  LiveScene.update();
 }
 
 document.getElementById('fs-close-btn').addEventListener('click', closeCardFullscreen);
@@ -449,45 +190,10 @@ function updateHomeClock() {
 updateHomeClock();
 setInterval(updateHomeClock, 15000);
 
-document.getElementById('btn-top-settings').addEventListener('click', async () => {
-  await updateSettingsAccountUI();
-  document.getElementById('settings-overlay').classList.add('show');
-});
-document.getElementById('btn-top-brush').addEventListener('click', () => {
-  document.getElementById('brush-overlay').classList.add('show');
-});
-document.getElementById('close-brush-btn').addEventListener('click', () => {
-  document.getElementById('brush-overlay').classList.remove('show');
-});
-document.getElementById('brush-overlay').addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
-});
-document.getElementById('btn-top-action').addEventListener('click', () => {
-  document.getElementById('action-overlay').classList.add('show');
-});
-document.getElementById('close-action-btn').addEventListener('click', () => {
-  document.getElementById('action-overlay').classList.remove('show');
-});
-document.getElementById('action-overlay').addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
-});
-
-function openArchiveOverlay() {
-  const overlay = document.getElementById('archive-overlay');
-  overlay.classList.add('show');
-  overlay.setAttribute('aria-hidden', 'false');
-}
-
-function closeArchiveOverlay() {
-  const overlay = document.getElementById('archive-overlay');
-  overlay.classList.remove('show');
-  overlay.setAttribute('aria-hidden', 'true');
-}
-
-document.getElementById('close-archive-btn').addEventListener('click', closeArchiveOverlay);
-document.getElementById('archive-overlay').addEventListener('click', e => {
-  if (e.target === e.currentTarget) closeArchiveOverlay();
-});
+$('btn-top-stats').addEventListener('click', () => Stats.open('overview'));
+$('btn-top-settings').addEventListener('click', () => Settings.open());
+$('btn-top-action').addEventListener('click', e => Quick.open(e.currentTarget, false));
+$('game-menu-btn').addEventListener('click', e => Quick.open(e.currentTarget, true));
 
 function openAllGamesOverlay() {
   const overlay = document.getElementById('all-games-overlay');
@@ -507,13 +213,36 @@ document.getElementById('all-games-overlay').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeAllGamesOverlay();
 });
 
-// Hoch-Scrollen / Hoch-Swipen auf der Startseite öffnet "Alle Games"
+// Vertikales Scrollen / Swipen auf der Startseite:
+// Nächstes/vorheriges Spiel auswählen — und ganz unten "Alle Spiele" öffnen
 (() => {
   const startPage = document.getElementById('home-page-start');
   let touchStartY = null;
   let touchStartX = null;
+  let lastStepAt = 0;
+
+  function stepVertical(dir) {
+    const now = Date.now();
+    if (now - lastStepAt < 280) return;
+    lastStepAt = now;
+    if (!_startGamesList.length) return;
+    const idx = _startGamesList.findIndex(g => g.path === _selectedStartGame?.path);
+    const cur = idx >= 0 ? idx : 0;
+    if (dir > 0) {
+      if (cur < _startGamesList.length - 1) {
+        selectStartGame(_startGamesList[cur + 1]);
+      } else {
+        openAllGamesOverlay();
+      }
+    } else if (dir < 0 && cur > 0) {
+      selectStartGame(_startGamesList[cur - 1]);
+    }
+  }
+
   startPage.addEventListener('wheel', e => {
-    if (e.deltaY > 24 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) openAllGamesOverlay();
+    if (Math.abs(e.deltaY) > 20 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      stepVertical(e.deltaY > 0 ? 1 : -1);
+    }
   }, { passive: true });
   startPage.addEventListener('touchstart', e => {
     if (e.touches.length === 1) {
@@ -525,7 +254,9 @@ document.getElementById('all-games-overlay').addEventListener('click', e => {
     if (touchStartY === null || !e.changedTouches.length) return;
     const dy = touchStartY - e.changedTouches[0].clientY;
     const dx = Math.abs(touchStartX - e.changedTouches[0].clientX);
-    if (dy > 48 && dy > dx) openAllGamesOverlay();
+    if (Math.abs(dy) > 42 && Math.abs(dy) > dx) {
+      stepVertical(dy > 0 ? 1 : -1);
+    }
     touchStartY = null;
     touchStartX = null;
   }, { passive: true });
@@ -536,8 +267,9 @@ document.getElementById('all-games-overlay').addEventListener('click', e => {
   const pager = document.getElementById('home-pager');
   const startBg = document.getElementById('home-bg');
   const startScrim = document.getElementById('home-scrim');
-  const promo = document.querySelector('#home-page-start .promo-widget');
-  const bottom = document.querySelector('#home-page-start .start-bottom');
+  const sidebar = document.querySelector('#home-page-start .start-sidebar');
+  const stage = document.getElementById('start-stage');
+  const boards = document.getElementById('stage-boards');
   const carousel = document.getElementById('game-grid');
   const dots = document.getElementById('home-dots');
 
@@ -546,22 +278,22 @@ document.getElementById('all-games-overlay').addEventListener('click', e => {
     const p = Math.max(0, Math.min(1, pager.scrollLeft / w));
     if (startBg) {
       startBg.style.opacity = String(Math.max(0, 1 - p));
-      startBg.style.transform = `scale(${(1.02 + p * 0.06).toFixed(3)})`;
     }
     if (startScrim) {
       startScrim.style.opacity = String(Math.max(0, 1 - p));
     }
-    if (promo) {
-      promo.style.opacity = String(Math.max(0, 1 - p * 1.45));
-      promo.style.transform = `translate3d(${(-p * 28).toFixed(1)}px, 0, 0)`;
+    if (sidebar) {
+      sidebar.style.opacity = String(Math.max(0, 1 - p * 1.45));
+      sidebar.style.transform = `translate3d(${(-p * 32).toFixed(1)}px, 0, 0)`;
     }
-    if (bottom) {
-      bottom.style.opacity = String(Math.max(0, 1 - p * 1.45));
-      bottom.style.transform = `translate3d(0, ${(p * 20).toFixed(1)}px, 0)`;
+    if (stage) {
+      stage.style.opacity = String(Math.max(0, 1 - p * 1.45));
+      stage.style.transform = `translate3d(0, ${(p * 18).toFixed(1)}px, 0)`;
     }
+    boards.style.opacity = String(Math.max(0, 1 - p * 1.45));
+    boards.style.transform = `translate3d(${(p * 32).toFixed(1)}px, 0, 0)`;
     if (carousel) {
       carousel.style.opacity = String(p);
-      carousel.style.transform = `scale(${(0.94 + p * 0.06).toFixed(3)})`;
     }
     if (dots) dots.style.opacity = String(p);
   }
@@ -570,40 +302,263 @@ document.getElementById('all-games-overlay').addEventListener('click', e => {
   updatePagerTransition();
 })();
 
+let _selectedStartGame = null;
+
+// ── Spielstand-Infos für die Startseite ──────────────────────────────────────
+// Die Spiele laufen auf derselben Adresse, ihre Spielstände sind hier lesbar.
+const LAST_PLAYED_KEY = Core.LAST_PLAYED;
+const readJson = Core.read;
+function shortNumber(n) {
+  if (n < 10000) return Math.floor(n).toLocaleString('de-DE');
+  const units = ['', 'K', 'Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quad.', 'Qrd.', 'Quint.', 'Qnt.', 'Sext.'];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+  return n.toLocaleString('de-DE', { maximumFractionDigits: i ? 1 : 0 }) + (i ? ' ' + units[i] : '');
+}
+const SAVE_ICONS = {
+  crown: '<path d="M1 4l3.500 3L8 2l3.500 5L15 4l-1.500 8h-11z" fill="#ffcf52"/><path d="M8 2l3.500 5L15 4l-1.500 8H8z" fill="#e5a92e"/><rect x="2.500" y="12.500" width="11" height="2" rx=".5" fill="#ffe39a"/>',
+  brick: '<rect x="1" y="2" width="6" height="3" fill="#fff"/><rect x="9" y="2" width="6" height="3" fill="#ffcf52"/><circle cx="8" cy="9" r="2" fill="#fff"/><rect x="4" y="13" width="8" height="2" fill="#fff"/>',
+  bytes: '<rect x="1" y="1" width="14" height="14" rx="3" fill="#3A2E2A"/><rect x="2" y="2" width="12" height="12" rx="2" fill="#F4B942"/><path d="M3 3h10v1H4v9H3z" fill="#FFE082"/><path d="M6 4h4v1h1v2h-1v1h1v3h-1v1H6zm1.5 1.5v1.7h1.7V5.500zm0 3v2h1.700v-2z" fill="#3A2E2A" fill-rule="evenodd"/>',
+  ore: '<path d="M5 2h5l4 5-2 6-6 1-4-4 1-5z" fill="#6d4bb8"/><path d="M5 2h5l-2 4-5-1z" fill="#d9c8ff"/><path d="M8 6l6 1-2 6-5-3z" fill="#9b7af0"/>',
+  tile: '<path d="M8 1l6.500 3.500v7L8 15l-6.500-3.500v-7z" fill="#8a5a3c"/><path d="M8 1l6.500 3.500L8 8.500 1.500 4.500z" fill="#8cc453"/><path d="M8 8.500l6.500-4v2L8 10.500l-6.500-4v-2z" fill="#ffd25e"/>',
+  crystal: '<path d="M8 1l5 6-5 8-5-8z" fill="#2f7fd6"/><path d="M8 1L3 7h5z" fill="#bfe0ff"/><path d="M8 1l5 6H8z" fill="#7cbcff"/><path d="M3 7h5v8z" fill="#5aa9ff"/>'
+};
+// Liefert je Spiel: Hauptwährung, Nebenwerte, nächstes Ziel – oder null ohne Spielstand
+const SAVE_INFO = {
+  'games/tag-und-tal/index.html': read => {
+    const s = read('tagundtal_v1'), w = s?.worlds?.reduce((a, b) => !a || (b.at || 0) > (a.at || 0) ? b : a, null), tiles = s?.stats?.tiles || 0;
+    if (!tiles) return null;
+    const facts = [];
+    if (w) facts.push([w.name, `${w.order.length} Kacheln`]);
+    if (w && w.left !== null && !w.over) facts.push(['Noch übrig', w.left]);
+    if (s.best) facts.push(['Beste Reise', `${shortNumber(s.best)} Punkte`]);
+    return { icon: 'tile', amount: tiles, unit: 'Kacheln gelegt', facts, goal: { label: 'Wunder entdeckt', have: Object.keys(s.book || {}).length, target: 10 } };
+  },
+  'games/breakout-404/index.html': read => {
+    const s = read('b404v4'), done = s?.c?.length || 0;
+    if (!s || !(s.best || s.story || s.storyDone || done)) return null;
+    const facts = [];
+    if (s.bestLevel) facts.push(['Endlos', `Level ${s.bestLevel}`]);
+    if (s.story || s.storyDone) facts.push(['Story', s.storyDone ? 'geschafft' : `Etappe ${s.story + 1} von 14`]);
+    return { icon: 'brick', amount: s.best || 0, unit: 'Punkte Rekord', facts, goal: { label: 'Herausforderungen', have: done, target: 37 } };
+  },
+  'games/lonely-tower/index.html': read => {
+    const s = read('lonelyTower_v5');
+    const run = read('lonelyTower_activeRun_v1')?.state;
+    const wave = run?.lives > 0 ? run.wave : 0;
+    if (!s || !(s.bestWave || s.crystals || wave)) return null;
+    const best = s.bestWave || 0;
+    return {
+      icon: 'crystal', amount: s.crystals || 0, unit: 'Kristalle',
+      facts: best ? [['Rekord', `Welle ${best}`]] : [],
+      goal: wave ? { label: 'Laufende Runde', have: wave, target: Math.max(best, wave), text: `Welle ${wave}` } : null
+    };
+  },
+  'games/astrominer/index.html': read => {
+    const s = read('am_v6');
+    if (!s || !s.lo) return null;
+    const facts = [];
+    if (s.dm) facts.push(['Dark Matter', shortNumber(s.dm)]);
+    if (s.crystals) facts.push(['Kristalle', shortNumber(s.crystals)]);
+    const done = Object.values(s.ach || {}).filter(Boolean).length;
+    return { icon: 'ore', amount: s.ore || 0, unit: 'Ore', facts, goal: { label: 'Erfolge', have: done, target: 31 } };
+  },
+  'games/easy-chess/index.html': read => {
+    const s = read('easychess_v1'), p = s?.profile, moves = s?.game?.moves?.length || 0;
+    if (!p && !moves) return null;
+    const crowns = p?.crowns || 0, facts = [];
+    if (p?.rank_label) facts.push(['Rang', p.rank_label]);
+    if (p?.wins) facts.push(['Gewonnen', p.wins]);
+    if (moves) facts.push(['Partie gegen Bot', `${moves} ${moves === 1 ? 'Zug' : 'Züge'}`]);
+    return { icon: 'crown', amount: crowns, unit: Math.abs(crowns) === 1 ? 'Krone' : 'Kronen', facts };
+  },
+  'games/byte-land/index.html': read => {
+    const s = read('byteland_save_v1');
+    if (!s || !(s.playTime > 5)) return null;
+    // Gleiche Rechnung wie comeBack() im Spiel: kurz weg = voller Ertrag, sonst füllt sich der Tresor
+    const away = Math.max(0, (Date.now() - (s.lastSavedAt || Date.now())) / 1000);
+    const h = s.home || { full: 600, share: 0.15, left: 43200, ends: [] };
+    const used = Math.min(away, h.left);
+    const waiting = Math.floor((s.vault || 0) + (away < 15 ? 0 : away < 120 ? away
+      : Math.min(used, h.full) + Math.max(0, used - h.full) * h.share) * (s.avgRate || 0));
+    const facts = [['Insel', `${s.gridSize}×${s.gridSize}`]];
+    if (s.crews) facts.push(['Bautrupps', `${s.crews - h.ends.filter(t => t > Date.now()).length} von ${s.crews} frei`]);
+    if (h.ship) facts.push(['Handelsschiff', h.ship.status === 'sea' && h.ship.end > Date.now() ? 'unterwegs' : h.ship.status === 'port' ? 'wird beladen' : 'ist zurück']);
+    if (s.stars) facts.push(['Sterne', s.stars]);
+    const g = s.goalNow;
+    return {
+      icon: 'bytes', amount: s.bytes, unit: 'Bytes', facts, waiting, seconds: s.playTime,
+      rate: s.avgRate ? `+${s.avgRate < 10 ? s.avgRate.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : shortNumber(s.avgRate)} pro Sekunde` : '',
+      goal: g ? { label: g.title, have: g.have, target: g.target } : null
+    };
+  }
+};
+function lastPlayedLabel(ts) {
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+  if (days <= 0) return 'Heute gespielt';
+  if (days === 1) return 'Gestern gespielt';
+  return `Vor ${days} Tagen gespielt`;
+}
+let _shown = { path: '', amount: 0 }; // was gerade auf der Startseite steht
+let _countFrame = 0;
+
+function countTo(el, from, to) {
+  cancelAnimationFrame(_countFrame);
+  const still = from === to || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.textContent = shortNumber(Math.floor(still ? to : from));
+  if (still) return;
+  const start = performance.now();
+  const tick = now => {
+    const p = Math.min(1, Math.max(0, (now - start) / 700));
+    el.textContent = shortNumber(Math.floor(from + (to - from) * (1 - (1 - p) ** 3)));
+    if (p < 1) _countFrame = requestAnimationFrame(tick);
+  };
+  _countFrame = requestAnimationFrame(tick);
+}
+
+function renderStageStats(game) {
+  const played = (readJson(LAST_PLAYED_KEY) || {})[game.path];
+  const info = SAVE_INFO[game.path] && !game.soon ? SAVE_INFO[game.path](readJson) : null;
+  const wrap = document.getElementById('start-stage-stats');
+  const add = (parent, cls, text = '') => {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  };
+  wrap.innerHTML = '';
+  // Wer schon spielt, kennt das Spiel: Spielstand statt Beschreibung
+  document.getElementById('start-stage-desc').style.display = info ? 'none' : '';
+  document.getElementById('start-stage-play-label').textContent = game.soon ? SOON : info || played ? 'Weiterspielen' : 'Spielen';
+  document.getElementById('start-stage-play').disabled = Boolean(game.soon);
+  document.getElementById('start-stage-played').textContent = played && !game.soon ? lastPlayedLabel(played) : '';
+  if (!info) { _shown = { path: '', amount: 0 }; return; }
+
+  const money = add(wrap, 'save-money');
+  const icon = add(money, 'save-icon');
+  icon.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${SAVE_ICONS[info.icon]}</svg>`;
+  const amount = add(money, 'save-amount');
+  add(money, 'save-unit', info.unit);
+  // Sofort anzeigen. Hochgezählt wird nur, wenn der alte Stand dieses Spiels schon sichtbar war
+  countTo(amount, _shown.path === game.path ? _shown.amount : info.amount, info.amount);
+  _shown = { path: game.path, amount: info.amount };
+
+  if (info.rate || info.waiting) {
+    const line = add(wrap, 'save-income');
+    if (info.waiting) add(line, 'save-waiting', `+${shortNumber(info.waiting)} ${info.unit} warten auf dich`);
+    if (info.rate) add(line, 'save-rate', info.rate);
+  }
+  if (info.goal) {
+    const { label, have, target, text } = info.goal;
+    const goal = add(wrap, 'save-goal');
+    const head = add(goal, 'save-goal-head');
+    add(head, 'save-goal-label', label);
+    add(head, 'save-goal-count', text || `${shortNumber(have)} / ${shortNumber(target)}`);
+    const fill = add(add(goal, 'save-bar'), 'save-bar-fill');
+    fill.style.transform = `scaleX(${target ? Math.min(1, have / target) : 0})`;
+  }
+  if (info.facts.length) {
+    const facts = add(wrap, 'save-facts');
+    info.facts.forEach(([label, value]) => {
+      const fact = add(facts, 'save-fact');
+      add(fact, 'save-fact-value', value);
+      add(fact, 'save-fact-label', label);
+    });
+  }
+}
+let _startGamesList = [];
+const SOON = 'Releasing soon'; // Spiele mit "soon" in der gamelist: ausgegraut, ganz unten, nicht spielbar
+
+function selectStartGame(game) {
+  _selectedStartGame = game;
+  document.querySelectorAll('#sidebar-games .sidebar-game-btn').forEach(btn => {
+    const active = btn.dataset.gamePath === game.path;
+    btn.classList.toggle('active', active);
+    if (active) btn.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+  const bg = document.getElementById('home-bg');
+  if (bg) {
+    const bgSrc = game.screenshot ? `${BASE}${game.screenshot}` : `${BASE}assets/bg-wallpaper.jpg`;
+    bg.style.backgroundImage = `url('${bgSrc}')`;
+  }
+  const iconEl = document.getElementById('start-stage-icon');
+  if (iconEl) {
+    iconEl.src = `${BASE}${game.icon}`;
+    iconEl.alt = game.name;
+  }
+  const badgeEl = document.getElementById('start-stage-badge');
+  if (badgeEl) {
+    const hasPatch = !game.soon && game.patchlogs && game.patchlogs.length > 0;
+    badgeEl.style.display = hasPatch ? 'inline-flex' : 'none';
+    if (hasPatch) badgeEl.textContent = `v${game.patchlogs[0].version}`;
+  }
+  const titleEl = document.getElementById('start-stage-title');
+  if (titleEl) titleEl.textContent = game.name;
+  const descEl = document.getElementById('start-stage-desc');
+  if (descEl) descEl.textContent = game.description || '';
+  document.getElementById('screen-home').style.setProperty('--game-accent', game.soon ? '#a1a1aa' : game.accent || '#ffffff');
+  $('home-bg').classList.toggle('soon', Boolean(game.soon));
+  renderStageStats(game);
+  mountStageBoards(game);
+  LiveScene.update();
+}
+
+// Rechts auf der Startseite. Auf schmalen Geräten steht stattdessen nur der eigene Platz unter dem Button
+function mountStageBoards(game) {
+  const rank = $('stage-rank');
+  rank.hidden = !Core.boardId(game.path);
+  rank.textContent = 'Bestenliste';
+  mountBoards($('stage-boards'), game.path, {
+    onData(boards) {
+      const best = (boards || []).filter(b => b.me).sort((x, y) => x.me.rank - y.me.rank)[0];
+      if (best) rank.textContent = `Platz ${best.me.rank} von ${best.total}: ${best.title}`;
+    }
+  });
+}
+$('stage-rank').addEventListener('click', () => openGameCard(_selectedStartGame));
+$('stage-boards').addEventListener('wheel', e => { if (e.currentTarget.scrollHeight > e.currentTarget.clientHeight) e.stopPropagation(); }, { passive: true });
+
+document.getElementById('start-stage-play').addEventListener('click', () => {
+  if (_selectedStartGame) launchGame(_selectedStartGame);
+});
+
+const gameIconHtml = game => `
+      <img class="showcase-icon" src="${BASE}${game.icon}" alt="${game.name}"
+           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="showcase-icon-fallback" style="display:none">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
+      </div>
+    `;
+function openGameCard(game) {
+  _fsGame = game;
+  openCardFullscreen({
+    bgSrc: BASE + (game.screenshot || game.icon), iconHtml: gameIconHtml(game), title: game.name,
+    desc: game.description || '', path: game.path, accent: game.accent, soon: game.soon, onStart: () => launchGame(game)
+  });
+  LiveScene.update();
+}
+
 function renderGames(games) {
-  const dock = document.getElementById('home-dock');
-  if (dock) {
-    dock.innerHTML = '';
-    games.slice(0, 4).forEach(game => {
+  _startGamesList = games;
+  const sidebarList = document.getElementById('sidebar-games');
+  if (sidebarList) {
+    sidebarList.innerHTML = '';
+    const played = readJson(LAST_PLAYED_KEY) || {};
+    // Zuletzt gespielt steht vorne, was noch nicht raus ist ganz unten
+    const sorted = [...games].sort((a, b) => Boolean(a.soon) - Boolean(b.soon) || (played[b.path] || 0) - (played[a.path] || 0));
+    sorted.forEach(game => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'dock-item';
-      btn.title = game.name;
-      btn.setAttribute('aria-label', game.name);
-      btn.innerHTML = `<img src="${BASE}${game.icon}" alt="${game.name}"/>`;
-      btn.addEventListener('click', () => launchGame(game));
-      dock.appendChild(btn);
+      btn.className = 'sidebar-game-btn' + (game.soon ? ' soon' : '');
+      btn.dataset.gamePath = game.path;
+      btn.innerHTML = `<img src="${BASE}${game.icon}" alt="${game.name}"/><span>${game.name}${game.soon ? `<small>${SOON}</small>` : ''}</span>`;
+      // Mit Controller ist das Spiel beim Draufgehen schon ausgewählt: Drücken startet es
+      btn.addEventListener('click', () => Nav.active() && _selectedStartGame === game ? launchGame(game) : selectStartGame(game));
+      btn.addEventListener('focus', () => { if (Nav.active() && _selectedStartGame !== game) selectStartGame(game); });
+      sidebarList.appendChild(btn);
     });
-    const divider = document.createElement('div');
-    divider.className = 'dock-divider';
-    dock.appendChild(divider);
-
-    const settingsBtn = document.createElement('button');
-    settingsBtn.type = 'button';
-    settingsBtn.className = 'dock-item dock-settings-btn';
-    settingsBtn.title = 'Settings';
-    settingsBtn.setAttribute('aria-label', 'Settings');
-    settingsBtn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <circle cx="12" cy="12" r="3"/>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-      </svg>
-    `;
-    settingsBtn.addEventListener('click', async () => {
-      await updateSettingsAccountUI();
-      document.getElementById('settings-overlay').classList.add('show');
-    });
-    dock.appendChild(settingsBtn);
+    if (sorted.length) selectStartGame(sorted[0]);
   }
 
   const allGamesGrid = document.getElementById('all-games-grid');
@@ -612,15 +567,16 @@ function renderGames(games) {
     games.forEach(game => {
       const tile = document.createElement('button');
       tile.type = 'button';
-      tile.className = 'app-icon-tile';
+      tile.className = 'app-icon-tile' + (game.soon ? ' soon' : '');
       tile.innerHTML = `
         <div class="app-icon-box">
           <img src="${BASE}${game.icon}" alt="${game.name}"/>
         </div>
         <span class="app-icon-label">${game.name}</span>
+        ${game.soon ? `<small>${SOON}</small>` : ''}
       `;
       tile.addEventListener('click', () => {
-        closeAllGamesOverlay();
+        if (!game.soon) closeAllGamesOverlay();
         launchGame(game);
       });
       allGamesGrid.appendChild(tile);
@@ -634,37 +590,21 @@ function renderGames(games) {
 
   games.forEach(game => {
     const card = document.createElement('article');
-    card.className = 'showcase-card';
-    const hasPatch = game.patchlogs && game.patchlogs.length > 0;
+    card.className = 'showcase-card' + (game.soon ? ' soon' : '');
+    const hasPatch = !game.soon && game.patchlogs && game.patchlogs.length > 0;
     const bgSrc = game.screenshot ? `${BASE}${game.screenshot}` : `${BASE}${game.icon}`;
-    const iconHtml = `
-      <img class="showcase-icon" src="${BASE}${game.icon}" alt="${game.name}"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
-      <div class="showcase-icon-fallback" style="display:none">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
-      </div>
-    `;
     card.innerHTML = `
       <img class="showcase-bg" src="${bgSrc}" alt="${game.name} Screenshot" loading="lazy"/>
       <div class="showcase-scrim"></div>
-      ${hasPatch ? `<button class="showcase-badge" type="button" title="Patch Notes">v${game.patchlogs[0].version}</button>` : ''}
-      <div class="showcase-icon-wrap">${iconHtml}</div>
+      ${hasPatch ? `<button class="showcase-badge" type="button" title="Neuigkeiten">v${game.patchlogs[0].version}</button>` : ''}
+      ${game.soon ? `<span class="showcase-badge">${SOON}</span>` : ''}
+      <div class="showcase-icon-wrap">${gameIconHtml(game)}</div>
       <div class="showcase-footer">
         <h2 class="showcase-title">${game.name}</h2>
         <p class="showcase-desc">${game.description || ''}</p>
       </div>
     `;
-    card.addEventListener('click', () => {
-      openCardFullscreen({
-        bgSrc,
-        isSettings: false,
-        iconHtml,
-        title: game.name,
-        desc: game.description || '',
-        startLabel: 'Start',
-        onStart: () => launchGame(game)
-      });
-    });
+    card.addEventListener('click', () => openGameCard(game));
     if (hasPatch) {
       card.querySelector('.showcase-badge').addEventListener('click', e => {
         e.stopPropagation();
@@ -673,55 +613,6 @@ function renderGames(games) {
     }
     grid.appendChild(card);
   });
-
-  const archiveGames = [
-    { name: 'Tic Tac Toe', desc: 'Klassisches 3×3-Duell', icon: 'games/tto/icon.jpeg', path: 'games/tto/index.html' },
-    { name: 'Breakout 404', desc: 'Arcade-Brick-Breaker', icon: 'games/breakout-404/icon.png', path: 'games/breakout-404/index.html' },
-    { name: 'One Month Game Fest', desc: 'Survival-Event ohne Account', icon: 'games/fest/icon.jpeg', path: 'games/fest/index.html' }
-  ];
-  const archiveList = document.getElementById('archive-list');
-  if (archiveList) {
-    archiveList.innerHTML = '';
-    archiveGames.forEach(item => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'archive-item';
-      btn.innerHTML = `
-        <img class="archive-item-icon" src="${BASE}${item.icon}" alt="${item.name}"/>
-        <div class="archive-item-copy">
-          <strong>${item.name}</strong>
-          <span>${item.desc}</span>
-        </div>
-        <span class="archive-item-play">Start</span>
-      `;
-      btn.addEventListener('click', () => {
-        closeArchiveOverlay();
-        launchGame(item);
-      });
-      archiveList.appendChild(btn);
-    });
-  }
-
-  const archiveIconHtml = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="2" y="4" width="20" height="5" rx="1.5"/>
-      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/>
-      <path d="M10 13h4"/>
-    </svg>
-  `;
-  const archiveTile = document.createElement('article');
-  archiveTile.className = 'showcase-card';
-  archiveTile.innerHTML = `
-    <img class="showcase-bg" src="${BASE}assets/archive-bg.jpg" alt="Archive"/>
-    <div class="showcase-scrim"></div>
-    <div class="showcase-icon-wrap">${archiveIconHtml}</div>
-    <div class="showcase-footer">
-      <h2 class="showcase-title">Archive</h2>
-      <p class="showcase-desc">Tic Tac Toe, Breakout 404 und One Month Game Fest.</p>
-    </div>
-  `;
-  archiveTile.addEventListener('click', openArchiveOverlay);
-  grid.appendChild(archiveTile);
 
   const settingsIconHtml = `
     <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -735,27 +626,15 @@ function renderGames(games) {
     <div class="showcase-scrim"></div>
     <div class="showcase-icon-wrap">${settingsIconHtml}</div>
     <div class="showcase-footer">
-      <h2 class="showcase-title">Settings</h2>
-      <p class="showcase-desc">Erscheinungsbild, Profil, Konsole und Account verwalten.</p>
+      <h2 class="showcase-title">Einstellungen</h2>
+      <p class="showcase-desc">Account, Spielstände, Ton und Bild.</p>
     </div>
   `;
-  settingsTile.addEventListener('click', () => {
-    openCardFullscreen({
-      bgSrc: null,
-      isSettings: true,
-      iconHtml: settingsIconHtml,
-      title: 'Settings',
-      desc: 'Erscheinungsbild, Profil, Konsole und Account verwalten.',
-      startLabel: 'Start',
-      onStart: async () => {
-        await updateSettingsAccountUI();
-        document.getElementById('settings-overlay').classList.add('show');
-      }
-    });
-  });
+  settingsTile.addEventListener('click', () => Settings.open());
   grid.appendChild(settingsTile);
 
   const cards = Array.from(grid.querySelectorAll('.showcase-card'));
+  cards.forEach(c => { c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', c.querySelector('.showcase-title').textContent); });
   if (dotsWrap && cards.length) {
     cards.forEach((c, idx) => {
       const dot = document.createElement('button');
@@ -809,38 +688,120 @@ document.getElementById('patchlog-overlay').addEventListener('click', e => {
   if (e.target === document.getElementById('patchlog-overlay'))
     document.getElementById('patchlog-overlay').classList.remove('show');
 });
-async function launchGame(game) {
-  const banResult = await enforceBanForIdentity(await getBanIdentity());
-  if (banResult.blocked) return;
-  document.getElementById('game-frame').src = BASE + game.path;
-  show('screen-runner');
-}
-document.getElementById('close-game-btn').addEventListener('click', () =>
-  document.getElementById('confirm-overlay').classList.add('show'));
-document.getElementById('cancel-close').addEventListener('click', () =>
-  document.getElementById('confirm-overlay').classList.remove('show'));
-document.getElementById('confirm-close').addEventListener('click', () => {
-  document.getElementById('confirm-overlay').classList.remove('show');
-  document.getElementById('game-frame').src = 'about:blank';
-  show('screen-home');
-});
 
-// ── Settings ──────────────────────────────────────────────────────────────────
-document.getElementById('open-settings-btn')?.addEventListener('click', async () => {
-  await updateSettingsAccountUI();
-  document.getElementById('settings-overlay').classList.add('show');
-});
-document.getElementById('close-settings-btn').addEventListener('click', () =>
-  document.getElementById('settings-overlay').classList.remove('show'));
-document.getElementById('settings-overlay').addEventListener('click', e => {
-  if (e.target === document.getElementById('settings-overlay'))
-    document.getElementById('settings-overlay').classList.remove('show');
-});
-document.getElementById('home-theme-checkbox').addEventListener('change', async e => {
-  applyTheme(e.target.checked);
-  await dbSet('theme', e.target.checked ? 'dark' : 'light');
-});
-document.getElementById('setup-theme-checkbox').addEventListener('change', e => applyTheme(e.target.checked));
+// ── Lebendiger Hintergrund ────────────────────────────────────────────────────
+// Spiele mit "scene" in der gamelist zeigen auf der Startseite und in der Vollbild-Karte ihre echte 3D-Welt.
+// Das Bild liegt darunter und bleibt stehen, bis die Szene fertig ist, oder wenn das Gerät sie nicht schafft.
+const LiveScene = (() => {
+  let node = null, at = '', timer = 0, off = Core.device().big, resting = false;
+  // Wo gehört gerade eine Szene hin?
+  function wanted() {
+    if (off || _running || !$('screen-home').classList.contains('active')) return null;
+    if ($('card-fullscreen').classList.contains('show')) return _fsGame?.scene ? { host: $('card-fullscreen'), url: _fsGame.scene + 'voll' } : null;
+    return _selectedStartGame?.scene ? { host: $('home-bg'), url: _selectedStartGame.scene + 'start' } : null;
+  }
+  const covered = () => Quick.isOpen() || Settings.isOpen() || Stats.isOpen() || $('all-games-overlay').classList.contains('show')
+    || (at.endsWith('start') && $('home-pager').scrollLeft > $('home-pager').clientWidth * 0.9);
+  function stop() { clearTimeout(timer); timer = 0; node?.remove(); node = null; at = ''; resting = false; }
+  function start() {
+    timer = 0;
+    const want = wanted();
+    if (!want) return;
+    at = want.url;
+    node = document.createElement('iframe');
+    node.className = 'live-scene';
+    node.tabIndex = -1;
+    node.inert = true;
+    node.setAttribute('aria-hidden', 'true');
+    node.src = BASE + want.url;
+    if (want.host.id === 'card-fullscreen') $('fs-bg').after(node); else want.host.append(node);
+  }
+  function update() {
+    const want = wanted();
+    if ((want?.url || '') !== at) stop();
+    if (!want) { clearTimeout(timer); timer = 0; return; }
+    if (!node) { timer ||= setTimeout(start, 350); return; } // beim schnellen Durchblättern nichts laden
+    if (covered() !== resting) { resting = !resting; node.contentWindow?.postMessage({ gamebox: resting ? 'szene-ruhe' : 'szene-los' }, location.origin); }
+  }
+  window.addEventListener('message', e => {
+    if (!node || e.source !== node.contentWindow) return;
+    if (e.data?.gamebox === 'szene-da') { node.classList.add('on'); resting = false; }
+    if (e.data?.gamebox === 'szene-zu-schwer') { off = true; stop(); }
+  });
+  setInterval(() => { if (!document.hidden) update(); }, 500); // bemerkt auch Menüs, die sich darüberlegen
+  Core.on(what => { if (what === 'saves') stop(); }); // anderer Spielstand, anderes Tal
+  return { update };
+})();
+
+// ── Spiel starten und beenden ─────────────────────────────────────────────────
+let _running = null;
+let frame = $('game-frame');
+const runningGame = () => _running;
+const tellGame = message => frame.contentWindow?.postMessage({ gamebox: message }, location.origin);
+// Jedes Spiel bekommt einen eigenen Rahmen mit eigenem Namen. Sonst merkt sich der Browser-Verlauf das Spiel,
+// und die Zurück-Taste blättert im Rahmen, statt das Menü zu öffnen
+function openInFrame(url) {
+  const old = frame;
+  frame = old.cloneNode();
+  frame.name = `spiel-${Date.now()}`;
+  frame.src = url;
+  frame.addEventListener('load', () => {
+    const win = frame.contentWindow;
+    if (!_running || win.gameboxHooked) return; // "load" kann für dasselbe Fenster zweimal kommen, doppelt eingehängt stürzt der Ton ab
+    win.gameboxHooked = true;
+    Output.hook(win);
+    Nav.hook(win);
+  });
+  old.removeAttribute('id');
+  old.style.display = 'none';
+  old.after(frame);
+  old.contentWindow.location.replace('about:blank'); // lässt das alte Spiel noch speichern
+  setTimeout(() => old.remove(), 1000);
+}
+
+// Spielzeit zählt nur, solange das Spiel wirklich zu sehen ist
+let _playedSince = 0;
+function countPlay() {
+  const now = Date.now(), seen = _running && !document.hidden && !Quick.isOpen() && !Settings.isOpen() && !Stats.isOpen();
+  const seconds = Math.round((now - _playedSince) / 1000);
+  // Lange Lücken sind Standby, keine Spielzeit
+  if (_running && !_running.secret && _playedSince && seconds > 0 && seconds < 30) Core.addPlay(_running.path, seconds);
+  _playedSince = seen ? now : 0;
+}
+setInterval(countPlay, 10000);
+document.addEventListener('visibilitychange', countPlay);
+
+async function launchGame(game) {
+  if (game.soon) { toast(`${game.name} ist noch nicht spielbar. Releasing soon.`); return; }
+  InstallHint.hide();
+  if (Core.openConflicts().some(c => c.path === game.path)) await solveConflicts();
+  countPlay(); // falls direkt aus einem anderen Spiel gewechselt wird
+  _running = game;
+  $('game-menu-btn').dataset.look = game.menuLook || ''; // manche Spiele haben ihren eigenen Menüknopf (style.css)
+  LiveScene.update();
+  Core.setRunningGame(game.path);
+  openInFrame(BASE + game.path);
+  if (!game.secret) Core.write(LAST_PLAYED_KEY, { ...readJson(LAST_PLAYED_KEY), [game.path]: Date.now() });
+  show('screen-runner');
+  _playedSince = Date.now();
+}
+const reloadGame = () => frame.contentWindow.location.reload();
+function closeGame() {
+  countPlay();
+  openInFrame('about:blank');
+  _running = null;
+  if (!Release.open()) { Release.show(); setTimeout(() => Core.setRunningGame(null), 150); return; }
+  if (!Core.account()) { toAuth('login'); return; }
+  show('screen-home');
+  // Spiele speichern beim Schließen. Erst danach lesen und hochladen
+  setTimeout(async () => {
+    Core.setRunningGame(null);
+    if (_selectedStartGame) renderStageStats(_selectedStartGame);
+    await Core.sync().catch(() => {});
+    await solveConflicts();
+  }, 150);
+}
+
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
@@ -879,93 +840,127 @@ document.getElementById('btn-pwa-help-close').addEventListener('click', closeHel
 document.getElementById('nopwa-help-overlay').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeHelpOverlay();
 });
-document.getElementById('btn-pwa-install').addEventListener('click', async () => {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    return;
-  }
-  openHelpOverlay();
-});
+// Fragt den Browser. Kann der es nicht selbst, kommt die Anleitung
+async function installApp() {
+  const prompt = deferredInstallPrompt;
+  if (!prompt) { openHelpOverlay(); return; }
+  deferredInstallPrompt = null;
+  prompt.prompt();
+  await prompt.userChoice;
+}
+document.getElementById('btn-pwa-install').addEventListener('click', installApp);
+
+// Hinweis in der Web-Version: kommt bei jedem Öffnen, abschaltbar unter Einstellungen, Über
+const InstallHint = (() => {
+  const node = $('install-hint');
+  const hide = () => node.classList.remove('show');
+  $('install-hint-close').addEventListener('click', hide);
+  $('install-hint-go').addEventListener('click', () => { hide(); installApp(); });
+  window.addEventListener('appinstalled', hide);
+  return { hide, open() { if (isWeb() && Core.device().installHint && !_running) node.classList.add('show'); } };
+})();
 
 // ── Home ──────────────────────────────────────────────────────────────────────
-async function goHome(displayName, consoleName) {
-  const metaEl = document.getElementById('home-meta-label');
-  if (metaEl) metaEl.textContent = displayName + '  \u00b7  ' + consoleName;
-  document.getElementById('settings-profile-label').textContent = displayName;
-  document.getElementById('settings-console-label').textContent = consoleName;
-  const games = await loadGames();
-  renderGames(games);
+async function goHome() {
+  renderGames(await loadGames());
   const pager = document.getElementById('home-pager');
-  if (pager) {
-    pager.scrollLeft = 0;
-    pager.dispatchEvent(new Event('scroll'));
-  }
+  pager.scrollLeft = 0;
+  pager.dispatchEvent(new Event('scroll'));
   show('screen-home');
+  solveConflicts();
+}
+function refreshHome() {
+  if (_running || !_selectedStartGame) return;
+  renderStageStats(_selectedStartGame);
+  mountStageBoards(_selectedStartGame);
+}
+function toAuth(mode) {
+  Settings.close();
+  Stats.close();
+  closeCardFullscreen();
+  if (!Release.open()) { Release.show(); return; }
+  Auth.open(mode, goHome);
 }
 
-// ── Welcome Screen ────────────────────────────────────────────────────────────
-document.getElementById('btn-welcome-start').addEventListener('click', async () => {
-  navigator.storage?.persist?.().catch(() => {});
-  await Promise.all([
-    dbSet('setupDone', true),
-    dbSet('storageAsked', true),
-    dbSet('theme', 'dark'),
-    dbSet('consoleName', 'Game-Box')
-  ]);
-  const account_username = await dbGet('account_username');
-  await goHome(account_username || 'Gast', 'Game-Box');
+Core.on(what => {
+  Output.apply();
+  Quick.draw();
+  Settings.refresh('online');
+  if (what.ban) showBanBlock(what.ban);
+  if (what === 'saves') refreshHome();
+  if (what === 'conflict' && $('screen-home').classList.contains('active')) solveConflicts();
+  if (what === 'loggedOut' && !_running) toAuth('login');
 });
 
-// ── Storage Screen ────────────────────────────────────────────────────────────
-document.getElementById('btn-allow-storage').addEventListener('click', async () => {
-  if (navigator.storage?.persist) await navigator.storage.persist();
-  await dbSet('storageAsked', true);
-  runLoader(afterLoad);
-});
-document.getElementById('btn-skip-storage').addEventListener('click', async () => {
-  await dbSet('storageAsked', true);
-  runLoader(afterLoad);
-});
+const wait = ms => new Promise(res => setTimeout(res, ms));
 
-async function afterLoad() {
-  const [done, consoleName, account_username, theme, pendingUpdate] =
-    await Promise.all([dbGet('setupDone'), dbGet('consoleName'), dbGet('account_username'), dbGet('theme'), dbGet('pendingUpdate')]);
-  if (pendingUpdate) {
-    await dbSet('pendingUpdate', false);
-    location.reload();
+// ── Trailer und Spielen ohne Installation ─────────────────────────────────────
+const WEB = 'gamebox_web', TRAILER_SEEN = 'gamebox_trailer', TRAILER = '2.0'; // neue Nummer: alle sehen ihn nochmal
+// Zwei Trailer: 'box' (alle Spiele, läuft beim ersten Besuch der Website) und 'ui' (die Oberfläche baut sich auf)
+let _trailer = null;
+function loadTrailer() {
+  return _trailer ??= Promise.all([
+    new Promise((ok, no) => { const l = el('link'); l.rel = 'stylesheet'; l.href = BASE + 'trailer.css'; l.onload = ok; l.onerror = no; document.head.append(l); }),
+    new Promise((ok, no) => { const s = el('script'); s.src = BASE + 'trailer.js'; s.onload = ok; s.onerror = no; document.head.append(s); })
+  ]).catch(e => { _trailer = null; throw e; });
+}
+async function playTrailer(name = 'box') {
+  await loadTrailer();
+  await Trailer.play(name);
+  if (name === 'box') localStorage.setItem(TRAILER_SEEN, TRAILER);
+}
+async function openTrailer(e) {
+  const btn = e.currentTarget;
+  try { await playTrailer(btn.dataset.trailer); btn.focus({ preventScroll: true }); } catch { toast('Der Trailer lädt gerade nicht.'); }
+}
+document.querySelectorAll('[data-trailer]').forEach(b => b.addEventListener('click', openTrailer));
+// Gilt, bis der Tab zu ist. Auch nach einem Update oder der Datenschutzseite geht es im Spiel weiter
+$('btn-play-web').addEventListener('click', () => { sessionStorage.setItem(WEB, '1'); boot(); });
+function isWeb() { return sessionStorage.getItem(WEB) === '1'; }
+async function boot() {
+  Output.apply();
+  const isPWA =
+    isWeb() ||
+    new URLSearchParams(window.location.search).get('pwa') === '1' ||
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+    window.navigator.standalone === true ||
+    document.referrer.startsWith('android-app://');
+  if (isPWA) Release.use('screen-release');
+  show('screen-loading');
+  if (!isPWA) {
+    Updates.start().catch(() => {});
+    const first = localStorage.getItem(TRAILER_SEEN) !== TRAILER && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (first) loadTrailer().catch(() => {}); // lädt schon während des Intros
+    await wait(2000);
+    window.GameBoxReady = true;
+    show('screen-nopwa');
+    if (first) await playTrailer().catch(() => {});
     return;
   }
-  applyTheme(theme ? theme === 'dark' : true);
 
-  if (done) {
-    // Ban-Check direkt beim Start, bevor der Home-Screen sichtbar wird
-    const identity = await getBanIdentity();
-    const banResult = await enforceBanForIdentity(identity);
-    if (banResult.blocked) return;
-
-    const displayName = account_username || 'Gast';
-    await goHome(displayName, consoleName || 'Game-Box');
-  } else {
-    show('screen-welcome');
-  }
-}
-
-async function boot() {
-  db = await openDB();
-
-  const identity = await getBanIdentity();
-  if (identity) {
-    const banResult = await enforceBanForIdentity(identity);
-    if (banResult.blocked) return;
+  // Vor dem Release: nur der Countdown. Updates lädt die App trotzdem schon
+  if (!Release.open()) {
+    await Promise.all([wait(2000), Promise.race([Updates.start().catch(() => {}), wait(5000)])]);
+    if (!Release.open()) {
+      window.GameBoxReady = true;
+      Release.show();
+      Updates.announce();
+      return;
+    }
   }
 
-  applyTheme(true);
-  runLoader(() => show('screen-prerelease'));
-  return;
-}
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register(BASE + 'sw.js').catch(() => {});
+  // Während das Intro läuft: Anmeldung prüfen und Spielstände holen. Ohne Netz geht es nach 5 Sekunden trotzdem los
+  const online = Core.account() && !Core.device().offline;
+  const fresh = Updates.start().catch(() => {});
+  const ready = online ? Core.check().then(() => Core.sync()).catch(() => {}) : null;
+  await Promise.all([wait(2000), Promise.race([Promise.all([ready, fresh]), wait(5000)])]);
+  if (Core.account()) await goHome(); else if (!$('screen-auth').classList.contains('active')) toAuth('register');
+  window.GameBoxReady = true; // ab hier ist der Start geschafft, siehe Reparatur in index.html
+  Updates.announce();
+  InstallHint.open();
+  if (Core.account()?.guest) Core.ping().then(() => toast('Der Server ist wieder da. Anmelden kannst du dich in den Einstellungen.')).catch(() => {});
 }
 boot();

@@ -58,14 +58,13 @@
     body[data-special="sunset"]::before{background:radial-gradient(circle at 50% 115%,rgba(255,192,111,.24),transparent 34%),radial-gradient(circle at 20% 20%,rgba(255,105,135,.1),transparent 40%)}
     body[data-special="glacier"]::before{background:linear-gradient(120deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),radial-gradient(circle at 50% 0%,rgba(125,211,252,.14),transparent 38%)}
     body[data-special="wolfi"]::before{background:radial-gradient(circle at 50% 50%,rgba(168,85,247,.1),transparent 30%),repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,transparent 1px 16px)}
-    body[data-special="golden"]::before{background:linear-gradient(120deg,rgba(255,215,0,.07),rgba(255,255,255,.02),rgba(255,215,0,.07));animation:shine 8s linear infinite}
-    @keyframes shine{0%{transform:translateX(-6%)}50%{transform:translateX(6%)}100%{transform:translateX(-6%)}}
+    body[data-special="golden"]::before{background:linear-gradient(120deg,rgba(255,215,0,.07),rgba(255,255,255,.02),rgba(255,215,0,.07));}
 
     /* ── Screens ─────────────────────────────────── */
     .screen{
       position:fixed;inset:0;padding:16px;
       display:grid;place-items:center;
-      opacity:0;transform:translateY(10px) scale(.988);
+      opacity:0;transform:translateY(10px);
       pointer-events:none;
       transition:opacity .4s ease,transform .4s ease;
       z-index:1;overflow:auto;
@@ -98,13 +97,6 @@
       padding:22px;
       position:relative;
       overflow:hidden;
-    }
-    .start-col::after{
-      content:"";position:absolute;
-      right:-30px;bottom:-40px;
-      width:180px;height:180px;border-radius:50%;
-      background:radial-gradient(circle,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%);
-      filter:blur(18px);pointer-events:none;
     }
 
     h1{font-size:clamp(32px,5vw,58px);line-height:.92;letter-spacing:-.05em;margin:0 0 8px}
@@ -229,7 +221,7 @@
     }
     .cell:hover:not(:disabled)::before{opacity:.8}
     .cell:hover:not(:disabled){transform:translateY(-1px)}
-    .cell:active:not(:disabled){transform:scale(.97)}
+    .cell:active:not(:disabled){ opacity: .75;  }
     .cell.mark-x{color:var(--accent)}
     .cell.mark-o{color:var(--accent-2)}
     .cell:disabled{pointer-events:none}
@@ -269,11 +261,11 @@
     }
     .icon-btn{width:42px;min-width:42px;padding:0;border-radius:12px}
     .btn:hover,.chip:hover,.icon-btn:hover{transform:translateY(-1px)}
-    .btn:active,.chip:active,.icon-btn:active{transform:scale(.98)}
+    .btn:active,.chip:active,.icon-btn:active{ opacity: .75;  }
     .btn.primary{
       background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent-2) 50%,var(--accent)));
       color:#09111f;border-color:transparent;
-      box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 28%,transparent);
+      
     }
     .btn.soft{background:var(--surface)}
     .btn.ghost{background:transparent;border-color:transparent}
@@ -282,9 +274,9 @@
       border-color:color-mix(in srgb,var(--accent) 45%,transparent);
       background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));
     }
-    body[data-special="golden"] .btn.primary{color:#111;background:linear-gradient(135deg,#ffe58a,#ffc933,#fff2b5);box-shadow:0 10px 28px rgba(255,191,0,.28)}
+    body[data-special="golden"] .btn.primary{color:#111;background:linear-gradient(135deg,#ffe58a,#ffc933,#fff2b5);}
     body[data-special="inverted"]{--cell-radius:8px}
-    body[data-special="wolfi"] .cell{text-shadow:0 0 20px color-mix(in srgb,var(--accent) 38%,transparent)}
+    body[data-special="wolfi"] .cell{}
 
     /* ── Panels ──────────────────────────────────── */
     .panel{
@@ -352,7 +344,7 @@
       box-shadow:var(--shadow);display:grid;gap:3px;
       animation:toastIn .38s ease forwards;
     }
-    @keyframes toastIn{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}
+    @keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 
     .overlay{
       position:fixed;inset:0;background:rgba(0,0,0,.36);
@@ -652,7 +644,7 @@
       const el=document.createElement("div");el.className="toast";
       el.innerHTML=`<strong style="font-size:13px">${title}</strong>${text?`<span class="muted small">${text}</span>`:""}`;
       $("#toastWrap").appendChild(el);
-      setTimeout(()=>{el.style.opacity="0";el.style.transform="translateY(-6px) scale(.97)"},2200);
+      setTimeout(()=>{el.style.opacity="0";el.style.transform="translateY(-6px)"},2200);
       setTimeout(()=>el.remove(),2700);
     }
 

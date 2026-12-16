@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <clipPath id="board-clip">
+      <rect x="8" y="8" width="112" height="112" rx="22"/>
+    </clipPath>
+    <linearGradient id="knight-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e5e4d7"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <!-- Outer frame -->
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#262421"/>
+  <!-- 2x2 chessboard background -->
+  <g clip-path="url(#board-clip)">
+    <rect x="8" y="8" width="56" height="56" fill="#eeeed2"/>
+    <rect x="64" y="8" width="56" height="56" fill="#769656"/>
+    <rect x="8" y="64" width="56" height="56" fill="#769656"/>
+    <rect x="64" y="64" width="56" height="56" fill="#eeeed2"/>
+  </g>
+  <rect x="8" y="8" width="112" height="112" rx="22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+  <!-- Crisp Staunton Knight -->
+  <g filter="url(#shadow)" transform="translate(22, 18) scale(0.84)">
+    <path d="M22 92 L78 92 L78 100 L22 100 Z" fill="url(#knight-grad)" stroke="#1f1d1a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M28 84 L72 84 L76 92 L24 92 Z" fill="url(#knight-grad)" stroke="#1f1d1a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M31 84 C31 64, 42 52, 46 44 C36 47, 24 50, 19 44 C15 39, 20 31, 29 24 L37 16 L34 8 L45 14 L52 7 C68 13, 81 30, 81 56 C81 69, 75 78, 72 84 Z"
+          fill="url(#knight-grad)" stroke="#1f1d1a" stroke-width="4.2" stroke-linejoin="round"/>
+    <!-- Eye & nostril details -->
+    <circle cx="38" cy="27" r="3" fill="#1f1d1a"/>
+    <circle cx="24" cy="40" r="2.2" fill="#1f1d1a"/>
+    <!-- Mane highlight -->
+    <path d="M56 17 C67 24, 73 38, 72 56" fill="none" stroke="#81b64c" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>

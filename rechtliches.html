@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Impressum und Datenschutz – Game-Box</title>
+  <link rel="icon" href="icons/icon-192.png"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* style.css ist für die App gemacht, die nie scrollt. Diese Seite schon */
+    html, body { position: static; height: auto; min-height: 100%; overflow: auto; user-select: text; -webkit-user-select: text; }
+    body { background: #09090b; }
+    .legal { max-width: 720px; margin: 0 auto; padding: 24px 22px calc(60px + env(safe-area-inset-bottom)); }
+    .legal-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+<!--
+  Die Einstellungen zeigen den Inhalt von #legal unter "Rechtliches", es gibt den Text also nur hier.
+  Ändert sich, was die Game-Box speichert (server/src/db.rs, core.js), muss dieser Text mit.
+-->
+<div class="legal">
+  <a class="legal-back" href="index.html">Zurück zur Game-Box</a>
+  <main id="legal">
+    <h2 id="impressum">Impressum</h2>
+    <p>
+      Wolfgang Frieder Kupfer<br/>
+      Albert-Lux-Straße 5<br/>
+      91171 Greding<br/>
+      Deutschland
+    </p>
+    <p>E-Mail: <a href="mailto:kontakt@wolfiku.de">kontakt@wolfiku.de</a><br/>Telefon: <a href="tel:+491772841778">+49 177 2841778</a></p>
+    <p>Die Game-Box ist ein privates, nicht kommerzielles Projekt, kostenlos und ohne Werbung.</p>
+
+    <h2 id="datenschutz">Datenschutz</h2>
+    <p>Kurz gesagt: Die Game-Box speichert, was sie für deinen Account und deine Spielstände braucht. Es gibt keine Werbung, kein Tracking, keine Analyse-Tools und keine Cookies. Deine Daten werden nicht verkauft. Deinen echten Namen oder eine E-Mail-Adresse musst du nicht angeben.</p>
+
+    <h3>Wer ist verantwortlich?</h3>
+    <p>Wolfgang Frieder Kupfer, Anschrift und Telefon stehen im Impressum. Schreib an <a href="mailto:kontakt@wolfiku.de">kontakt@wolfiku.de</a>, wenn du Fragen zu deinen Daten hast.</p>
+
+    <h3>Was auf dem Server gespeichert wird</h3>
+    <ul>
+      <li><strong>Account:</strong> dein Spielername, deine Farbe, wann du dich registriert hast und ob du in Bestenlisten stehen willst. Vom Passwort und vom Wiederherstellungscode speichert der Server nur einen Hash, also nicht den Klartext.</li>
+      <li><strong>Anmeldungen:</strong> für jedes angemeldete Gerät ein Hash des Anmeldeschlüssels und wann er zuletzt erneuert wurde.</li>
+      <li><strong>Spielstände:</strong> dein Fortschritt, deine Einstellungen für Ton und Bewegung, wann du welches Spiel zuletzt gespielt hast und deine Spielzeit pro Tag, Spiel und Gerät. Das Gerät bekommt dafür eine zufällige Kennung.</li>
+      <li><strong>Bestenlisten:</strong> deine besten Punkte aus AstroMiner und Lonely Tower.</li>
+      <li><strong>Easy Chess:</strong> Kronen, Siege, Remis und Niederlagen, deine Online-Partien mit allen Zügen und, solange sie laufen, die Suche nach Gegnern und Partien gegen den Bot.</li>
+      <li><strong>Sperren:</strong> falls dein Account gesperrt wird, Dauer und Grund.</li>
+    </ul>
+    <p>Das alles ist nötig, damit Account, Sicherung und Online-Spiele funktionieren (Art. 6 Abs. 1 lit. b DSGVO). Sperren schützen die anderen Spieler vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).</p>
+    <p>Du bist nicht verpflichtet, Daten anzugeben. Ohne Spielername und Passwort kannst du aber keinen Account anlegen.</p>
+
+    <h3>Was andere sehen</h3>
+    <p>Angemeldete Spieler sehen in den Bestenlisten deinen Spielernamen, deine Farbe und deine Punkte. Das kannst du in den Einstellungen unter „Privatsphäre“ abschalten. Beim Online-Schach sieht dein Gegner deinen Namen, deine Farbe, deinen Rang und die Partie.</p>
+
+    <h3>IP-Adresse und Hosting</h3>
+    <p>Wenn dein Gerät die Game-Box lädt oder Daten sichert, wird technisch immer deine IP-Adresse übertragen. Daran sind diese Anbieter beteiligt:</p>
+    <ul>
+      <li><strong>Website:</strong> Sie liegt bei GitHub Pages (GitHub, Inc., USA). GitHub speichert dabei IP-Adressen aus Sicherheitsgründen. Mehr dazu in der <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Datenschutzerklärung von GitHub</a>.</li>
+      <li><strong>Server für Accounts und Spielstände:</strong> ein gemieteter Server (VPS) der NUXOA GmbH (st-hosting), Hauptstraße 20a, 82216 Maisach, Deutschland. Er steht in einem Rechenzentrum in Nürnberg. Mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.</li>
+      <li><strong>Verbindung zum Server:</strong> Sie läuft über Cloudflare (Cloudflare, Inc., USA). Cloudflare nimmt die Anfragen entgegen, schützt den Server vor Angriffen und leitet sie weiter. Dabei verarbeitet Cloudflare deine IP-Adresse und die übertragenen Daten. Mehr dazu in der <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Datenschutzerklärung von Cloudflare</a>.</li>
+      <li><strong>Schutz vor Passwort-Raten:</strong> Der Server zählt Anmeldeversuche pro IP-Adresse. Das steht nur im Arbeitsspeicher und nicht in der Datenbank.</li>
+      <li><strong>Zugriffsprotokolle:</strong> Der eigene Server führt keine. IP-Adressen, Zeitpunkte und Browserdaten werden dort nicht aufgezeichnet.</li>
+    </ul>
+    <p>Grundlage dafür ist das berechtigte Interesse, die Game-Box sicher und zuverlässig anzubieten (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+    <h3>Wer Daten bekommt</h3>
+    <p>Nur die genannten Anbieter, andere Spieler wie oben beschrieben und Behörden, wenn das Gesetz es verlangt. GitHub und Cloudflare können Daten auch in den USA verarbeiten. Beide nehmen am EU-US Data Privacy Framework teil, für das ein Angemessenheitsbeschluss der EU-Kommission gilt (Art. 45 DSGVO).</p>
+
+    <h3>Was auf deinem Gerät liegt</h3>
+    <p>Im Speicher deines Browsers liegen deine Anmeldung, Spielstände, Einstellungen, die zuletzt geladenen Bestenlisten und die Dateien der Game-Box, damit sie auch offline läuft. Das ist für die Funktion nötig, deshalb gibt es kein Cookie-Banner (§ 25 Abs. 2 Nr. 2 TDDDG). Beim Abmelden verschwinden die Anmeldung und die gesicherten Spielstände von diesem Gerät. Einzelne Geräte-Einstellungen bleiben, bis du die Browserdaten löschst.</p>
+
+    <h3>Wie lange bleiben die Daten?</h3>
+    <ul>
+      <li>Account, Spielstände und Punkte bleiben, bis du sie löschst. Den ganzen Account löschst du in den Einstellungen unter „Privatsphäre“. Das wirkt in der Datenbank sofort. Du kannst die Löschung auch per E-Mail verlangen, dann ist der Account innerhalb von 14 Tagen weg.</li>
+      <li>Beendete Online-Schachpartien werden nach 7 Tagen gelöscht, sobald jemand eine neue Partie beginnt. Löschst du deinen Account, verlieren sie sofort die Verbindung zu dir.</li>
+      <li>Anmeldungen, die 180 Tage nicht benutzt wurden, gelten nicht mehr und werden gelöscht, sobald sich wieder jemand anmeldet.</li>
+    </ul>
+
+    <h3>Deine Rechte</h3>
+    <p>Du hast jederzeit das Recht auf:</p>
+    <ul>
+      <li>Auskunft über deine Daten (Art. 15 DSGVO)</li>
+      <li>Berichtigung falscher Daten (Art. 16 DSGVO)</li>
+      <li>Löschung (Art. 17 DSGVO)</li>
+      <li>Einschränkung der Verarbeitung (Art. 18 DSGVO)</li>
+      <li>eine Kopie in einem gängigen Format (Art. 20 DSGVO)</li>
+      <li><strong>Widerspruch</strong> gegen alles, was auf dem berechtigten Interesse beruht (Art. 21 DSGVO)</li>
+    </ul>
+    <p>Eine E-Mail an <a href="mailto:kontakt@wolfiku.de">kontakt@wolfiku.de</a> genügt. Damit niemand anderes an deine Daten kommt, kann es sein, dass du zeigen musst, dass dir der Account gehört.</p>
+    <p>Du kannst dich auch bei einer Datenschutzbehörde beschweren. Zuständig ist das Bayerische Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, <a href="https://www.lda.bayern.de" target="_blank" rel="noopener">www.lda.bayern.de</a>.</p>
+
+    <h3>Sonstiges</h3>
+    <p>Es gibt keine automatisierten Entscheidungen und keine Profilbildung nach Art. 22 DSGVO. Ändert sich die Game-Box, wird dieser Text angepasst. Es gilt die Fassung auf dieser Seite.</p>
+
+    <p class="legal-date">Stand: 16. Dezember 2026</p>
+  </main>
+</div>
+</body>
+</html>

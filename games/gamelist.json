@@ -2,31 +2,184 @@
   "games": [
     {
       "index": 1,
+      "name": "Tag & Tal",
+      "description": "Lege Wald, Wasser, Dörfer und Felder zu deinem eigenen Tal. Mit jeder Kachel zieht der Tag weiter, und wo alles passt, wachsen Wunder.",
+      "icon": "games/tag-und-tal/icon.svg",
+      "screenshot": "games/tag-und-tal/menu-hero.jpg",
+      "path": "games/tag-und-tal/index.html",
+      "scene": "games/tag-und-tal/index.html?szene=",
+      "menuLook": "tal",
+      "patchlogs": [
+        {
+          "version": "1.0",
+          "changes": [
+            "Neu: ein Landschaftsspiel in 3D, gemacht fürs Tablet",
+            "Reise mit begrenztem Vorrat oder freies Bauen ohne Ende",
+            "Zehn Wunder zum Entdecken, vom Leuchtturm bis zum Polarlicht",
+            "Läuft komplett ohne Internet"
+          ]
+        }
+      ],
+      "accent": "#ffd25e"
+    },
+    {
+      "index": 2,
       "name": "Lonely Tower",
       "description": "Verteidige deinen Turm gegen endlose Gegnerwellen und neue Drachen.",
-      "icon": "games/lonely-tower/icon.png",
-      "screenshot": "assets/screenshots/lonely-tower.png",
+      "icon": "games/lonely-tower/icon.svg",
+      "screenshot": "games/lonely-tower/assets/menu-hero.jpg",
       "path": "games/lonely-tower/index.html",
       "patchlogs": [
         {
           "version": "2",
-          "changes": ["the Dragons are coming !!!"]
+          "changes": [
+            "the Dragons are coming !!!"
+          ]
         }
-      ]
+      ],
+      "accent": "#5aa9ff"
     },
     {
-      "index": 2,
+      "index": 3,
       "name": "AstroMiner",
       "description": "Baue Ressourcen im All ab, rüste dein Schiff auf und entdecke neue Planeten.",
       "icon": "games/astrominer/icon.jpeg",
-      "screenshot": "assets/screenshots/astrominer.png",
+      "screenshot": "games/astrominer/menu-hero.svg",
       "path": "games/astrominer/index.html",
       "patchlogs": [
         {
           "version": "2.0",
-          "changes": ["new planet !!!"]
+          "changes": [
+            "new planet !!!"
+          ]
         }
-      ]
+      ],
+      "accent": "#b79bff"
+    },
+    {
+      "index": 4,
+      "name": "Easy Chess",
+      "description": "Klassisches Schach gegen 4 Bot-Stufen oder online im Ranglisten- & Freundschaftsspiel. Sammle Kronen und steige vom Newbie zum Grandmaster auf.",
+      "icon": "games/easy-chess/icon.svg",
+      "screenshot": "games/easy-chess/menu-hero.svg",
+      "path": "games/easy-chess/index.html",
+      "patchlogs": [
+        {
+          "version": "1.1",
+          "changes": [
+            "Neue Oberfläche fürs Handy: Brett über die ganze Breite, Knöpfe beim Daumen, eigenes Querformat",
+            "Online mit Schachuhr: 10 Minuten pro Spieler und 5 Sekunden mehr pro Zug",
+            "Partien laufen nach einer Pause oder einem Verbindungsabbruch weiter",
+            "Züge kommen online sofort an, der Server prüft jede Partie",
+            "Der Bot Meister spielt keine zufälligen Patzer mehr"
+          ]
+        },
+        {
+          "version": "1.0",
+          "changes": [
+            "Release: Vollständiges Schach mit Bot (4 Stufen) & Online-Multiplayer (Ranked/Unranked)",
+            "Kronen- & Rang-System (Newbie bis Grandmaster++ mit -10 Kronen-Untergrenze)",
+            "Tablet-optimierte Steuerung: Drag-and-Drop und Antippen"
+          ]
+        }
+      ],
+      "accent": "#81b64c"
+    },
+    {
+      "index": 5,
+      "name": "Breakout 404",
+      "description": "Räum die Steine ab, bevor der Ball zu schnell wird. Endlos, Story mit Bossen oder 37 Herausforderungen.",
+      "icon": "games/breakout-404/icon.svg",
+      "screenshot": "games/breakout-404/menu-hero.svg",
+      "path": "games/breakout-404/index.html",
+      "patchlogs": [
+        {
+          "version": "5.2",
+          "changes": [
+            "Neue Schwierigkeit: schwerer als 5.0, aber das Tempo steigt langsamer als in 5.1",
+            "Endlos: Ab Level 4 sinkt die Wand auf dich herunter",
+            "Weniger gute und mehr schlechte Items",
+            "Extraleben in der Story gibt es nur noch für besiegte Bosse"
+          ]
+        },
+        {
+          "version": "5.0",
+          "changes": [
+            "Komplett überarbeitet: größere Steine am Handy, Schläger über dem Daumen, du startest den Ball selbst",
+            "Serien ohne Schlägerkontakt bringen bis zu 8-fache Punkte",
+            "Neu: Laser, Bombensteine, goldene Steine und vier neue Bosskämpfe",
+            "Story-Fortschritt und Endlos-Rekord werden gespeichert",
+            "Alle 37 Herausforderungen neu abgestimmt, es sind immer drei offen",
+            "Spielbar mit Finger, Maus, Tastatur und Controller"
+          ]
+        },
+        {
+          "version": "4.1",
+          "changes": [
+            "Der Ball wird mit jedem Stein und jedem Schlag schneller. Verlierst du ihn, geht es wieder langsamer los",
+            "Dein Tempo steht oben rechts, der Ball zieht eine Spur hinter sich her",
+            "Der Schild rettet den Ball jetzt wirklich",
+            "Nochmal spielen startet nach einer Herausforderung wieder dieselbe"
+          ]
+        }
+      ],
+      "accent": "#ffcf52"
+    },
+    {
+      "index": 6,
+      "name": "Byte-Land",
+      "soon": true,
+      "description": "Baue auf deiner schwebenden Insel Produktionsketten, löse Eilaufträge und zünde den Byte-Rausch.",
+      "icon": "games/byte-land/icon.svg",
+      "screenshot": "games/byte-land/menu-hero.svg",
+      "path": "games/byte-land/index.html",
+      "patchlogs": [
+        {
+          "version": "2.0",
+          "changes": [
+            "Komplett neuer Spielfluss: Gebäude schalten sich Ziel für Ziel frei",
+            "Anschubsen: Tippe auf Gebäude, damit sie schneller arbeiten",
+            "Byte-Rausch, Eilaufträge und Treibgut zum Einsammeln",
+            "Förderbänder direkt aus einem Gebäude herausziehen",
+            "Neue Preise, kurze Bauzeiten und neue Inseln mit Sternen-Bonus"
+          ]
+        },
+        {
+          "version": "1.6",
+          "changes": [
+            "Massive Gebäude- & Upgrade-Kosten (6× / 25×), 120 B Starter-Garantie & günstige Laufbänder",
+            "Automatische Neustart-Abfrage nach 15 Minuten ohne Einkommen"
+          ]
+        },
+        {
+          "version": "1.5",
+          "changes": [
+            "Echtes Daily-Idle-Pacing: 24h Offline-Fortschritt @ 100 % Effizienz (~4 Gebäude pro Nacht)",
+            "Langsamere Taktzeiten (8–24s) & höhere Baukosten; Förderbänder (10 B) & Brücken (50 B) bleiben günstig"
+          ]
+        },
+        {
+          "version": "1.4",
+          "changes": [
+            "Daily-Play-Pacing: Höhere Verarbeiter- & Upgrade-Kosten (4× / 12×), 12h Offline-Fortschritt",
+            "4-Stunden-Bauzeit für Insel-Erweiterungen mit Live-Countdown & Fortschritts-Sheet"
+          ]
+        },
+        {
+          "version": "1.2",
+          "changes": [
+            "Mobile/Tablet Touch-First: Drag-to-Belt, Drag-to-Demolish, 44px+ Touch-Targets & Bottom-Sheets",
+            "Selbstverbindende & aufwertbare Förderbänder & Förder-Brücken (Lv. 1–3)"
+          ]
+        },
+        {
+          "version": "1.0",
+          "changes": [
+            "Release: 5×5-Insel bis 9×9, 19 Gebäude, 12 Ressourcen, 5 Produktionsketten, Aufträge, Byte-Tech & Cosy-Style!"
+          ]
+        }
+      ],
+      "accent": "#8fe0a0"
     }
   ]
 }

@@ -19,6 +19,8 @@ by Wolfiku · [wolfikuproduction.de](https://wolfikuproduction.de)
 
 | Component | Author | Source |
 |-----------|--------|--------|
+| Three.js r180 (MIT) | three.js authors | [threejs.org](https://threejs.org) |
+| Bricolage Grotesque (OFL 1.1) | Mathieu Triay | [github.com/ateliertriay/bricolage](https://github.com/ateliertriay/bricolage) |
 | Day/Night Theme Toggle | Galahhad | [uiverse.io/Galahhad](https://uiverse.io/Galahhad) |
 
 ---

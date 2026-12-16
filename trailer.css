@@ -1,0 +1,56 @@
+/* Trailer vor der Installationsseite. Ablauf, Größen und Zeiten stehen in trailer.js */
+#trailer { position: fixed; inset: 0; z-index: 8000; overflow: hidden; color: #fff; user-select: none; -webkit-user-select: none; }
+#trailer * { box-sizing: border-box; }
+#trailer img, #trailer video { display: block; }
+.tr-black { position: absolute; inset: 0; background: #000; }
+.tr-all { position: absolute; inset: 0; }
+
+/* Licht hinter dem Fenster: winzig gezeichnet und vergrößert, das kostet auch Handys nichts */
+.tr-light { position: absolute; left: 50%; top: 50%; width: 12.5vw; height: 12.5vh; margin: -6.25vh 0 0 -6.25vw; transform: scale(11); opacity: 0; }
+.tr-light img { width: 100%; height: 100%; object-fit: cover; filter: blur(7px) saturate(1.5); }
+.tr-light.plain { background: radial-gradient(closest-side, rgba(255,255,255,.2), transparent); }
+
+/* Das eine Fenster: erst Controller, dann Bildschirm, dann Handy, am Ende wieder Controller */
+.tr-window { position: absolute; overflow: hidden; background: #000; contain: strict; }
+.tr-view { position: absolute; inset: 0; overflow: hidden; }
+.tr-view > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50%) 50%; }
+.tr-shade { position: absolute; inset: 0; background: #000; }
+.tr-rim { position: absolute; inset: 0; border: 1px solid #fff; border-radius: inherit; }
+.tr-draw, .tr-pad { position: absolute; overflow: visible; }
+.tr-draw rect { stroke-dasharray: 1; }
+
+/* Schrift */
+.tr-word { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; }
+.tr-word span { display: inline-block; }
+.tr-word .two { margin-left: .24em; color: #8b8b95; }
+.tr-caption { position: absolute; left: 0; right: 0; padding: 0 24px; text-align: center; font-size: clamp(1.5rem, 2.7vw, 2.7rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }
+.tr-copy { position: absolute; left: 6vw; width: 31vw; top: 50%; transform: translateY(-50%); }
+.tr-copy img { width: clamp(44px, 4vw, 64px); aspect-ratio: 1; margin-bottom: 2.6vh; border-radius: 24%; object-fit: cover; }
+.tr-line { overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; }
+.tr-name { font-size: clamp(2.2rem, 4.5vw, 5rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.08; white-space: nowrap; }
+.tr-what { margin-top: 1.4vh; max-width: 24em; color: #b9b9c2; font-size: clamp(1rem, 1.35vw, 1.4rem); font-weight: 500; line-height: 1.4; text-wrap: balance; }
+.tall .tr-copy { left: 6vw; right: 6vw; width: auto; transform: none; }
+.tall .tr-copy img { width: 52px; margin-bottom: 1.8vh; }
+.tall .tr-name { font-size: min(11.5vw, 4.4rem); }
+.tall .tr-what { margin-top: .8vh; font-size: clamp(1.05rem, 4.2vw, 1.5rem); }
+.tr-final { position: absolute; left: 0; top: 0; font-size: 2.25rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; transform-origin: 0 0; }
+
+.tr-when { position: absolute; left: 0; right: 0; text-align: center; font-size: clamp(1.3rem, 2.4vw, 2.2rem); font-weight: 700; letter-spacing: -.02em; color: #d4d4d8; }
+.tr-bar { position: absolute; left: 50%; bottom: 4.5vh; width: min(360px, 70vw); display: flex; gap: 8px; transform: translateX(-50%); }
+.tr-bar > div { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.2); }
+.tr-bar > div > div { height: 100%; transform-origin: left; }
+#trailer.paused::after { content: 'Angehalten. Antippen zum Weiterschauen'; position: absolute; left: 0; right: 0; bottom: 1.4vh; text-align: center; font-size: .86rem; color: #d4d4d8; }
+
+/* Gamebox UI: der Bildschirm und seine einzelnen Teile */
+.tr-stage { position: absolute; transform-style: preserve-3d; }
+.tr-outline, .tr-back { position: absolute; inset: 0; }
+.tr-outline svg { display: block; overflow: visible; }
+.tr-outline rect { stroke-dasharray: 1; }
+.tr-back { overflow: hidden; }
+.tr-back img { width: 100%; height: 100%; object-fit: cover; }
+.tr-part { position: absolute; }
+.tr-part img { width: 100%; height: 100%; }
+.tr-ping { position: absolute; inset: 0; background: radial-gradient(closest-side, rgba(255,255,255,.5), transparent); }
+
+.tr-skip { position: absolute; right: 16px; top: calc(12px + env(safe-area-inset-top)); z-index: 20; min-height: 44px; padding: 0 16px; border: none; border-radius: 999px; background: none; color: #a1a1aa; font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.tr-skip:hover { color: #fff; background: rgba(255,255,255,.1); }

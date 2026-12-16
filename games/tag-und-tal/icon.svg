@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Tag: die Sonne ist eine Kachel. Tal: zwei Berge, ein Fluss -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27316f"/><stop offset=".34" stop-color="#7a5fa6"/><stop offset=".56" stop-color="#f08f7c"/><stop offset=".72" stop-color="#ffd09a"/></linearGradient>
+    <radialGradient id="glow" cx="256" cy="226" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9ae" stop-opacity=".95"/><stop offset=".45" stop-color="#ffb877" stop-opacity=".42"/><stop offset="1" stop-color="#ffb877" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#ffc83f"/></linearGradient>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6a3"/><stop offset=".3" stop-color="#7fdcd0"/><stop offset="1" stop-color="#2796b8"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h512v512H0z"/>
+  <path fill="url(#glow)" d="M0 0h512v512H0z"/>
+  <path fill="url(#sun)" stroke="url(#sun)" stroke-width="16" stroke-linejoin="round" d="m256 138 74 43v86l-74 43-74-43v-86z"/>
+  <!-- linker Berg -->
+  <path fill="#3d3f86" d="M-60 400 104 118l172 282z"/>
+  <path fill="#6a5aa5" d="m104 118 172 282H120l-34-96 34-70z"/>
+  <path fill="#e9e6fb" d="m104 118-50 86 30-8 20 26 22-30 34 18z"/>
+  <path fill="#fff3e2" d="m104 118 56 92-34-18-14 20-4-40z"/>
+  <!-- rechter Berg -->
+  <path fill="#57509c" d="M236 400 420 84l180 316z"/>
+  <path fill="#34387c" d="m420 84 180 316H410l36-104-38-82z"/>
+  <path fill="#fff3e2" d="m420 84-60 103 34-12 14 34 18-40z"/>
+  <path fill="#d9d7f5" d="m420 84 58 102-30-14-22 32-18-32z"/>
+  <!-- Tal -->
+  <path fill="#2f8f74" d="M0 350c70-36 150-10 256 22 106-32 186-58 256-22v162H0z"/>
+  <path fill="#69b65a" d="M0 404c84-34 168-18 236 34 20 16 30 40 34 74H0z"/>
+  <path fill="#9bd05e" d="M512 396c-92-28-176 4-222 52-16 18-22 40-22 64h244z"/>
+  <path fill="url(#river)" d="M250 366c22 12 34 22 18 36-20 18-62 26-66 54-2 22 8 38 18 56h142c-30-22-60-38-52-58 10-24 56-30 46-58-8-20-56-28-106-30z"/>
+</svg>

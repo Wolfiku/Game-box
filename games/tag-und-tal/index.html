@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tag &amp; Tal</title>
+<link rel="icon" href="icon.svg">
+<link rel="modulepreload" href="../../vendor/three/three.module.min.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="in-menu">
+<canvas id="view" aria-label="Landschaft"></canvas>
+<div id="marks" aria-hidden="true"></div>
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-w" viewBox="0 0 24 24"><path d="M12 2l6 8h-3l5 7h-6.500v5h-3v-5H4l5-7H6z"/></symbol>
+  <symbol id="i-s" viewBox="0 0 24 24"><path d="M2 8c3.300-3 6.700-3 10 0s6.700 3 10 0v3.500c-3.300 3-6.700 3-10 0s-6.700-3-10 0zM2 15c3.300-3 6.700-3 10 0s6.700 3 10 0v3.500c-3.300 3-6.700 3-10 0s-6.700-3-10 0z"/></symbol>
+  <symbol id="i-d" viewBox="0 0 24 24"><path d="M12 3l10 9h-3v9h-5v-6h-4v6H5v-9H2z"/></symbol>
+  <symbol id="i-f" viewBox="0 0 24 24"><path d="M11 22v-5c-3 0-5-1.500-5-4.500 2 0 4 .6 5 2v-3c-3 0-5-1.500-5-4.500 2 0 4 .6 5 2 0-2.500 0-4.500 1-7 1 2.500 1 4.500 1 7 1-1.400 3-2 5-2 0 3-2 4.500-5 4.500v3c1-1.400 3-2 5-2 0 3-2 4.500-5 4.500v5z"/></symbol>
+  <symbol id="i-g" viewBox="0 0 24 24"><path d="M12 8.500c-1.500-2-1.800-6 0-6.500 1.800.5 1.500 4.500 0 6.500 2-1.500 5.900-1.800 6.500 0-.6 1.800-4.500 1.500-6.500 0 1.500 2 1.800 6 0 6.500-1.800-.5-1.500-4.500 0-6.500-2 1.500-5.900 1.800-6.500 0 .6-1.800 4.500-1.500 6.500 0zM11 15h2v3c1-1.500 3-2.500 5-2.500 0 3-2 4.500-5 4.500v2h-2v-2c-3 0-5-1.500-5-4.500 2 0 4 1 5 2.500z"/></symbol>
+</svg>
+
+<!-- Spielanzeige -->
+<div id="hud">
+  <div class="stock">
+    <div class="stock-left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l9.500 5.500v11L12 23l-9.500-5.500v-11z"/></svg><strong id="left">36</strong></div>
+    <div class="stock-score"><span id="score">0</span> Punkte</div>
+  </div>
+  <p id="hint" role="status"></p>
+
+  <div class="tools">
+    <button id="btn-menu" type="button" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="btn-view" type="button" aria-label="Aussicht genießen"><svg viewBox="0 0 24 24"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="btn-undo" type="button" aria-label="Letzten Zug zurücknehmen"><svg viewBox="0 0 24 24"><path d="M8 5L3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button>
+  </div>
+
+  <div class="dock">
+    <button id="hold" type="button" aria-label="Kachel beiseitelegen oder tauschen"><canvas width="200" height="200"></canvas><span class="label">Beiseite</span></button>
+    <button id="now" type="button" aria-label="Aktuelle Kachel"><canvas width="360" height="360"></canvas><span class="wish" hidden></span></button>
+    <div class="next" aria-label="Nächste Kacheln"><span><canvas width="200" height="200"></canvas></span><span><canvas width="200" height="200"></canvas></span></div>
+  </div>
+
+  <div class="act" id="act">
+    <button id="btn-turn" type="button" aria-label="Drehen"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v5h-5"/></svg></button>
+    <button id="btn-place" type="button">Setzen</button>
+  </div>
+</div>
+
+<!-- Aussicht -->
+<div id="vista" hidden>
+  <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.800 1.800M17.200 17.200L19 19M19 5l-1.800 1.800M6.800 17.200L5 19"/></svg><input id="vista-time" type="range" min="0" max="1" step="0.002" aria-label="Tageszeit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg></label>
+  <button id="vista-close" type="button">Zurück ins Tal</button>
+</div>
+
+<!-- Menü -->
+<main class="screen" id="menu">
+  <div class="title">
+    <h1>Tag <i>&amp;</i> Tal</h1>
+    <nav>
+      <button type="button" class="main" id="go-on" hidden><strong>Weiterbauen</strong><span id="go-on-sub"></span></button>
+      <button type="button" class="main" id="go-new"><strong>Neue Reise</strong><span>36 Kacheln. Wünsche und passende Nachbarn bringen mehr.</span></button>
+      <button type="button" id="go-free"><strong>Freies Bauen</strong><span>Endlos Kacheln, kein Ende, keine Eile.</span></button>
+      <div class="row">
+        <button type="button" id="go-valleys">Meine Täler</button>
+        <button type="button" id="go-book">Wunderbuch <b id="book-count"></b></button>
+        <button type="button" id="btn-music" aria-pressed="true">Musik an</button>
+      </div>
+    </nav>
+  </div>
+</main>
+
+<section class="screen sheet" id="valleys" hidden>
+  <header><h2>Meine Täler</h2><button type="button" class="close" data-close>Schließen</button></header>
+  <div class="body" id="valley-list"></div>
+</section>
+
+<section class="screen sheet" id="book" hidden>
+  <header><h2>Wunderbuch</h2><button type="button" class="close" data-close>Schließen</button></header>
+  <p class="lead">Umschließe eine Kachel so, dass alle sechs Seiten passen. Was darauf wächst, hängt von ihren Landschaften ab.</p>
+  <div class="body wonders" id="book-list"></div>
+</section>
+
+<section class="screen" id="end" hidden>
+  <div class="endcard">
+    <p id="end-name"></p>
+    <h2 id="end-score"></h2>
+    <p id="end-best"></p>
+    <dl id="end-facts"></dl>
+    <div class="buttons">
+      <button type="button" class="main" id="end-free">Frei weiterbauen</button>
+      <button type="button" id="end-new">Neue Reise</button>
+      <button type="button" id="end-menu">Zum Menü</button>
+    </div>
+  </div>
+</section>
+
+<div id="banner" role="status" hidden><strong></strong><span></span></div>
+<div id="fail" hidden>Dieses Gerät kann gerade keine 3D-Grafik anzeigen. Schließe andere Apps oder Tabs und starte das Spiel neu.</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

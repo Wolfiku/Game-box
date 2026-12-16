@@ -1,79 +1,132 @@
 // ── Game-Box sw.js ────────────────────────────────────────────────────────────
-// Cache version = build timestamp — changes with EVERY commit so the browser
-// always detects a new SW and triggers the update flow.
-
-const CACHE = 'gamebox-20261201_1953';
+// Updates ohne Versionsnummer: check() lädt alle Dateien aus FILES neu und vergleicht den Inhalt.
+// Hat sich etwas geändert, entsteht ein komplett neuer Speicher (ein "Stand"). Erst wenn alles da ist,
+// bekommt er die Markierung DONE und wird benutzt. Bricht es vorher ab, bleibt der alte Stand ganz.
+// So gibt es nie eine Mischung aus alten und neuen Dateien, und man kann nichts vergessen hochzuzählen.
 
 const BASE = self.location.pathname.replace(/sw\.js$/, '');
+const STAND = 'gamebox-stand-';      // + Zeitstempel
+const RUNTIME = 'gamebox-runtime';   // alles, was nicht in FILES steht
+const DONE = BASE + '__fertig';
 
-const PRECACHE = [
-  BASE,
-  BASE + 'index.html',
-  BASE + 'style.css',
-  BASE + 'app.js',
-  BASE + 'manifest.json',
-  BASE + 'assets/bg-wallpaper.jpg',
-  BASE + 'icons/icon-192.png',
-  BASE + 'icons/icon-512.png',
-];
+// Der Kern der Box und kleine Spiele. Fehlt hier eine Datei, lädt sie trotzdem, nur eben direkt aus dem Netz
+const FILES = [
+  'index.html', 'style.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'trailer.js', 'trailer.css', 'manifest.json', 'rechtliches.html',
+  'assets/bg-wallpaper.jpg', 'assets/ui-bg.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'games/gamelist.json',
+  'games/byte-land/index.html', 'games/byte-land/style.css', 'games/byte-land/game.js',
+  'games/byte-land/icon.svg', 'games/byte-land/menu-hero.svg',
+  'games/easy-chess/index.html', 'games/easy-chess/style.css', 'games/easy-chess/app.js',
+  'games/easy-chess/chess-engine.js', 'games/easy-chess/icon.svg', 'games/easy-chess/menu-hero.svg',
+  'games/breakout-404/index.html', 'games/breakout-404/style.css', 'games/breakout-404/game.js', 'games/breakout-404/icon.svg', 'games/breakout-404/menu-hero.svg',
+  'games/tto/index.html',
+  'games/astrominer/index.html', 'games/astrominer/icon.jpeg', 'games/astrominer/menu-hero.svg',
+  'games/lonely-tower/index.html', 'games/lonely-tower/icon.svg', 'games/lonely-tower/assets/menu-hero.jpg',
+  // Three.js liegt bei uns und wird schon bei der Installation gespeichert: 3D-Spiele laufen ohne Internet
+  'vendor/three/three.module.min.js', 'vendor/three/three.core.min.js',
+  'games/tag-und-tal/index.html', 'games/tag-und-tal/style.css', 'games/tag-und-tal/game.js', 'games/tag-und-tal/logic.js', 'games/tag-und-tal/land.js',
+  'games/tag-und-tal/sky.js', 'games/tag-und-tal/wonders.js', 'games/tag-und-tal/sound.js', 'games/tag-und-tal/bricolage.woff2',
+  'games/tag-und-tal/icon.svg', 'games/tag-und-tal/menu-hero.jpg'
+].map(f => BASE + f);
 
-const SHELL_EXTS = ['.html', '.js', '.css', '.json'];
-function isShell(url) {
-  const u = new URL(url);
-  return SHELL_EXTS.some(ext => u.pathname.endsWith(ext)) || u.pathname.endsWith('/');
+// ── Stände ────────────────────────────────────────────────────────────────────
+let current = null;
+async function stand() {
+  if (current && await caches.has(current)) return current;
+  current = null;
+  const names = (await caches.keys()).filter(k => k.startsWith(STAND)).sort().reverse();
+  for (const name of names) if (await (await caches.open(name)).match(DONE)) return current = name;
+  return null;
 }
 
-// ── Install ───────────────────────────────────────────────────────────────────
+// WLAN-Anmeldeseiten antworten auf alles mit HTML: so etwas darf nie als Update durchgehen
+const TYPES = { html: /html/, js: /javascript|ecmascript/, css: /css/, json: /json/, svg: /svg/, png: /image/, jpg: /image/, jpeg: /image/, woff2: /font|octet-stream/ };
+async function load(file) {
+  const res = await fetch(file, { cache: 'no-cache', signal: AbortSignal.timeout(60000) });
+  if (res.status === 404 || res.status === 410) {
+    if (file === BASE + 'index.html') throw new Error('index.html fehlt');
+    return null; // eine gelöschte Datei darf nicht alle Updates aufhalten
+  }
+  const type = res.headers.get('Content-Type') || '';
+  if (!res.ok || res.redirected || !TYPES[file.split('.').pop()].test(type)) throw new Error(`${file}: ${res.status} ${type}`);
+  return { body: await res.arrayBuffer(), type };
+}
+function same(a, b) {
+  if (a.byteLength !== b.byteLength) return false;
+  const x = new Uint8Array(a), y = new Uint8Array(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
+}
+
+async function compare() {
+  const fresh = await Promise.all(FILES.map(load));
+  current = null;
+  const name = await stand(), old = name && await caches.open(name);
+  let changed = !old;
+  for (let i = 0; i < FILES.length && !changed; i++) {
+    const hit = await old.match(FILES[i]);
+    changed = Boolean(hit) !== Boolean(fresh[i]) || Boolean(hit && !same(await hit.arrayBuffer(), fresh[i].body));
+  }
+  if (!changed) return;
+  const next = STAND + Date.now();
+  try {
+    const cache = await caches.open(next);
+    await Promise.all(FILES.map((f, i) => fresh[i] && cache.put(f, new Response(fresh[i].body, { headers: { 'Content-Type': fresh[i].type } }))));
+    await cache.put(DONE, new Response('ok'));
+  } catch (e) { // zum Beispiel Speicher voll
+    await caches.delete(next);
+    throw e;
+  }
+  current = next;
+  // Auch Speicher aus der Zeit mit Versionsnummern (gamebox-2026…) räumt das hier weg
+  for (const k of await caches.keys()) if (k.startsWith('gamebox-') && k !== next && k !== RUNTIME) await caches.delete(k);
+}
+// Nie zwei Vergleiche gleichzeitig, auch nicht aus altem und neuem Service Worker
+let checking = null;
+const check = () => checking ??= (navigator.locks ? navigator.locks.request('gamebox-update', compare) : compare()).finally(() => { checking = null; });
+
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(PRECACHE))
-  );
   self.skipWaiting();
+  // Klappt das Laden nicht, reicht ein vorhandener Stand
+  e.waitUntil(check().catch(async err => { if (!await stand()) throw err; }));
+});
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+
+// ── Fragen von der Seite ──────────────────────────────────────────────────────
+// 'stand': welcher Stand läuft. 'check': vorher nach Neuem schauen
+self.addEventListener('message', e => {
+  const port = e.ports[0];
+  if (!port) return;
+  e.waitUntil((async () => {
+    let ok = true;
+    if (e.data === 'check') await check().catch(() => { ok = false; });
+    port.postMessage({ stand: await stand(), ok });
+  })());
 });
 
-// ── Activate: purge old caches → claim clients → notify update ─────────────────
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
-      ))
-      .then(() => self.clients.claim())
-      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
-      .then(clients => clients.forEach(c =>
-        c.postMessage({ type: 'SW_UPDATED', version: CACHE })
-      ))
-  );
-});
-
-// ── Fetch ─────────────────────────────────────────────────────────────────────
+// ── Dateien ausliefern ────────────────────────────────────────────────────────
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const url = e.request.url;
-  if (!url.startsWith(self.location.origin)) return;
-  e.respondWith(isShell(url) ? networkFirst(e.request) : cacheFirst(e.request));
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname.endsWith('.mp4')) return; // Safari holt Videos in Stücken, das kann der Speicher nicht
+  if (url.searchParams.has('neu')) return; // Reparatur: am Speicher vorbei direkt ins Netz
+  e.respondWith(serve(e, url));
 });
-
-async function networkFirst(req) {
-  const cache = await caches.open(CACHE);
-  try {
-    const res = await fetch(req);
-    if (res.ok) cache.put(req, res.clone());
-    return res;
-  } catch {
-    return (await cache.match(req)) || new Response('Offline', { status: 503 });
+async function serve(e, url) {
+  const path = url.pathname === BASE ? BASE + 'index.html' : url.pathname;
+  if (FILES.includes(path)) {
+    const name = await stand(), hit = name && await (await caches.open(name)).match(path);
+    if (hit) return hit;
   }
-}
-
-async function cacheFirst(req) {
-  const cache  = await caches.open(CACHE);
-  const cached = await cache.match(req);
-  if (cached) return cached;
-  try {
-    const res = await fetch(req);
-    if (res.ok) cache.put(req, res.clone());
+  const cache = await caches.open(RUNTIME), cached = await cache.match(e.request, { ignoreVary: true });
+  const net = fetch(e.request, e.request.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(async res => {
+    if (res.status === 200 && !res.redirected) await cache.put(e.request, res.clone()).catch(() => {});
     return res;
-  } catch {
-    return new Response('Offline', { status: 503 });
-  }
+  });
+  const code = /\.(html|js|css|json)$|\/$/.test(path);
+  if (cached && !code) { e.waitUntil(net.catch(() => {})); return cached; } // Bilder sofort, im Hintergrund auffrischen
+  // Hängt das Netz, nach 8 Sekunden die gespeicherte Fassung nehmen
+  const late = cached && new Promise(done => setTimeout(() => done(cached), 8000));
+  try { return await (late ? Promise.race([net, late]) : net); }
+  catch { return cached || new Response('Offline', { status: 503 }); }
 }

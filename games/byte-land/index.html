@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Byte-Land — Cosy Insel-Fabrik</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <div class="backdrop" aria-hidden="true">
+      <div class="sky-layer">
+        <div class="pixel-cloud cloud-1"></div>
+        <div class="pixel-cloud cloud-2"></div>
+        <div class="pixel-cloud cloud-3"></div>
+      </div>
+      <div class="water-layer">
+        <div class="water-shimmer shimmer-1"></div>
+        <div class="water-shimmer shimmer-2"></div>
+      </div>
+    </div>
+
+    <main class="main-stage">
+      <section class="play-area" aria-label="Insel-Spielfeld">
+        <header class="top-bar">
+          <div class="currency-pill" title="Deine Bytes und was pro Sekunde dazukommt">
+            <span class="coin-glyph" aria-hidden="true">B</span>
+            <span id="bytes-display" class="mono-val">0</span>
+            <span id="rate-display" class="rate-val hidden"></span>
+          </div>
+          <span id="stars-display" class="stars-pill hidden"></span>
+          <button id="btn-expand" class="pill-btn expand-pill" type="button" title="Insel-Zentrum: Bautrupps, Insel, Tresor">
+            <span id="island-size-label" class="mono-val"></span>
+            <span id="expand-cost-label" class="expand-action"></span>
+          </button>
+          <button id="btn-settings" class="icon-pill" type="button" title="Einstellungen" aria-label="Einstellungen"><span data-icon="gear"></span></button>
+          <button id="btn-orders" class="icon-pill" type="button" title="Insel-Plan: Tagesaufträge, Ziele, Byte-Tech, neue Insel, Erfolge" aria-label="Insel-Plan">
+            <span data-icon="plan"></span><span id="orders-badge" class="notif-dot hidden"></span>
+          </button>
+          <button id="btn-forage" class="pill-btn hidden" type="button"><span data-icon="shell"></span> Strandgut +5</button>
+        </header>
+        <div class="hud-row">
+          <button id="goal-card" class="goal-card" type="button" aria-label="Aktuelles Ziel"></button>
+          <div id="delivery-card" class="delivery-card hidden" aria-live="polite"></div>
+        </div>
+
+        <div class="island-viewport">
+          <div id="water-lane" class="water-lane"></div>
+          <div class="island-float">
+            <div id="expand-preview-ring" class="expand-preview-ring hidden" aria-hidden="true"></div>
+            <div class="island-shadow" aria-hidden="true"></div>
+            <div class="island-platform">
+              <div id="island-grid" class="island-grid"></div>
+              <div id="island-fx-layer" class="island-fx-layer" aria-hidden="true"></div>
+            </div>
+            <div class="island-voxel-base" aria-hidden="true">
+              <div class="voxel-earth"></div>
+              <div class="voxel-shadow"></div>
+              <div class="voxel-umber"></div>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-ship" class="ship-btn hidden" type="button" title="Handelsschiff" aria-label="Handelsschiff">
+          <span id="ship-art"></span>
+          <span id="ship-label"></span>
+        </button>
+        <div id="goal-banner" class="goal-banner" aria-live="polite"></div>
+        <div id="drag-cost" class="drag-cost hidden"></div>
+        <button id="btn-rush" class="rush-btn hidden" type="button" title="Byte-Rausch: 15 Sekunden dreifaches Tempo (Leertaste)">
+          <span class="rush-core" data-icon="bolt"></span>
+          <span id="rush-label">Rausch</span>
+        </button>
+      </section>
+
+      <aside id="build-dock" class="build-dock" aria-label="Bau-Shop">
+        <div id="dock-tabs" class="dock-tabs" role="tablist" aria-label="Gebäude-Arten"></div>
+        <div id="build-cards" class="build-cards"></div>
+        <div class="dock-tools">
+          <button id="btn-global-rotate" class="tool-pill" type="button" title="Standard-Richtung drehen (R)" aria-label="Standard-Richtung drehen">
+            <span id="global-dir-arrow" class="mono-val"></span>
+          </button>
+          <button id="btn-tool-demolish" class="tool-pill" type="button" title="Abriss (X)" aria-label="Abriss-Werkzeug" data-icon="trash"></button>
+          <span id="tool-hint" class="tool-hint hidden"></span>
+          <button id="btn-tool-cancel" class="tool-pill cancel-pill hidden" type="button" aria-label="Abbrechen" data-icon="close"></button>
+        </div>
+      </aside>
+
+      <aside id="inspector-card" class="inspector-card hidden" aria-label="Gebäude">
+        <div class="insp-head">
+          <div id="insp-icon" class="insp-icon"></div>
+          <div class="insp-title-wrap">
+            <h2 id="insp-name" class="insp-name"></h2>
+            <div id="insp-meta" class="insp-meta"></div>
+          </div>
+          <button id="insp-close" class="insp-close" type="button" aria-label="Schließen" data-icon="close"></button>
+        </div>
+        <p id="insp-desc" class="insp-desc"></p>
+        <div id="insp-status-box" class="insp-status-box"></div>
+        <div class="insp-actions">
+          <button id="insp-upgrade" class="cosy-btn primary" type="button"></button>
+          <button id="insp-rotate" class="cosy-btn secondary" type="button">Drehen</button>
+          <button id="insp-move" class="cosy-btn secondary" type="button">Versetzen</button>
+          <button id="insp-demolish" class="cosy-btn danger" type="button"></button>
+        </div>
+      </aside>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <div id="modal-plan" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Ziele, Byte-Tech und neue Insel">
+      <div class="modal-card wide-modal">
+        <div class="modal-head">
+          <h2>Insel-Plan</h2>
+          <button class="modal-close" data-close type="button" aria-label="Schließen" data-icon="close"></button>
+        </div>
+        <div class="modal-tabs">
+          <button class="modal-tab" data-panel="daily-panel" type="button">Heute</button>
+          <button class="modal-tab active" data-panel="goals-panel" type="button">Ziele</button>
+          <button class="modal-tab" data-panel="tech-panel" type="button">Byte-Tech</button>
+          <button class="modal-tab" data-panel="prestige-panel" type="button">Neue Insel</button>
+          <button class="modal-tab" data-panel="achievements-panel" type="button">Erfolge</button>
+        </div>
+        <div id="daily-panel" class="modal-body hidden"></div>
+        <div id="goals-panel" class="modal-body"></div>
+        <div id="tech-panel" class="modal-body hidden"></div>
+        <div id="achievements-panel" class="modal-body hidden"></div>
+        <div id="prestige-panel" class="modal-body prestige hidden">
+          <div id="prestige-stars" class="prestige-stars"></div>
+          <p id="prestige-text"></p>
+          <button id="btn-prestige" class="cosy-btn primary full-width" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+
+    <div id="modal-center" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-center-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="modal-center-title">Insel-Zentrum</h2>
+          <button class="modal-close" data-close type="button" aria-label="Schließen" data-icon="close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="crew-list" class="crew-list"></div>
+          <div id="center-list" class="center-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-ship" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ship-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="modal-ship-title">Handelsschiff</h2>
+          <button class="modal-close" data-close type="button" aria-label="Schließen" data-icon="close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="ship-picture" class="ship-picture"></div>
+          <div id="ship-box" class="ship-box"></div>
+          <div class="plan-head"><h3>Baupläne</h3><span id="plan-count"></span></div>
+          <div id="plan-list" class="center-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="modal-settings-title">Einstellungen</h2>
+          <button class="modal-close" data-close type="button" aria-label="Schließen" data-icon="close"></button>
+        </div>
+        <div class="modal-body help-body">
+          <h3>Spielstand</h3>
+          <div class="save-actions">
+            <button id="btn-export-save" class="cosy-btn secondary" type="button">Sichern</button>
+            <button id="btn-import-save" class="cosy-btn secondary" type="button">Laden</button>
+            <button id="btn-reset-save" class="cosy-btn danger" type="button">Neues Spiel</button>
+          </div>
+          <textarea id="save-json-box" class="save-json-box hidden" rows="4" aria-label="Spielstand als Text" placeholder="Spielstand hier einfügen"></textarea>
+          <button id="btn-apply-import" class="cosy-btn primary hidden" type="button">Diesen Spielstand laden</button>
+          <div id="reset-confirm-box" class="reset-confirm-box hidden">
+            <p>Insel, Sterne und Erfolge wirklich löschen?</p>
+            <div class="reset-confirm-btns">
+              <button id="btn-reset-yes" class="cosy-btn danger" type="button">Ja, alles löschen</button>
+              <button id="btn-reset-no" class="cosy-btn secondary" type="button">Abbrechen</button>
+            </div>
+          </div>
+          <h3>So geht’s</h3>
+          <ul>
+            <li><strong>Antippen</strong> schubst ein Gebäude an und öffnet Upgrade, Drehen, Versetzen und Abriss.</li>
+            <li><strong>Ziehen</strong> von einem Gebäude zum nächsten verlegt Förderbänder.</li>
+            <li><strong>Nebeneinander</strong> geht auch ganz ohne Band, wenn der Pfeil auf den Nachbarn zeigt.</li>
+            <li><strong>Blasen</strong> zeigen, was fehlt: eine fehlende Zutat, ein Stau (Ausrufezeichen) oder kein Abnehmer (Pfeil vor einer Wand).</li>
+            <li><strong>Bautrupps</strong> bauen Gebäude, Zentrum, Insel und Tresor aus. Das dauert von einer Minute bis zu zwei Tagen und läuft auch, wenn du weg bist. Das Gebäude arbeitet dabei weiter.</li>
+            <li><strong>Handelsschiff:</strong> Fülle die Kisten durch normales Verkaufen und schick es los. Nach 16 Stunden bringt es Baupläne für besondere Gebäude mit.</li>
+            <li><strong>Tagesaufträge</strong> stehen im Insel-Plan unter „Heute“. Um Mitternacht gibt es drei neue.</li>
+            <li><strong>Byte-Rausch:</strong> Ist der Blitz voll, läuft alles 15 Sekunden lang dreimal so schnell.</li>
+            <li><strong>Abriss</strong> gibt immer das volle Geld zurück, die Bauzeit aber nicht. Versetzen kostet nichts.</li>
+            <li><strong>Pause:</strong> Die Insel arbeitet ohne dich weiter, anfangs bis zu 12 Stunden. Der Ertrag landet im Tresor.</li>
+          </ul>
+          <p class="help-keys">Tastatur: <code>R</code> drehen, <code>X</code> Abriss, <code>Leertaste</code> Rausch, <code>Esc</code> abbrechen</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-offline" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-offline-title">
+      <div class="modal-card compact-modal">
+        <div class="modal-head"><h2 id="modal-offline-title">Willkommen zurück!</h2></div>
+        <div class="modal-body offline-body">
+          <p id="offline-text"></p>
+          <div id="offline-vault">
+            <div id="offline-earned" class="offline-earned mono-val"></div>
+            <p id="offline-full" class="offline-full">Der Tresor war voll. Ein größerer sammelt länger.</p>
+          </div>
+          <ul id="offline-done" class="offline-done"></ul>
+          <p id="offline-crews"></p>
+          <button id="btn-collect" class="cosy-btn primary full-width" data-close type="button">Einsammeln</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,709 @@
+//! Game-Box Server: Accounts, Spielstände und Bestenlisten.
+
+mod chess;
+mod db;
+mod rules;
+
+use argon2::{
+    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use axum::{
+    extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State},
+    http::{header, request::Parts, HeaderMap, Method, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use rand::{distributions::Alphanumeric, Rng};
+use rusqlite::Connection;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tokio::{
+    sync::{broadcast, Semaphore},
+    time::{timeout_at, Instant as Clock},
+};
+use tower_http::cors::{Any, CorsLayer};
+
+const READERS: usize = 4;
+const MAX_VALUE: usize = 1024 * 1024;
+const MAX_BODY: usize = 6 * 1024 * 1024;
+const AUTH_PER_MINUTE: u32 = 40; // ganze Schul-WLANs teilen sich eine Adresse
+const AVATARS: i64 = 8;
+
+struct App {
+    writer: Mutex<Connection>,
+    readers: Vec<Mutex<Connection>>, // WAL: Lesen wartet nie auf Schreiben
+    next: AtomicUsize,
+    hashing: Semaphore, // Passwort-Hashes sind absichtlich teuer
+    attempts: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    trust_proxy: bool,
+    dummy_hash: String,
+    rooms: broadcast::Sender<String>, // Raumcode, sobald sich dort etwas ändert
+    present: Mutex<HashMap<(String, i64), (Instant, Instant)>>, // (seit wann, zuletzt) am Brett
+}
+type Shared = Arc<App>;
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+// ── Fehler ──────────────────────────────────────────────────────────────────
+
+struct Fail(StatusCode, Value);
+type Reply = Result<Json<Value>, Fail>;
+
+fn fail<T>(status: StatusCode, msg: &str) -> Result<T, Fail> {
+    Err(Fail(status, json!({ "error": msg })))
+}
+impl IntoResponse for Fail {
+    fn into_response(self) -> Response {
+        (self.0, Json(self.1)).into_response()
+    }
+}
+impl From<rusqlite::Error> for Fail {
+    fn from(e: rusqlite::Error) -> Self {
+        eprintln!("Datenbank: {e}");
+        Fail(StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "Auf dem Server ist etwas schiefgelaufen." }))
+    }
+}
+impl From<chess::ChessErr> for Fail {
+    fn from(e: chess::ChessErr) -> Self {
+        match e {
+            chess::ChessErr::Db(err) => err.into(),
+            chess::ChessErr::NotFound(m) => Fail(StatusCode::NOT_FOUND, json!({ "error": m })),
+            chess::ChessErr::Conflict(m) => Fail(StatusCode::CONFLICT, json!({ "error": m })),
+            chess::ChessErr::Forbidden(m) => Fail(StatusCode::FORBIDDEN, json!({ "error": m })),
+            chess::ChessErr::BadRequest(m) => Fail(StatusCode::BAD_REQUEST, json!({ "error": m })),
+        }
+    }
+}
+
+// ── Datenbank und Passwörter ────────────────────────────────────────────────
+
+impl App {
+    async fn read<T: Send + 'static, E: Into<Fail> + Send + 'static>(self: &Arc<Self>, f: impl FnOnce(&Connection) -> Result<T, E> + Send + 'static) -> Result<T, Fail> {
+        let app = self.clone();
+        let i = self.next.fetch_add(1, Ordering::Relaxed) % READERS;
+        tokio::task::spawn_blocking(move || f(&app.readers[i].lock().unwrap_or_else(|e| e.into_inner()))).await.expect("Lese-Task").map_err(Into::into)
+    }
+
+    async fn write<T: Send + 'static, E: Into<Fail> + Send + 'static>(self: &Arc<Self>, f: impl FnOnce(&mut Connection) -> Result<T, E> + Send + 'static) -> Result<T, Fail> {
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || f(&mut app.writer.lock().unwrap_or_else(|e| e.into_inner()))).await.expect("Schreib-Task").map_err(Into::into)
+    }
+
+    async fn hash(&self, pass: String) -> String {
+        let _slot = self.hashing.acquire().await.expect("Semaphore");
+        tokio::task::spawn_blocking(move || hash_password(&pass)).await.expect("Hash-Task")
+    }
+
+    async fn verify(&self, pass: String, hash: String) -> bool {
+        let _slot = self.hashing.acquire().await.expect("Semaphore");
+        tokio::task::spawn_blocking(move || PasswordHash::new(&hash).is_ok_and(|h| Argon2::default().verify_password(pass.as_bytes(), &h).is_ok()))
+            .await
+            .expect("Hash-Task")
+    }
+
+    /// Bremst Passwort-Raten: höchstens AUTH_PER_MINUTE Versuche pro Minute und Adresse.
+    fn limit(&self, headers: &HeaderMap, addr: SocketAddr) -> Result<(), Fail> {
+        // Der letzte Eintrag kommt vom eigenen Proxy, alles davor kann der Client erfinden
+        let forwarded = || headers.get("x-forwarded-for")?.to_str().ok()?.rsplit(',').next()?.trim().parse().ok();
+        let ip = if self.trust_proxy { forwarded().unwrap_or(addr.ip()) } else { addr.ip() };
+        let mut map = self.attempts.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() > 10_000 {
+            map.retain(|_, (start, _)| start.elapsed() < Duration::from_secs(60));
+        }
+        let entry = map.entry(ip).or_insert((Instant::now(), 0));
+        if entry.0.elapsed() >= Duration::from_secs(60) {
+            *entry = (Instant::now(), 0);
+        }
+        entry.1 += 1;
+        if entry.1 > AUTH_PER_MINUTE {
+            return fail(StatusCode::TOO_MANY_REQUESTS, "Zu viele Versuche. Warte eine Minute.");
+        }
+        Ok(())
+    }
+}
+
+fn hash_password(pass: &str) -> String {
+    Argon2::default().hash_password(pass.as_bytes(), &SaltString::generate(&mut OsRng)).expect("Argon2").to_string()
+}
+fn random_text(len: usize) -> String {
+    OsRng.sample_iter(&Alphanumeric).take(len).map(char::from).collect()
+}
+fn token_hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// Wiederherstellungscode wie ABCD-EFGH-JKMN-PQRS, ohne Zeichen, die man beim Abschreiben verwechselt.
+/// Rund 79 Bit Zufall: den kann niemand raten, deshalb reicht SHA-256 statt Argon2.
+fn recovery_code() -> String {
+    const CHARS: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let group = || (0..4).map(|_| CHARS[OsRng.gen_range(0..CHARS.len())] as char).collect::<String>();
+    [group(), group(), group(), group()].join("-")
+}
+/// Kleinbuchstaben, Leerzeichen und fehlende Striche sind beim Eintippen egal.
+fn recovery_hash(code: &str) -> Vec<u8> {
+    token_hash(&code.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_uppercase())
+}
+
+fn check_name(name: &str) -> Result<(), Fail> {
+    if !(3..=16).contains(&name.chars().count()) {
+        return fail(StatusCode::BAD_REQUEST, "Der Name braucht 3 bis 16 Zeichen.");
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c)) {
+        return fail(StatusCode::BAD_REQUEST, "Im Namen gehen nur Buchstaben, Zahlen und _ - .");
+    }
+    Ok(())
+}
+fn check_password(pass: &str) -> Result<(), Fail> {
+    if pass.chars().count() < 8 {
+        return fail(StatusCode::BAD_REQUEST, "Das Passwort braucht mindestens 8 Zeichen.");
+    }
+    if pass.len() > 256 {
+        return fail(StatusCode::BAD_REQUEST, "Das Passwort ist zu lang.");
+    }
+    Ok(())
+}
+fn check_ban(a: &db::Account) -> Result<(), Fail> {
+    match a.banned_until {
+        Some(until) if until > now() => Err(Fail(
+            StatusCode::FORBIDDEN,
+            json!({ "error": "Dein Account ist gesperrt.", "ban": { "until": (until != db::FOREVER).then_some(until), "reason": a.ban_reason } }),
+        )),
+        _ => Ok(()),
+    }
+}
+
+// ── Anmeldung prüfen ────────────────────────────────────────────────────────
+
+struct User {
+    account: db::Account,
+    token: Vec<u8>,
+}
+
+impl FromRequestParts<Shared> for User {
+    type Rejection = Fail;
+    async fn from_request_parts(parts: &mut Parts, app: &Shared) -> Result<Self, Fail> {
+        let token = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()?.strip_prefix("Bearer "));
+        let Some(hash) = token.map(token_hash) else { return fail(StatusCode::UNAUTHORIZED, "Bitte melde dich an.") };
+        let h = hash.clone();
+        let Some((account, stale)) = app.read(move |c| db::account_by_session(c, &h, now())).await? else {
+            return fail(StatusCode::UNAUTHORIZED, "Bitte melde dich neu an.");
+        };
+        check_ban(&account)?;
+        if stale {
+            let h = hash.clone();
+            app.write(move |c| db::touch_session(c, &h, now())).await?;
+        }
+        Ok(User { account, token: hash })
+    }
+}
+
+// ── Routen ──────────────────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+struct Credentials {
+    name: String,
+    password: String,
+    #[serde(default)]
+    avatar: i64,
+}
+
+/// `recovery`: der neue Code, den der Spieler genau einmal zu sehen bekommt.
+async fn start_session(app: &Shared, account: db::Account, recovery: Option<String>) -> Reply {
+    let token = random_text(48);
+    let (hash, id) = (token_hash(&token), account.id);
+    app.write(move |c| db::create_session(c, &hash, id, now())).await?;
+    let mut reply = json!({ "token": token, "account": account });
+    if let Some(code) = recovery {
+        reply["recovery"] = code.into();
+    }
+    Ok(Json(reply))
+}
+
+async fn register(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<Credentials>) -> Reply {
+    let name = b.name.trim().to_string();
+    check_name(&name)?;
+    check_password(&b.password)?;
+    app.limit(&headers, addr)?;
+    let hash = app.hash(b.password).await;
+    let code = recovery_code();
+    let recovery = recovery_hash(&code);
+    let created = app
+        .write(move |c| {
+            let Some(mut a) = db::create_account(c, &name, &hash, b.avatar.rem_euclid(AVATARS), now())? else { return Ok::<_, rusqlite::Error>(None) };
+            db::set_recovery(c, a.id, &recovery)?;
+            a.recovery = true;
+            Ok(Some(a))
+        })
+        .await?;
+    match created {
+        Some(account) => start_session(&app, account, Some(code)).await,
+        None => fail(StatusCode::CONFLICT, "Den Namen gibt es schon. Nimm einen anderen."),
+    }
+}
+
+async fn login(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<Credentials>) -> Reply {
+    app.limit(&headers, addr)?;
+    let name = b.name.trim().to_string();
+    let account = app.read(move |c| db::account_by_name(c, &name)).await?;
+    // Auch ohne Treffer rechnen, sonst verrät die Antwortzeit, welche Namen es gibt
+    let hash = account.as_ref().map_or_else(|| app.dummy_hash.clone(), |a| a.pass.clone());
+    let ok = b.password.len() <= 256 && app.verify(b.password, hash).await;
+    match account {
+        Some(a) if ok => {
+            check_ban(&a)?;
+            start_session(&app, a, None).await
+        }
+        _ => fail(StatusCode::UNAUTHORIZED, "Name oder Passwort stimmt nicht."),
+    }
+}
+
+#[derive(Deserialize)]
+struct Recover {
+    name: String,
+    code: String,
+    password: String,
+}
+/// Passwort vergessen: Name und Code reichen für ein neues Passwort. Danach gilt ein neuer Code.
+async fn recover(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<Recover>) -> Reply {
+    app.limit(&headers, addr)?;
+    check_password(&b.password)?;
+    let wrong = "Name oder Code stimmt nicht.";
+    let (name, used) = (b.name.trim().to_string(), recovery_hash(&b.code));
+    let u = used.clone();
+    let Some(mut account) = app.read(move |c| db::account_by_recovery(c, &name, &u)).await? else { return fail(StatusCode::UNAUTHORIZED, wrong) };
+    check_ban(&account)?;
+    let hash = app.hash(b.password).await;
+    let code = recovery_code();
+    let (id, next) = (account.id, recovery_hash(&code));
+    if !app.write(move |c| db::recover(c, id, &used, &hash, &next)).await? {
+        return fail(StatusCode::UNAUTHORIZED, wrong);
+    }
+    account.recovery = true;
+    start_session(&app, account, Some(code)).await
+}
+
+async fn logout(State(app): State<Shared>, user: User) -> Reply {
+    app.write(move |c| db::delete_session(c, &user.token)).await?;
+    Ok(Json(json!({})))
+}
+
+async fn logout_others(State(app): State<Shared>, user: User) -> Reply {
+    let n = app.write(move |c| db::delete_other_sessions(c, user.account.id, &user.token)).await?;
+    Ok(Json(json!({ "count": n })))
+}
+
+async fn me(user: User) -> Reply {
+    Ok(Json(json!({ "account": user.account })))
+}
+
+#[derive(Deserialize)]
+struct Profile {
+    avatar: Option<i64>,
+    hidden: Option<bool>,
+}
+async fn profile(State(app): State<Shared>, user: User, Json(b): Json<Profile>) -> Reply {
+    let mut a = user.account;
+    a.avatar = b.avatar.map_or(a.avatar, |v| v.rem_euclid(AVATARS));
+    a.hidden = b.hidden.unwrap_or(a.hidden);
+    let (id, avatar, hidden) = (a.id, a.avatar, a.hidden);
+    app.write(move |c| db::set_profile(c, id, Some(avatar), Some(hidden))).await?;
+    Ok(Json(json!({ "account": a })))
+}
+
+#[derive(Deserialize)]
+struct NewPassword {
+    old: String,
+    new: String,
+}
+async fn password(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, user: User, Json(b): Json<NewPassword>) -> Reply {
+    app.limit(&headers, addr)?;
+    check_password(&b.new)?;
+    if b.old.len() > 256 || !app.verify(b.old, user.account.pass).await {
+        return fail(StatusCode::FORBIDDEN, "Das alte Passwort stimmt nicht.");
+    }
+    let hash = app.hash(b.new).await;
+    let code = recovery_code();
+    let recovery = recovery_hash(&code);
+    app.write(move |c| {
+        db::set_password(c, user.account.id, &hash, Some(&recovery))?;
+        db::delete_other_sessions(c, user.account.id, &user.token)
+    })
+    .await?;
+    Ok(Json(json!({ "recovery": code })))
+}
+
+#[derive(Deserialize)]
+struct Confirm {
+    password: String,
+}
+async fn new_recovery(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, user: User, Json(b): Json<Confirm>) -> Reply {
+    app.limit(&headers, addr)?;
+    if b.password.len() > 256 || !app.verify(b.password, user.account.pass).await {
+        return fail(StatusCode::FORBIDDEN, "Das Passwort stimmt nicht.");
+    }
+    let code = recovery_code();
+    let recovery = recovery_hash(&code);
+    app.write(move |c| db::set_recovery(c, user.account.id, &recovery)).await?;
+    Ok(Json(json!({ "recovery": code })))
+}
+async fn delete_account(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, user: User, Json(b): Json<Confirm>) -> Reply {
+    app.limit(&headers, addr)?;
+    if b.password.len() > 256 || !app.verify(b.password, user.account.pass).await {
+        return fail(StatusCode::FORBIDDEN, "Das Passwort stimmt nicht.");
+    }
+    app.write(move |c| db::delete_account(c, user.account.id)).await?;
+    Ok(Json(json!({})))
+}
+
+#[derive(Deserialize)]
+struct SyncBody {
+    #[serde(default)]
+    have: HashMap<String, i64>,
+    #[serde(default)]
+    put: Vec<db::Put>,
+}
+async fn sync(State(app): State<Shared>, user: User, Json(b): Json<SyncBody>) -> Reply {
+    let key_ok = |k: &str| (1..=64).contains(&k.len()) && k.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c));
+    if b.put.iter().any(|p| !key_ok(&p.key) || p.value.as_ref().is_some_and(|v| v.len() > MAX_VALUE)) {
+        return fail(StatusCode::BAD_REQUEST, "Dieser Spielstand ist zu groß oder ungültig.");
+    }
+    let synced = app.write(move |c| db::sync(c, user.account.id, &b.have, &b.put, now())).await?;
+    Ok(Json(json!(synced)))
+}
+
+#[derive(Deserialize)]
+struct Limit {
+    limit: Option<i64>,
+}
+async fn leaderboards(State(app): State<Shared>, user: User, Path(game): Path<String>, Query(q): Query<Limit>) -> Reply {
+    let limit = q.limit.unwrap_or(10).clamp(1, 100);
+    let boards = app
+        .read(move |c| if game == "easy-chess" { Ok(vec![chess::leaderboard(c, user.account.id, limit)?]) } else { db::leaderboards(c, &game, user.account.id, limit) })
+        .await?;
+    Ok(Json(json!({ "boards": boards })))
+}
+
+async fn health() -> Json<Value> {
+    Json(json!({ "ok": true, "version": env!("CARGO_PKG_VERSION") }))
+}
+
+// ── Easy Chess ──────────────────────────────────────────────────────────────
+
+const GONE: Duration = Duration::from_secs(60); // so lange darf man mitten in der Partie weg sein
+const AWAY: Duration = Duration::from_secs(15);
+const HOLD: Duration = Duration::from_secs(25); // so lange hält der Server eine Anfrage offen, wenn nichts passiert
+
+impl App {
+    fn room_changed(&self, code: &str) {
+        let _ = self.rooms.send(code.to_string()); // Fehler heißt nur: gerade hört niemand zu
+    }
+
+    /// Merkt sich, dass `me` am Brett sitzt. Liefert, wie lange der Gegner weg ist,
+    /// höchstens aber so lange, wie `me` selbst ohne Pause da war.
+    fn opponent_gone(&self, code: &str, me: i64, opponent: i64) -> Duration {
+        let mut map = self.present.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() > 10_000 {
+            map.retain(|_, (_, last)| last.elapsed() < Duration::from_secs(3600));
+        }
+        let now = Instant::now();
+        let mine = map.entry((code.to_string(), me)).or_insert((now, now));
+        if mine.1.elapsed() > AWAY {
+            mine.0 = now;
+        }
+        mine.1 = now;
+        let here = now - mine.0;
+        map.entry((code.to_string(), opponent)).or_insert((now, now)).1.elapsed().min(here)
+    }
+}
+
+async fn chess_profile(State(app): State<Shared>, user: User) -> Reply {
+    let (profile, active) = app
+        .write(move |c| Ok::<_, rusqlite::Error>((chess::get_or_init_profile(c, user.account.id, now())?, chess::active(c, user.account.id, now())?)))
+        .await?;
+    Ok(Json(json!({ "profile": profile, "active": active })))
+}
+
+#[derive(Deserialize)]
+struct BotStartBody {
+    white: bool,
+}
+async fn chess_bot_start(State(app): State<Shared>, user: User, Json(b): Json<BotStartBody>) -> Reply {
+    app.write(move |c| chess::bot_start(c, user.account.id, b.white, now())).await?;
+    Ok(Json(json!({})))
+}
+
+#[derive(Deserialize)]
+struct BotResultBody {
+    moves: Vec<String>,
+    #[serde(default)]
+    resigned: bool,
+}
+async fn chess_bot_result(State(app): State<Shared>, user: User, Json(b): Json<BotResultBody>) -> Reply {
+    if b.moves.len() > 2000 {
+        return fail(StatusCode::BAD_REQUEST, "Diese Partie ist zu lang.");
+    }
+    Ok(Json(json!(app.write(move |c| chess::bot_finish(c, user.account.id, &b.moves, b.resigned, now())).await?)))
+}
+
+#[derive(Deserialize)]
+struct QueueJoinBody {
+    mode: String,
+}
+
+async fn chess_queue_join(State(app): State<Shared>, user: User, Json(b): Json<QueueJoinBody>) -> Reply {
+    if !matches!(b.mode.as_str(), "ranked" | "unranked") {
+        return fail(StatusCode::BAD_REQUEST, "Ungültiger Spielmodus.");
+    }
+    match app.write(move |c| chess::queue_join(c, user.account.id, &b.mode, now())).await? {
+        chess::QueueJoinResult::Waiting => Ok(Json(json!({ "status": "waiting" }))),
+        chess::QueueJoinResult::Matched(room) => Ok(Json(json!({ "status": "matched", "room": room }))),
+    }
+}
+
+async fn chess_queue_leave(State(app): State<Shared>, user: User) -> Reply {
+    app.write(move |c| chess::queue_leave(c, user.account.id)).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct RoomCreateBody {
+    mode: String,
+    #[serde(default = "default_color")]
+    color: String,
+}
+fn default_color() -> String {
+    "random".to_string()
+}
+
+async fn chess_room_create(State(app): State<Shared>, user: User, Json(b): Json<RoomCreateBody>) -> Reply {
+    if !matches!(b.mode.as_str(), "ranked" | "unranked") {
+        return fail(StatusCode::BAD_REQUEST, "Ungültiger Spielmodus.");
+    }
+    if !matches!(b.color.as_str(), "white" | "black" | "random") {
+        return fail(StatusCode::BAD_REQUEST, "Ungültige Farbe.");
+    }
+    let room = app.write(move |c| chess::room_create(c, user.account.id, &b.mode, &b.color, now())).await?;
+    Ok(Json(json!({ "room": room })))
+}
+
+#[derive(Deserialize)]
+struct RoomJoinBody {
+    code: String,
+}
+
+fn room_code(code: &str) -> String {
+    code.trim().to_ascii_uppercase()
+}
+
+async fn chess_room_join(State(app): State<Shared>, user: User, Json(b): Json<RoomJoinBody>) -> Reply {
+    let code = room_code(&b.code);
+    let room = app.write(move |c| chess::room_join(c, user.account.id, &code, now())).await?;
+    app.room_changed(&room.id);
+    Ok(Json(json!({ "room": room })))
+}
+
+#[derive(Deserialize)]
+struct Since {
+    since: Option<i64>,
+    #[serde(default)]
+    away: u8,
+}
+
+/// Antwortet sofort, wenn der Client nicht auf dem neuesten Stand ist. Sonst wartet die Anfrage,
+/// bis im Raum etwas passiert. Züge kommen so ohne Verzögerung an und ohne dauerndes Nachfragen.
+async fn chess_room_get(State(app): State<Shared>, user: User, Path(id): Path<String>, Query(q): Query<Since>) -> Reply {
+    let (me, code) = (user.account.id, room_code(&id));
+    let mut changes = app.rooms.subscribe();
+    let until = Clock::now() + HOLD;
+    loop {
+        let c = code.clone();
+        let mut room = app.read(move |db| chess::room_get(db, me, &c, now())).await?;
+        let mut away = false;
+        if let (Some(opponent), "playing") = (room.opponent_of(me), room.status.as_str()) {
+            let gone = app.opponent_gone(&code, me, opponent);
+            away = gone > AWAY;
+            if gone > GONE || room.clock_left() == 0 {
+                let c = code.clone();
+                room = app.write(move |db| chess::room_expire(db, &c, (gone > GONE).then_some(opponent), now())).await?;
+                app.room_changed(&code);
+            }
+        }
+        if q.since != Some(room.rev) || away != (q.away == 1) || Clock::now() >= until {
+            return Ok(Json(json!({ "room": room, "away": away })));
+        }
+        // Zwischendurch aufwachen: Zeit abgelaufen? Gegner weg?
+        let mut wake = until.min(Clock::now() + Duration::from_secs(5));
+        if room.status == "playing" {
+            wake = wake.min(Clock::now() + Duration::from_millis(room.clock_left() as u64 + 5));
+        }
+        let _ = timeout_at(wake, async {
+            while let Ok(changed) = changes.recv().await {
+                if changed == code {
+                    break;
+                }
+            }
+        })
+        .await;
+    }
+}
+
+#[derive(Deserialize)]
+struct RoomMoveBody {
+    uci: String,
+    expected_move_count: i64,
+}
+async fn chess_room_move(State(app): State<Shared>, user: User, Path(id): Path<String>, Json(b): Json<RoomMoveBody>) -> Reply {
+    let code = room_code(&id);
+    let room = app.write(move |c| chess::room_move(c, user.account.id, &code, &b.uci, b.expected_move_count, now())).await?;
+    app.room_changed(&room.id);
+    Ok(Json(json!({ "room": room })))
+}
+
+async fn chess_room_resign(State(app): State<Shared>, user: User, Path(id): Path<String>) -> Reply {
+    let code = room_code(&id);
+    let room = app.write(move |c| chess::room_resign(c, user.account.id, &code, now())).await?;
+    app.room_changed(&room.id);
+    Ok(Json(json!({ "room": room })))
+}
+
+#[derive(Deserialize)]
+struct DrawBody {
+    action: String,
+}
+async fn chess_room_draw(State(app): State<Shared>, user: User, Path(id): Path<String>, Json(b): Json<DrawBody>) -> Reply {
+    let code = room_code(&id);
+    let room = app.write(move |c| chess::room_draw(c, user.account.id, &code, &b.action, now())).await?;
+    app.room_changed(&room.id);
+    Ok(Json(json!({ "room": room })))
+}
+
+// ── Start ───────────────────────────────────────────────────────────────────
+
+fn admin(c: &Connection, args: &[String]) -> Result<(), String> {
+    let usage = "Befehle:\n  passwort <name>              neues Passwort setzen\n  sperren <name> [stunden] [grund]\n  entsperren <name>";
+    let (Some(cmd), Some(name)) = (args.first(), args.get(1)) else { return Err(usage.into()) };
+    let err = |e: rusqlite::Error| e.to_string();
+    let a = db::account_by_name(c, name).map_err(err)?.ok_or("Den Account gibt es nicht.")?;
+    match cmd.as_str() {
+        "passwort" => {
+            let pass = random_text(12);
+            db::set_password(c, a.id, &hash_password(&pass), None).map_err(err)?;
+            db::delete_other_sessions(c, a.id, &[]).map_err(err)?;
+            println!("Neues Passwort für {}: {pass}\nDer alte Wiederherstellungscode gilt nicht mehr. Einen neuen gibt es in den Einstellungen unter Account.", a.name);
+        }
+        "sperren" => {
+            let hours = args.get(2).and_then(|h| h.parse::<i64>().ok());
+            let reason = args.get(if hours.is_some() { 3 } else { 2 }..).unwrap_or(&[]).join(" ");
+            db::set_ban(c, a.id, Some(hours.map_or(db::FOREVER, |h| now() + h * 3_600_000)), (!reason.is_empty()).then_some(&reason)).map_err(err)?;
+            println!("{} ist gesperrt ({}).", a.name, hours.map_or("dauerhaft".into(), |h| format!("{h} Stunden")));
+        }
+        "entsperren" => {
+            db::set_ban(c, a.id, None, None).map_err(err)?;
+            println!("{} ist wieder frei.", a.name);
+        }
+        _ => return Err(usage.into()),
+    }
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() {
+    let env = |k: &str, default: &str| std::env::var(k).unwrap_or_else(|_| default.into());
+    let path = env("GAMEBOX_DB", concat!(env!("CARGO_MANIFEST_DIR"), "/data/gamebox.db"));
+    if let Some(dir) = std::path::Path::new(&path).parent() {
+        std::fs::create_dir_all(dir).expect("Datenordner anlegen");
+    }
+    let writer = db::open(&path).expect("Datenbank öffnen");
+    db::migrate(&writer).expect("Tabellen anlegen");
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !args.is_empty() {
+        if let Err(e) = admin(&writer, &args) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
+    let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+    let app = Arc::new(App {
+        writer: Mutex::new(writer),
+        readers: (0..READERS).map(|_| Mutex::new(db::open(&path).expect("Datenbank öffnen"))).collect(),
+        next: AtomicUsize::new(0),
+        hashing: Semaphore::new((cores / 2).max(1)),
+        attempts: Mutex::default(),
+        trust_proxy: env("GAMEBOX_TRUST_PROXY", "0") == "1",
+        dummy_hash: hash_password(&random_text(16)),
+        rooms: broadcast::channel(256).0,
+        present: Mutex::default(),
+    });
+
+    let router = Router::new()
+        .route("/api/health", get(health))
+        .route("/api/register", post(register))
+        .route("/api/login", post(login))
+        .route("/api/recover", post(recover))
+        .route("/api/recovery", post(new_recovery))
+        .route("/api/logout", post(logout))
+        .route("/api/logout-others", post(logout_others))
+        .route("/api/me", get(me))
+        .route("/api/profile", post(profile))
+        .route("/api/password", post(password))
+        .route("/api/account/delete", post(delete_account))
+        .route("/api/sync", post(sync))
+        .route("/api/leaderboards/{game}", get(leaderboards))
+        .route("/api/chess/profile", get(chess_profile))
+        .route("/api/chess/bot-start", post(chess_bot_start))
+        .route("/api/chess/bot-result", post(chess_bot_result))
+        .route("/api/chess/queue/join", post(chess_queue_join))
+        .route("/api/chess/queue/leave", post(chess_queue_leave))
+        .route("/api/chess/rooms/create", post(chess_room_create))
+        .route("/api/chess/rooms/join", post(chess_room_join))
+        .route("/api/chess/rooms/{id}", get(chess_room_get))
+        .route("/api/chess/rooms/{id}/move", post(chess_room_move))
+        .route("/api/chess/rooms/{id}/resign", post(chess_room_resign))
+        .route("/api/chess/rooms/{id}/draw", post(chess_room_draw))
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        // Anmeldung läuft über den Authorization-Header, nicht über Cookies: jede Herkunft ist ok
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods([Method::GET, Method::POST]).allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]).max_age(Duration::from_secs(86_400)))
+        .with_state(app);
+
+    let addr = env("GAMEBOX_ADDR", "127.0.0.1:8787");
+    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap_or_else(|e| {
+        eprintln!("{addr} ist nicht frei: {e}");
+        std::process::exit(1);
+    });
+    println!("Game-Box Server läuft auf http://{addr}\nDatenbank: {path}");
+    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async { tokio::signal::ctrl_c().await.unwrap_or(()) })
+        .await
+        .expect("Server");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recovery_codes_survive_sloppy_typing() {
+        let code = recovery_code();
+        assert_eq!(code.len(), 19);
+        assert_ne!(code, recovery_code());
+        assert_eq!(recovery_hash(&code), recovery_hash(&format!(" {} ", code.to_lowercase().replace('-', " "))));
+        assert_ne!(recovery_hash(&code), recovery_hash(&code[..18]));
+    }
+}

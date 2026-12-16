@@ -40,13 +40,12 @@ canvas{display:block;background:#0a0a0f;border:1px solid #1e1e2e;image-rendering
 /* OVERLAYS */
 .overlay{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:800;}
 #splash{background:#0a0a0f;cursor:pointer;z-index:1000;}
-#splash-title{font-size:clamp(36px,7vw,68px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;animation:pulse 2s ease-in-out infinite;}
+#splash-title{font-size:clamp(36px,7vw,68px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;}
 #splash-sub{font-size:13px;color:#333;letter-spacing:3px;margin-top:10px;}
 #splash-hint{font-size:10px;color:#1e1e2e;position:absolute;bottom:26px;letter-spacing:2px;}
-@keyframes pulse{0%,100%{opacity:.55;}50%{opacity:1;}}
 #wave-announce{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;color:#e0e0e0;letter-spacing:4px;pointer-events:none;opacity:0;z-index:500;text-transform:uppercase;}
 #wave-announce.show{animation:wann 1.8s ease forwards;}
-@keyframes wann{0%{opacity:0;transform:translate(-50%,-50%) scale(.8);}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05);}70%{opacity:1;}100%{opacity:0;}}
+@keyframes wann{0%{opacity:0;transform:translate(-50%,-50%);}20%{opacity:1;transform:translate(-50%,-50%);}70%{opacity:1;}100%{opacity:0;}}
 #gameover{background:rgba(10,10,15,.94);display:none;z-index:900;}
 #gameover.show{display:flex;}
 #gameover h2{font-size:28px;letter-spacing:4px;color:#e0e0e0;margin-bottom:5px;}
@@ -89,7 +88,7 @@ canvas{display:block;background:#0a0a0f;border:1px solid #1e1e2e;image-rendering
 
 /* MAIN MENU */
 #main-menu{position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0a0f;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;}
-#mm-title{font-size:clamp(32px,6vw,62px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;animation:pulse 2s ease-in-out infinite;margin-bottom:8px;}
+#mm-title{font-size:clamp(32px,6vw,62px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;margin-bottom:8px;}
 #mm-sub{font-size:12px;color:#2a2a3a;letter-spacing:3px;margin-bottom:40px;}
 .mm-btn{background:none;border:1px solid #2a2a4a;color:#888;font-family:'Courier New',monospace;font-size:12px;padding:11px 40px;cursor:pointer;letter-spacing:2px;margin:5px;width:220px;transition:border-color .15s,color .15s;}
 .mm-btn:hover{border-color:#4a9eff;color:#e0e0e0;}
@@ -136,7 +135,7 @@ canvas{display:block;background:#0a0a0f;border:1px solid #1e1e2e;image-rendering
 </div>
 <!-- TITLE SPLASH (first run only) -->
 <div id="splash" class="overlay" style="display:none;">
-  <div id="splash-title" style="font-size:clamp(36px,7vw,68px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;animation:pulse 2s ease-in-out infinite;">Lonely Tower</div>
+  <div id="splash-title" style="font-size:clamp(36px,7vw,68px);font-weight:bold;color:#e0e0e0;letter-spacing:6px;text-transform:uppercase;">Lonely Tower</div>
   <div id="splash-sub" style="font-size:13px;color:#333;letter-spacing:3px;margin-top:10px;">@wolfikuproduction</div>
   <div style="font-size:10px;color:#1e1e2e;position:absolute;bottom:26px;letter-spacing:2px;">click anywhere</div>
 </div>
@@ -1106,7 +1105,7 @@ function drawLaserBeam(x1,y1,x2,y2,col){
   const grd=ctx.createLinearGradient(x1,y1,x2,y2);
   grd.addColorStop(0,col+'ee'); grd.addColorStop(1,col+'22');
   ctx.strokeStyle=grd; ctx.lineWidth=3;
-  ctx.shadowColor=col; ctx.shadowBlur=8;
+  ctx.shadowColor=col; ctx.shadowBlur=0;
   ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
   ctx.shadowBlur=0;
   ctx.strokeStyle='rgba(255,220,255,0.7)'; ctx.lineWidth=1;
@@ -1537,7 +1536,7 @@ function tutFinish(){
 }
 
 // ─── LEADERBOARD (GameBox Backend) ────────────────────────────────────────────
-const GB_API = 'https://gameboxsaves.db.scoodol.de';
+const GB_API = 'https://backend-5.scoodol.app';
 const GB_GAME_ID = 'lonelytower';
 const GB_BOARD = 'bestwave';
 

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Easy Chess</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ── Menü ────────────────────────────────────────────────────────────── -->
+  <main id="menu" class="menu" data-tab="bot">
+    <header class="menu-head">
+      <img src="icon.svg" alt="" width="44" height="44" />
+      <h1>Easy Chess</h1>
+      <button id="open-board" class="btn plain" type="button">Bestenliste</button>
+    </header>
+
+    <section class="me" aria-label="Dein Profil">
+      <span id="me-avatar" class="avatar"></span>
+      <div class="me-copy">
+        <strong id="me-name"></strong>
+        <span id="me-record"></span>
+      </div>
+      <div class="me-crowns"><svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5h18M4 15.5 2.5 7l5.3 3.6L12 4l4.2 6.6L21.500 7 20 15.500z" /></svg><b id="me-crowns">0</b></div>
+      <div class="me-rank">
+        <div class="me-track"><i id="me-fill"></i></div>
+        <div class="me-steps"><span id="me-rank"></span><span id="me-next"></span></div>
+      </div>
+    </section>
+
+    <button id="resume" class="resume" type="button" hidden>
+      <span><strong>Weiterspielen</strong><span id="resume-info"></span></span>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+    </button>
+
+    <div class="seg tabs" id="tabs" aria-label="Spielart">
+      <button type="button" data-value="bot">Gegen Bot</button>
+      <button type="button" data-value="online">Online</button>
+    </div>
+
+    <div class="modes">
+      <section class="mode mode-bot" aria-labelledby="bot-title">
+        <h2 id="bot-title">Gegen Bot</h2>
+        <div class="levels" id="pick-diff" aria-label="Stärke">
+          <button type="button" data-value="easy"><strong>Leicht</strong><span>macht Fehler</span></button>
+          <button type="button" data-value="medium"><strong>Mittel</strong><span>denkt kurz nach</span></button>
+          <button type="button" data-value="hard"><strong>Schwer</strong><span>plant voraus</span></button>
+          <button type="button" data-value="master"><strong>Meister</strong><span>verzeiht nichts</span></button>
+        </div>
+        <div class="seg" id="pick-side" aria-label="Deine Farbe">
+          <button type="button" data-value="white">Weiß</button>
+          <button type="button" data-value="random">Zufall</button>
+          <button type="button" data-value="black">Schwarz</button>
+        </div>
+        <button id="start-bot" class="btn go" type="button">Partie starten</button>
+        <p class="note" id="bot-note"></p>
+      </section>
+
+      <section class="mode mode-online" aria-labelledby="online-title">
+        <h2 id="online-title">Online</h2>
+        <div class="seg" id="pick-online" aria-label="Wertung">
+          <button type="button" data-value="ranked">Um Kronen</button>
+          <button type="button" data-value="unranked">Nur zum Spaß</button>
+        </div>
+        <button id="quick-match" class="btn go" type="button">Gegner suchen</button>
+        <p class="note" id="online-note"></p>
+        <h3>Mit einem Freund</h3>
+        <form id="join-form" class="join">
+          <input id="join-code" type="text" maxlength="6" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
+          <button class="btn" type="submit">Beitreten</button>
+        </form>
+        <button id="create-room" class="btn" type="button">Eigenen Raum öffnen</button>
+        <p class="note bad" id="online-error" role="alert" hidden></p>
+      </section>
+    </div>
+  </main>
+
+  <!-- ── Partie ──────────────────────────────────────────────────────────── -->
+  <main id="game" class="game" hidden>
+    <div class="bar bar-top" id="bar-top">
+      <span class="avatar"></span>
+      <div class="bar-copy"><div class="bar-name"><strong></strong><span></span></div><div class="taken"></div></div>
+      <time hidden></time>
+    </div>
+    <div class="board" id="board" tabindex="0" role="application" aria-label="Schachbrett. Pfeiltasten bewegen die Auswahl, Enter zieht."></div>
+    <div class="bar bar-bottom" id="bar-bottom">
+      <span class="avatar"></span>
+      <div class="bar-copy"><div class="bar-name"><strong></strong><span></span></div><div class="taken"></div></div>
+      <time hidden></time>
+    </div>
+    <div class="info">
+      <p class="status" id="status" role="status"></p>
+      <div class="offer" id="offer" hidden>
+        <span>Dein Gegner bietet Remis an.</span>
+        <button class="btn go" id="offer-yes" type="button">Annehmen</button>
+        <button class="btn" id="offer-no" type="button">Ablehnen</button>
+      </div>
+      <div class="moves" id="moves" aria-label="Züge"></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="act-flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 4 3.500 7.500M7 4l3.500 3.500M17 20V4M17 20l3.500-3.500M17 20l-3.500-3.500" /></svg>Drehen</button>
+      <button type="button" id="act-draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14" /></svg>Remis</button>
+      <button type="button" id="act-resign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h12l-3 4.500L18 13H6" /></svg>Aufgeben</button>
+      <button type="button" id="act-again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500" /></svg>Nochmal</button>
+      <button type="button" id="act-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6.500 9.500V20h11V9.500" /></svg>Menü</button>
+    </div>
+  </main>
+  <div id="ghost" class="ghost" aria-hidden="true" hidden></div>
+
+  <!-- ── Dialoge ─────────────────────────────────────────────────────────── -->
+  <dialog id="dlg-wait" aria-labelledby="wait-title">
+    <h2 id="wait-title"></h2>
+    <p id="wait-text"></p>
+    <button id="wait-code" class="code" type="button" hidden></button>
+    <div class="dlg-row"><button id="wait-cancel" class="btn" type="button">Abbrechen</button></div>
+  </dialog>
+
+  <dialog id="dlg-promo" aria-labelledby="promo-title">
+    <h2 id="promo-title">Bauer wird zu</h2>
+    <div id="promo-list" class="promo"></div>
+  </dialog>
+
+  <dialog id="dlg-resign" aria-labelledby="resign-title">
+    <h2 id="resign-title">Wirklich aufgeben?</h2>
+    <p id="resign-text"></p>
+    <div class="dlg-row">
+      <button class="btn" type="button" data-close>Weiterspielen</button>
+      <button id="resign-yes" class="btn stop" type="button">Aufgeben</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-end" aria-labelledby="end-title">
+    <h2 id="end-title"></h2>
+    <p id="end-reason"></p>
+    <p id="end-crowns" class="end-crowns"></p>
+    <p id="end-rank"></p>
+    <div class="dlg-row">
+      <button id="end-menu" class="btn" type="button">Menü</button>
+      <button id="end-again" class="btn go" type="button">Nochmal</button>
+    </div>
+    <button class="btn plain" type="button" data-close>Brett ansehen</button>
+  </dialog>
+
+  <dialog id="dlg-board" class="tall" aria-labelledby="list-title">
+    <div class="dlg-head"><h2 id="list-title">Bestenliste</h2><button class="btn plain" type="button" data-close>Schließen</button></div>
+    <div id="list" class="list"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="chess-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

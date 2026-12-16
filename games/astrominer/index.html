@@ -5,104 +5,143 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AstroMiner: Cosmic Idle</title>
 <style>
-:root{--bg:#03040a;--panel:#0d1224;--panel2:#121933;--accent:#5ad1ff;--accent2:#c58cff;--gold:#ffd25a;--text:#e6ecff;--dim:#7f8bb3;--danger:#ff5a7a;--success:#5affaf;--crystal:#a0ffcc;--r:14px}
+:root{--bg:#03040a;--panel:#0d1224;--panel2:#121933;--accent:#5ad1ff;--accent2:#c58cff;--gold:#ffd25a;--text:#e6ecff;--dim:#7f8bb3;--danger:#ff5a7a;--success:#5affaf;--crystal:#a0ffcc;--cryo:#7ee8ff;--r:14px}
 *{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
 body{font-family:system-ui,'Segoe UI',sans-serif;color:var(--text);background:var(--bg);overflow-x:hidden}
-body::before{content:'';position:fixed;inset:0;z-index:-2;background:radial-gradient(1px 1px at 10% 20%,#fff 100%,transparent),radial-gradient(1px 1px at 80% 10%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 30% 60%,#fff 100%,transparent),radial-gradient(1px 1px at 60% 80%,#fff 100%,transparent),radial-gradient(1px 1px at 90% 50%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 45% 35%,#fff 100%,transparent),radial-gradient(1px 1px at 15% 85%,#fff 100%,transparent),radial-gradient(1px 1px at 70% 65%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 25% 40%,#fff 100%,transparent),radial-gradient(1px 1px at 55% 15%,#fff 100%,transparent);background-size:600px 600px;opacity:.55;animation:tw 7s ease-in-out infinite alternate}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:radial-gradient(1px 1px at 10% 20%,#fff 100%,transparent),radial-gradient(1px 1px at 80% 10%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 30% 60%,#fff 100%,transparent),radial-gradient(1px 1px at 60% 80%,#fff 100%,transparent),radial-gradient(1px 1px at 90% 50%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 45% 35%,#fff 100%,transparent),radial-gradient(1px 1px at 15% 85%,#fff 100%,transparent),radial-gradient(1px 1px at 70% 65%,#fff 100%,transparent),radial-gradient(1.5px 1.5px at 25% 40%,#fff 100%,transparent),radial-gradient(1px 1px at 55% 15%,#fff 100%,transparent);background-size:600px 600px;opacity:.55;}
 body::after{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 50% -10%,#131c3d,transparent 60%),radial-gradient(circle at 90% 90%,#1a1040,transparent 50%)}
-@keyframes tw{0%{opacity:.28}100%{opacity:.72}}
 svg.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 #app{min-height:100vh}.screen{display:none;min-height:100vh;padding:20px;flex-direction:column;align-items:center;justify-content:center}.screen.active{display:flex}
 .center{max-width:1100px;width:100%;display:flex;flex-direction:column;gap:16px}.card{background:linear-gradient(160deg,rgba(13,18,36,.95),rgba(18,25,51,.95));border:1px solid #22305c;border-radius:var(--r);backdrop-filter:blur(3px)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:12px;padding:12px 18px;cursor:pointer;font-weight:700;font-size:.95rem;transition:.15s;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04101f}.btn:hover{filter:brightness(1.13)}.btn.sec{background:#101736;color:var(--text);border:1px solid #26346a}.btn.sec:hover{border-color:var(--accent);color:var(--accent)}.btn.danger{background:linear-gradient(135deg,var(--danger),#c53a58);color:#fff}.btn.crystal-btn{background:linear-gradient(135deg,var(--crystal),#4ae89a);color:#04101f}.btn:disabled{opacity:.35;cursor:not-allowed;filter:none}
 .iconBtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid #26346a;background:linear-gradient(160deg,var(--panel),var(--panel2));color:var(--dim);cursor:pointer;transition:.15s}.iconBtn:hover{color:var(--accent);border-color:var(--accent)}
-.homeWrap{width:min(100%,920px);padding:24px;display:grid;grid-template-columns:1.1fr .9fr;gap:20px}@media(max-width:860px){.homeWrap{grid-template-columns:1fr}}
-.heroLeft{display:flex;flex-direction:column;gap:14px;padding:10px}.bigTitle{font-size:clamp(2.2rem,6vw,4.6rem);font-weight:900;line-height:.92;letter-spacing:-.04em;text-shadow:0 0 30px rgba(90,209,255,.2)}.heroSub{color:var(--dim);line-height:1.5;max-width:52ch}.homeActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#101736;border:1px solid #26346a;color:var(--dim);font-size:.82rem}
-.heroRight{display:flex;flex-direction:column;gap:10px;padding:14px}.menuCard{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:12px;background:#101736;border:1px solid #22305c;cursor:pointer;transition:.15s}.menuCard:hover{border-color:var(--accent);transform:translateY(-2px)}.menuCard .mTitle{font-weight:700}.menuCard .mDesc{font-size:.78rem;color:var(--dim)}.menuIco{width:38px;height:38px;border-radius:10px;background:#0c1330;display:flex;align-items:center;justify-content:center;color:var(--accent);flex:0 0 38px}
-.subWrap{width:min(100%,700px);padding:20px;display:flex;flex-direction:column;gap:14px}.pageHead{display:flex;align-items:center;justify-content:space-between;gap:10px}.pageTitle{font-size:1.25rem;font-weight:900}.settList{display:flex;flex-direction:column;gap:10px}.achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.achCard{padding:14px;border-radius:12px;background:#101736;border:1px solid #22305c;display:flex;align-items:center;gap:12px}.achCard.on{border-color:var(--success)}.achBadge{width:34px;height:34px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#0c1330;color:var(--dim);flex:0 0 34px}.achCard.on .achBadge{color:var(--success)}.achName{font-weight:700;font-size:.9rem}.achDesc{font-size:.75rem;color:var(--dim)}
-#gameScreen{align-items:flex-start;justify-content:flex-start;padding:14px}.gameInner{max-width:1300px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px}.gameTop{display:flex;align-items:center;justify-content:space-between;gap:12px}.oreDisplay{font-size:2rem;font-weight:900;color:var(--accent);text-shadow:0 0 14px rgba(90,209,255,.5)}.cpsDisplay{color:var(--dim);font-size:.92rem}.topRight{display:flex;gap:8px}#hyperBar{min-height:22px;text-align:center;font-weight:700;color:var(--gold);font-size:.9rem}.gameGrid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}@media(max-width:880px){.gameGrid{grid-template-columns:1fr}}
-.panel{padding:16px;border-radius:var(--r);background:linear-gradient(160deg,rgba(13,18,36,.92),rgba(18,25,51,.92));border:1px solid #22305c;display:flex;flex-direction:column;gap:12px}#clickerZone{flex:1;display:flex;align-items:center;justify-content:center;min-height:380px;position:relative}#planetWrap{position:relative;width:210px;height:210px}#planetWrap::before{content:'';position:absolute;top:50%;left:50%;width:290px;height:78px;border:2px solid rgba(90,209,255,.32);border-radius:50%;transform:translate(-50%,-50%) rotate(-18deg);pointer-events:none;box-shadow:0 0 18px rgba(90,209,255,.16)}
-#planet{width:210px;height:210px;border-radius:50%;cursor:pointer;user-select:none;background:radial-gradient(circle at 30% 65%,rgba(0,0,0,.55) 0%,transparent 12%),radial-gradient(circle at 60% 40%,rgba(0,0,0,.42) 0%,transparent 9%),radial-gradient(circle at 70% 70%,rgba(0,0,0,.52) 0%,transparent 7%),radial-gradient(circle at 40% 25%,rgba(255,255,255,.15) 0%,transparent 20%),radial-gradient(circle at 35% 30%,#9d8fff 0%,#4c3fa8 45%,#241a5e 80%,#120c33 100%);box-shadow:0 0 60px 10px rgba(138,123,255,.45),0 0 120px 40px rgba(90,140,255,.15),inset -25px -25px 50px rgba(0,0,0,.55),inset 15px 15px 40px rgba(255,255,255,.08);animation:pulse 3s ease-in-out infinite;transition:transform .08s}
-#planet.nebulon{background:radial-gradient(circle at 30% 65%,rgba(0,0,0,.6) 0%,transparent 12%),radial-gradient(circle at 60% 35%,rgba(0,0,0,.45) 0%,transparent 9%),radial-gradient(circle at 75% 70%,rgba(0,0,0,.5) 0%,transparent 7%),radial-gradient(circle at 40% 25%,rgba(180,255,220,.22) 0%,transparent 22%),radial-gradient(circle at 35% 35%,#4affd0 0%,#0c8c6a 40%,#042e22 80%,#011410 100%);box-shadow:0 0 70px 14px rgba(74,255,180,.4),0 0 130px 40px rgba(0,200,130,.18),inset -25px -25px 50px rgba(0,0,0,.6),inset 15px 15px 40px rgba(180,255,200,.1);animation:pulseGreen 3s ease-in-out infinite}
-@keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.13)}}
-@keyframes pulseGreen{0%,100%{filter:brightness(1) hue-rotate(0deg)}50%{filter:brightness(1.18) hue-rotate(15deg)}}
-#planet.tap{transform:scale(.9)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{padding:9px 13px;border-radius:10px;background:#101736;border:1px solid #26346a;color:var(--dim);cursor:pointer;font-weight:700;font-size:.88rem;transition:.12s}.tab.on{background:var(--accent);border-color:var(--accent);color:#04101f}.tab.planet-tab{border-color:#2a5c46}.tab.planet-tab.on{background:linear-gradient(135deg,var(--crystal),#3dd68a);border-color:var(--crystal);color:#04101f}
-.section{display:none;flex-direction:column;gap:8px}.section.on{display:flex}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:11px;background:#101736;border:1px solid #22305c;cursor:pointer;transition:.13s}.row:hover{border-color:var(--accent)}.row.off{opacity:.38;pointer-events:none}.row.done{opacity:.55;pointer-events:none;border-color:var(--success)}.row.crystal-row{border-color:#1a4d38}.row.crystal-row:hover{border-color:var(--crystal)}.rLeft{display:flex;align-items:center;gap:10px;min-width:0}.rIco{width:36px;height:36px;border-radius:9px;background:#0c1330;display:flex;align-items:center;justify-content:center;color:var(--accent);flex:0 0 36px}.rIco.crystal-ico{background:#071e14;color:var(--crystal)}.rName{font-weight:700;font-size:.92rem}.rDesc{font-size:.74rem;color:var(--dim)}.rPrice{color:var(--gold);font-weight:800;white-space:nowrap;font-size:.85rem}.rPriceCrystal{color:var(--crystal);font-weight:800;white-space:nowrap;font-size:.85rem}.rCount{color:var(--accent);font-weight:800;min-width:26px;text-align:center}
-.crystalDisplay{font-size:1.1rem;font-weight:800;color:var(--crystal);text-shadow:0 0 10px rgba(100,255,180,.5)}
+#gameScreen{align-items:flex-start;justify-content:flex-start;padding:14px}
+#blurReveal{position:fixed;inset:0;z-index:9000;pointer-events:none;background:rgba(3,4,10,.3);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:1;transition:opacity .45s ease,backdrop-filter .45s ease,-webkit-backdrop-filter .45s ease}
+#blurReveal.hide{opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px)}
+.gameInner{max-width:1300px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px}.gameTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.oreDisplay{font-size:clamp(1.6rem,3vw,2.1rem);font-weight:900;color:var(--accent);line-height:1.1}.statPills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.statPill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(16,23,54,.85);border:1px solid #22305c;font-size:.78rem;font-weight:700;color:var(--dim)}.statPill b{color:var(--text)}.statPill.crys{border-color:#1a4d38;color:var(--crystal)}.statPill.crys b{color:var(--crystal)}.statPill.cryo{border-color:#1f4f6b;color:var(--cryo)}.statPill.cryo b{color:var(--cryo)}.statPill.cryo.warn{border-color:var(--danger);color:var(--danger)}.statPill.cryo.warn b{color:var(--danger)}.topRight{display:flex;gap:8px;align-self:flex-start;align-items:center}
+.cryoHud{display:inline-flex;align-items:center;gap:8px;padding:0 12px;height:44px;border-radius:12px;background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid #1f4f6b;margin-left:auto;margin-right:16px}
+.cryoTopBar{width:92px;height:10px;border-radius:999px;background:#071022;border:1px solid #1f4f6b;overflow:hidden}
+.cryoTopFill{height:100%;background:linear-gradient(90deg,#38bdf8,#c9f8ff);transition:width .12s linear}
+.cryoTopFill.low{background:linear-gradient(90deg,var(--danger),#ff9f4a)}
+.cryoVal{font-size:.78rem;font-weight:800;color:var(--cryo);white-space:nowrap}
+.cryoArrow{font-size:.82rem;font-weight:900;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.cryoArrow.up{color:var(--success);}
+.cryoArrow.down{color:var(--danger);}
+.cryoArrow.flat{color:var(--dim)}.gameGrid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;align-items:start}@media(max-width:880px){.gameGrid{grid-template-columns:1fr}}
+.btn,.iconBtn,.tab,.row,.planetOrb,.comet{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.panel{padding:16px;border-radius:var(--r);background:linear-gradient(160deg,rgba(13,18,36,.92),rgba(18,25,51,.92));border:1px solid #22305c;display:flex;flex-direction:column;gap:14px}.shopPanel{max-height:calc(100vh - 135px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#26346a transparent}.shopPanel.nebulon-shop{border-color:#1a4d38}.shopPanel.cryo-shop{border-color:#1f4f6b}@media(max-width:880px){.shopPanel{max-height:none;overflow-y:visible}}
+.planetStage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 0 28px;background:transparent;border:none;min-width:0;min-height:calc(100vh - 140px);position:relative}@media(max-width:880px){.planetStage{min-height:auto}}
+#hyperBar{min-height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.88rem;color:var(--gold);opacity:0;transition:opacity .2s;text-align:center}
+#hyperBar.on{opacity:1}#hyperBar.crystal{color:var(--crystal);}#hyperBar.cryo{color:var(--cryo);}
+#planetTrack{width:100%;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}#planetTrack::-webkit-scrollbar{display:none}
+.planetSlide{flex:0 0 100%;width:100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;position:relative;padding:64px 0}
+.planetWrap{position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+.planetWrap::before{content:'';position:absolute;top:50%;left:50%;width:304px;height:82px;border:2px solid rgba(90,209,255,.36);border-radius:50%;transform:translate(-50%,-50%) rotate(-18deg);pointer-events:none;}
+.planetWrap.nebulon-wrap::before{border-color:rgba(74,255,180,.4);}
+.planetWrap.cryo-wrap::before{border-color:rgba(126,232,255,.46);}
+.planetOrb{width:214px;height:214px;border-radius:50%;cursor:pointer;user-select:none;position:relative;background:radial-gradient(circle at 28% 64%,rgba(0,0,0,.52) 0%,transparent 13%),radial-gradient(circle at 62% 38%,rgba(0,0,0,.38) 0%,transparent 10%),radial-gradient(circle at 72% 72%,rgba(0,0,0,.48) 0%,transparent 8%),radial-gradient(circle at 38% 22%,rgba(255,255,255,.22) 0%,transparent 22%),radial-gradient(circle at 32% 28%,#b2a6ff 0%,#6354d6 38%,#2f2278 72%,#120c33 100%);box-shadow:inset -28px -28px 54px rgba(0,0,0,.6), inset 16px 16px 36px rgba(180,220,255,.18);transition:transform .08s}
+.planetOrb.nebulon{background:radial-gradient(circle at 30% 65%,rgba(0,0,0,.56) 0%,transparent 13%),radial-gradient(circle at 60% 35%,rgba(0,0,0,.42) 0%,transparent 10%),radial-gradient(circle at 75% 70%,rgba(0,0,0,.48) 0%,transparent 8%),radial-gradient(circle at 38% 24%,rgba(200,255,235,.28) 0%,transparent 24%),radial-gradient(circle at 32% 32%,#6dffdb 0%,#12a37d 38%,#053b2c 74%,#011410 100%);box-shadow:inset -28px -28px 54px rgba(0,0,0,.62), inset 16px 16px 36px rgba(180,255,220,.18);}
+.planetOrb.cryo{background:radial-gradient(circle at 30% 65%,rgba(4,20,40,.5) 0%,transparent 13%),radial-gradient(circle at 62% 35%,rgba(4,20,40,.38) 0%,transparent 10%),radial-gradient(circle at 74% 72%,rgba(4,20,40,.45) 0%,transparent 8%),radial-gradient(circle at 38% 22%,rgba(255,255,255,.38) 0%,transparent 24%),radial-gradient(circle at 32% 30%,#e6fbff 0%,#66d8ff 36%,#14689c 74%,#041d33 100%);box-shadow:inset -28px -28px 54px rgba(2,18,38,.62), inset 16px 16px 36px rgba(230,250,255,.25);}
+.planetOrb.locked{filter:grayscale(.85) brightness(.42);}
+.planetLabel{font-size:.82rem;font-weight:600;color:var(--dim);text-align:center}.planetLabel b{color:var(--accent)}.planetLabel.neb b{color:var(--crystal)}.planetLabel.cryo b{color:var(--cryo)}
+.cryoTankWrap{width:min(240px,80%);display:flex;flex-direction:column;gap:5px;align-items:center}
+.cryoTankBar{width:100%;height:10px;border-radius:999px;background:#0c1330;border:1px solid #1f4f6b;overflow:hidden}
+.cryoTankFill{height:100%;background:linear-gradient(90deg,#38bdf8,#c9f8ff);transition:width .12s linear}
+.cryoTankFill.low{background:linear-gradient(90deg,var(--danger),#ff9f4a)}
+.comet{position:fixed;top:0;left:0;width:62px;height:62px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:500;will-change:transform}
+.cometTail{position:absolute;right:28px;width:115px;height:12px;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,180,70,.35),rgba(255,230,140,.92));filter:blur(1.5px);pointer-events:none}
+.cometHead{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#fff 15%,#ffd25a 55%,#ff8c2b 100%);pointer-events:none}
+.comet.crystal-comet .cometTail{background:linear-gradient(90deg,transparent,rgba(74,255,180,.3),rgba(160,255,204,.92))}
+.comet.crystal-comet .cometHead{background:radial-gradient(circle,#fff 15%,#a0ffcc 55%,#22d68a 100%);}
+.comet.cryo-comet .cometTail{background:linear-gradient(90deg,transparent,rgba(56,189,248,.32),rgba(165,243,252,.94))}
+.comet.cryo-comet .cometHead{background:radial-gradient(circle,#fff 15%,#7ee8ff 55%,#0284c7 100%);}
+.progTrack{width:100%;height:8px;border-radius:999px;background:#0c1330;border:1px solid #22305c;overflow:hidden;margin-top:4px}.progFill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s ease}
+.planetOrb.tap,.planetOrb:active{ opacity: .75;  }
+.planetDots{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px}.pDot{width:8px;height:8px;border-radius:999px;background:#26346a;transition:.2s;display:block}.pDot.on{width:24px;background:var(--accent)}.pDot.neb.on{background:var(--crystal)}.pDot.cryo.on{background:var(--cryo)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:-16px;z-index:5;background:rgba(15,21,44,.95);padding:6px 0;margin:-6px 0 0;backdrop-filter:blur(6px)}.tab{flex:1 1 auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:11px 15px;border-radius:12px;background:#101736;border:1px solid #26346a;color:var(--dim);cursor:pointer;font-weight:700;font-size:.92rem;transition:.12s}.tab:active{ opacity: .75;  }.tab.on{background:var(--accent);border-color:var(--accent);color:#04101f}.tab.planet-tab{border-color:#2a5c46}.tab.planet-tab.on{background:linear-gradient(135deg,var(--crystal),#3dd68a);border-color:var(--crystal);color:#04101f}.tab.cryo-tab{border-color:#1f4f6b}.tab.cryo-tab.on{background:linear-gradient(135deg,#b5f4ff,#42c6ff);border-color:var(--cryo);color:#04101f}
+.section{display:none;flex-direction:column;gap:10px}.section.on{display:flex}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:13px 15px;border-radius:14px;background:#101736;border:1px solid #22305c;cursor:pointer;transition:.13s}.row:hover{border-color:var(--accent)}.row:active{ opacity: .75; border-color:var(--accent) }.row.off{opacity:.38;pointer-events:none}.row.done{opacity:.55;pointer-events:none;border-color:var(--success)}.row.crystal-row{border-color:#1a4d38}.row.crystal-row:hover{border-color:var(--crystal)}.row.cryo-row{border-color:#1f4f6b}.row.cryo-row:hover{border-color:var(--cryo)}.row.cryo-off{border-color:var(--danger);background:rgba(255,90,122,.08)}.row.cryo-off:hover{border-color:#ff8aa0}.rLeft{display:flex;align-items:center;gap:12px;min-width:0}.rIco{width:42px;height:42px;border-radius:11px;background:#0c1330;display:flex;align-items:center;justify-content:center;color:var(--accent);flex:0 0 42px}.rIco.crystal-ico{background:#071e14;color:var(--crystal)}.rIco.cryo-ico{background:#082032;color:var(--cryo)}.rName{font-weight:700;font-size:.96rem}.rDesc{font-size:.78rem;color:var(--dim);margin-top:2px}.rPrice{color:var(--gold);font-weight:800;white-space:nowrap;font-size:.88rem;padding:6px 10px;border-radius:9px;background:rgba(255,210,90,.08)}.rPriceCrystal{color:var(--crystal);font-weight:800;white-space:nowrap;font-size:.88rem;padding:6px 10px;border-radius:9px;background:rgba(160,255,204,.08)}.rRestart{color:#fff;font-weight:800;white-space:nowrap;font-size:.8rem;padding:6px 10px;border-radius:9px;background:var(--danger);display:inline-flex;align-items:center;gap:4px}.rCount{color:var(--accent);font-weight:800;min-width:28px;text-align:center;font-size:.95rem}
+.shopDivider{font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--cryo);padding:8px 2px 2px;display:flex;align-items:center;gap:6px}
+.crystalDisplay{font-size:1.1rem;font-weight:800;color:var(--crystal);}
 .levelBadge{display:inline-block;padding:2px 7px;border-radius:999px;background:#0c1330;border:1px solid var(--crystal);color:var(--crystal);font-size:.72rem;font-weight:800;margin-left:4px}
-.particle{position:fixed;pointer-events:none;font-weight:800;color:var(--gold);text-shadow:0 0 6px rgba(255,210,90,.8);animation:fup 1s ease-out forwards;z-index:999}@keyframes fup{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-72px) scale(1.2)}}
-.particle.crystal-p{color:var(--crystal);text-shadow:0 0 6px rgba(100,255,180,.8)}
-#toastWrap{position:fixed;top:16px;left:16px;display:flex;flex-direction:column;gap:8px;z-index:9999}.toast{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#1a2550,#0d1330);border:1px solid var(--success);color:var(--text);padding:11px 14px;border-radius:10px;font-size:.85rem;animation:tin .25s ease,tout .35s ease 3.6s forwards}.toast.err{border-color:var(--danger)}.toast.crystal-toast{border-color:var(--crystal)}@keyframes tin{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:translateX(0)}}@keyframes tout{to{opacity:0;transform:translateX(-28px)}}
+.particle{position:fixed;pointer-events:none;font-weight:800;color:var(--gold);animation:fup 1s ease-out forwards;z-index:999}@keyframes fup{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-72px)}}
+.particle.crystal-p{color:var(--crystal);}
+.particle.cryo-p{color:var(--cryo);}
+#toastWrap{position:fixed;bottom:16px;right:16px;align-items:flex-end;display:flex;flex-direction:column;gap:8px;z-index:9999}.toast{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#1a2550,#0d1330);border:1px solid var(--success);color:var(--text);padding:11px 14px;border-radius:10px;font-size:.85rem;animation:tin .25s ease,tout .35s ease 3.6s forwards}.toast.err{border-color:var(--danger)}.toast.crystal-toast{border-color:var(--crystal)}@keyframes tin{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:translateX(0)}}@keyframes tout{to{opacity:0;transform:translateX(28px)}}
 .modal{position:fixed;inset:0;background:rgba(3,4,10,.92);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px}.modal.show{display:flex}.modalBox{width:min(100%,460px);padding:18px;border-radius:16px;background:linear-gradient(160deg,rgba(13,18,36,.99),rgba(18,25,51,.99));border:1px solid #22305c;display:flex;flex-direction:column;gap:14px}.modalHead{display:flex;align-items:center;justify-content:space-between}.modalBtns{display:flex;gap:10px;justify-content:flex-end}.muted{color:var(--dim);font-size:.9rem}
-.lbWrap{width:min(100%,700px);padding:20px;display:flex;flex-direction:column;gap:14px}
-.lbEntry{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:11px;background:#101736;border:1px solid #22305c}
-.lbRank{font-size:1rem;font-weight:900;color:var(--gold);min-width:28px;text-align:center}
-.lbRank.top1{color:#ffd700;font-size:1.15rem}.lbRank.top2{color:#c0c0c0}.lbRank.top3{color:#cd7f32}
-.lbName{flex:1;font-weight:700;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lbScore{color:var(--accent);font-weight:800;font-size:.9rem;white-space:nowrap}
-.lbType{font-size:.72rem;color:var(--dim);margin-left:4px}
-.lbMe{border-color:var(--accent);background:rgba(90,209,255,.06)}
-.lbEmpty{color:var(--dim);font-size:.9rem;text-align:center;padding:20px 0}
-.lbLoading{color:var(--dim);font-size:.9rem;text-align:center;padding:20px 0;animation:tw 1.2s ease-in-out infinite alternate}
+html{color-scheme:dark}
+/* Währungen */
+.cur{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;margin-right:.28em;background:center/contain no-repeat;flex-shrink:0}
+.cur.ore{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M5%202h5l4%205-2%206-6%201-4-4%201-5z%22%20fill%3D%22%236d4bb8%22%2F%3E%3Cpath%20d%3D%22M5%202h5l-2%204-5-1z%22%20fill%3D%22%23d9c8ff%22%2F%3E%3Cpath%20d%3D%22M8%206l6%201-2%206-5-3z%22%20fill%3D%22%239b7af0%22%2F%3E%3C%2Fsvg%3E")}
+.cur.dm{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%228%22%20r%3D%226%22%20fill%3D%22%232a1650%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%228%22%20r%3D%223.4%22%20fill%3D%22%23c58cff%22%2F%3E%3Cpath%20d%3D%22M1%2010.500C5%2013%2012%209%2015%204.500%22%20fill%3D%22none%22%20stroke%3D%22%23e9d4ff%22%20stroke-width%3D%221.300%22%2F%3E%3C%2Fsvg%3E")}
+.cur.crystals{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cpath%20d%3D%22M8%201l5%206-5%208-5-8z%22%20fill%3D%22%231fae74%22%2F%3E%3Cpath%20d%3D%22M8%201L3%207h5z%22%20fill%3D%22%23d6ffe9%22%2F%3E%3Cpath%20d%3D%22M8%201l5%206H8z%22%20fill%3D%22%238df5c0%22%2F%3E%3C%2Fsvg%3E")}
+.oreDisplay .cur{width:1.15em;height:1.15em;vertical-align:-.2em}
+.statPill .cur{margin-right:0;width:1.35em;height:1.35em}
+.toast .cur{margin:0;width:20px;height:20px}
+/* Bestenlisten, Erfolge, Einstellungen: gleicher Kopf, Inhalt direkt auf dem Weltraum */
+#lbScreen,#achScreen,#settingsScreen{justify-content:flex-start;padding:22px 20px 90px}
+.pageTop{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.pageTop h1{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.pageTop p{color:#b4bede;font-size:.92rem;margin-top:3px}
+.pageTop .iconBtn{flex-shrink:0;color:var(--text)}
+.pageTitle{font-size:1.15rem;font-weight:800}
+.lbTabs{display:none;gap:22px}
+.lbTabs button{min-height:44px;border:none;border-bottom:3px solid transparent;background:none;color:#b4bede;font:inherit;font-size:.95rem;font-weight:700;cursor:pointer}
+.lbTabs button.on{color:#fff;border-color:var(--accent)}
+.lbCols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;align-items:start}
+.lbCol{--c:var(--accent)}.lbCol.dm{--c:var(--accent2)}.lbCol.crystals{--c:var(--crystal)}
+.lbCol h2{font-size:1.3rem;font-weight:900}
+.lbCol>p{color:#b4bede;font-size:.86rem;padding:3px 0 8px}
+.lbFace{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;color:#04101f;font-weight:900;font-size:.85rem;flex-shrink:0}
+.lbRow{display:flex;align-items:center;gap:12px;min-height:48px;font-size:.95rem}
+.lbRow+.lbRow{border-top:1px solid rgba(255,255,255,.34)}
+.lbRow .r{width:24px;font-weight:800;color:#b4bede;font-variant-numeric:tabular-nums}
+.lbRow .n{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbRow .s{font-weight:800;font-variant-numeric:tabular-nums}
+.lbRow.first{min-height:74px;font-size:1.25rem}
+.lbRow.first .lbFace{width:44px;height:44px;font-size:1.2rem}
+.lbRow.first .s{color:var(--c);font-weight:900}
+.lbRow.me .n,.lbRow.me .r,.lbRow.me .s{color:var(--c)}
+.lbRow.apart{border-top-width:3px}
+.lbEmpty{color:#b4bede;font-size:.92rem;line-height:1.5;padding:8px 0 14px}
+@media(max-width:880px){
+  .lbTabs{display:flex}.lbCols{display:block}.lbCol{display:none}.lbCol.on{display:block}
+}
+.achBar{height:8px;border-radius:999px;background:#1a2346;overflow:hidden;margin-bottom:6px}
+.achBar div{height:100%;background:var(--gold)}
+.achGrid{display:grid;grid-template-columns:1fr 1fr;column-gap:44px}
+.achItem{display:flex;align-items:center;gap:14px;min-height:68px;padding:10px 0;border-top:1px solid rgba(255,255,255,.34)}
+.achItem:nth-child(-n+2){border-top:none}
+.achBadge{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:2px solid #3a4674;color:#8e9ac4}
+.achItem.on .achBadge{background:var(--gold);border-color:var(--gold);color:#2b1d00}
+.achItem>div:nth-child(2){flex:1;min-width:0}
+.achName{font-weight:800;font-size:1rem;color:#c3cbe6}.achItem.on .achName{color:#fff}
+.achDesc{font-size:.86rem;color:#b4bede;margin-top:2px}
+.achState{font-size:.84rem;font-weight:700;color:var(--gold);flex-shrink:0}
+@media(max-width:720px){.achGrid{grid-template-columns:1fr}.achItem:nth-child(2){border-top:1px solid rgba(255,255,255,.34)}}
+.setPage{max-width:680px}
+.setItem{display:flex;align-items:center;gap:18px;min-height:76px;padding:14px 0}
+.setItem+.setItem{border-top:1px solid rgba(255,255,255,.34)}
+.setItem>div{flex:1;min-width:0}
+.setItem strong{display:block;font-size:1rem;font-weight:800}
+.setItem span{display:block;font-size:.88rem;line-height:1.45;color:#b4bede;margin-top:2px}
+.setItem .btn{flex-shrink:0}
+.sw{position:relative;width:52px;height:32px;border:none;border-radius:16px;background:#3a4674;cursor:pointer;flex-shrink:0}
+.sw::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-checked=true]{background:var(--accent)}.sw[aria-checked=true]::after{transform:translateX(20px)}
 .planet-banner{padding:12px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(4,46,34,.6),rgba(7,30,20,.8));border:1px solid #1a4d38;display:flex;align-items:center;gap:10px}
-.planet-banner-ico{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35%35%,#4affd0,#0c8c6a 60%,#042e22);box-shadow:0 0 12px rgba(74,255,180,.5);flex:0 0 38px}
+.planet-banner-ico{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35%35%,#4affd0,#0c8c6a 60%,#042e22);flex:0 0 38px}
 </style>
 </head>
 <body>
-<div id="app"><div class="screen active" id="homeScreen"></div><div class="screen" id="settingsScreen"></div><div class="screen" id="achScreen"></div><div class="screen" id="lbScreen"></div><div class="screen" id="gameScreen"></div></div>
+<div id="app"><div class="screen" id="settingsScreen"></div><div class="screen" id="achScreen"></div><div class="screen" id="lbScreen"></div><div class="screen active" id="gameScreen"></div></div>
 <div id="toastWrap"></div>
 <div class="modal" id="modal"><div class="modalBox"><div class="modalHead"><span class="pageTitle" id="modalTitle">Bestätigen</span><button class="iconBtn" id="modalClose"></button></div><div class="muted" id="modalText"></div><div class="modalBtns"><button class="btn sec" id="modalCancel">Abbrechen</button><button class="btn danger" id="modalOk">OK</button></div></div></div>
 <script>
-const GAMEBOX_API='https://gameboxsaves.db.scoodol.de';
-const GAME_ID='astrominer';
-const BOARD_KEY='lifetime_ore';
-const LB_AUTO_SUBMIT_INTERVAL_MS=100000;
-let _lastLbOre=0,_lastSubmittedScore=0,_lbAutoStarted=false,_lbAutoTimer=null;
+// Die Game-Box kennt den Account und holt die Bestenlisten. Ohne Game-Box läuft das Spiel auch, nur ohne Listen.
+const gameBox=()=>{try{return window.parent!==window&&window.parent.GameBox||null}catch{return null}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const AVATAR_COLORS=['#5aa9ff','#b79bff','#8fe0a0','#ffb35a','#ff7d7d','#ffd84d','#6fe0d8','#f5a3d0'];
 
-const parentDbGet=key=>new Promise(res=>{
-  const id='gbg_'+Math.random().toString(36).slice(2);
-  const h=e=>{if(e.data&&e.data.__gbRes===id){window.removeEventListener('message',h);res(e.data.value)}};
-  window.addEventListener('message',h);
-  window.parent.postMessage({__gbGet:key,__gbReqId:id},'*');
-  setTimeout(()=>{window.removeEventListener('message',h);res(localStorage.getItem(key)||null)},5000);
-});
-
-async function gbAuth(){
-  const [account_id,account_key,console_key,username]=await Promise.all([
-    parentDbGet('account_id'),parentDbGet('account_key'),
-    parentDbGet('console_key'),parentDbGet('account_username')
-  ]);
-  return {account_id,account_key,console_key,username:username||'Gast1'};
-}
-async function lbSubmit(score){
-  try{
-    const auth=await gbAuth();
-    const safeScore=Math.floor(Number(score)||0);
-    if(safeScore<=0)return false;
-    let body;
-    if(auth.account_key){body={account_key:auth.account_key,username:auth.username,game_id:GAME_ID,board_key:BOARD_KEY,score:safeScore};if(auth.account_id)body.account_id=auth.account_id;}
-    else if(auth.console_key){body={console_key:auth.console_key,username:auth.username,game_id:GAME_ID,board_key:BOARD_KEY,score:safeScore};}
-    else return false;
-    const res=await fetch(GAMEBOX_API+'/api/leaderboard/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!res.ok){const txt=await res.text().catch(()=>'');console.warn('LB submit failed',res.status,txt);return false;}
-    _lastSubmittedScore=Math.max(_lastSubmittedScore,safeScore);return true;
-  }catch(e){console.warn('LB submit failed',e);return false;}
-}
-async function lbFetch(limit=15){
-  const r=await fetch(`${GAMEBOX_API}/api/leaderboard/${GAME_ID}/${BOARD_KEY}/top?limit=${limit}`);
-  if(!r.ok)throw new Error('fetch failed');
-  const data=await r.json();
-  return Array.isArray(data?.entries)?data.entries:[];
-}
-async function maybeSubmitLb(force=false){
-  const currentScore=Math.floor(Number(G?.lo||0));
-  if(currentScore<=0)return false;
-  if(force||currentScore>_lastLbOre||currentScore>_lastSubmittedScore){_lastLbOre=Math.max(_lastLbOre,currentScore);return await lbSubmit(currentScore);}
-  return false;
-}
-
-// ── ICONS ──
 const IC={
   gear:`<svg class="icon" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.3.9a7.7 7.7 0 00-1.7-1L15 3h-4l-.4 2.5a7.7 7.7 0 00-1.7 1l-2.3-.9-2 3.4L6.6 11a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.8 1.7 1L11 21h4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5z"/></svg>`,
   shop:`<svg class="icon" viewBox="0 0 24 24"><path d="M3 9l1-5h16l1 5"/><path d="M3 9a2 2 0 004 0 2 2 0 004 0 2 2 0 004 0 2 2 0 004 0"/><path d="M5 9v10h14V9"/><path d="M9 19v-6h6v6"/></svg>`,
@@ -125,7 +164,9 @@ const IC={
   planet:`<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="11" ry="4" style="stroke-dasharray:3 2"/></svg>`,
   upgrade:`<svg class="icon" viewBox="0 0 24 24"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/><path d="M5 19h14"/></svg>`,
   lock:`<svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>`,
-  gem:`<svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="M6 3l-4 6M18 3l4 6"/></svg>`
+  gem:`<svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="M6 3l-4 6M18 3l4 6"/></svg>`,
+  snow:`<svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5"/><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></svg>`,
+  power:`<svg class="icon" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 11-12.8 0"/></svg>`
 };
 
 // ── BUILDINGS (same for both planets) ──
@@ -186,6 +227,42 @@ const CRYSTAL_UPGRADES=[
   {id:'cu10',n:'Omega-Splitter',d:'Alle Boni (beide Planeten) ×1.06 pro Level',baseCost:300,maxLvl:8}
 ];
 
+const CRYO_MAX=1000;
+// ── MAIN PLANET CRYO-POWERED BUILDINGS (5 buildings, cost Ore, drain Cryo tank) ──
+const MAIN_CRYO_BLDGS=[
+  {id:'mc1',n:'Kryo-Turbine',p:5e12,c:8e6,drain:6,i:IC.snow},
+  {id:'mc2',n:'Frost-Reaktor',p:60e12,c:55e6,drain:14,i:IC.bolt},
+  {id:'mc3',n:'Subzero-Konverter',p:750e12,c:420e6,drain:30,i:IC.ext},
+  {id:'mc4',n:'Nullpunkt-Beschleuniger',p:10e15,c:3.2e9,drain:65,i:IC.dyson},
+  {id:'mc5',n:'Glazial-Megastruktur',p:150e15,c:28e9,drain:140,i:IC.planet}
+];
+
+// ── CRYO-9 REFILL BUILDINGS (10 buildings, cost Crystals, refill Cryo tank/s) ──
+const CRYO_BLDGS=[
+  {id:'cb1',n:'Eis-Schaber',p:80,r:0.4,i:IC.pick},
+  {id:'cb2',n:'Frost-Drohne',p:350,r:1.0,i:IC.drone},
+  {id:'cb3',n:'Gletscher-Bohrer',p:1400,r:2.2,i:IC.drill},
+  {id:'cb4',n:'Kryo-Extraktor',p:5500,r:5.0,i:IC.ext},
+  {id:'cb5',n:'Permafrost-Pumpe',p:22000,r:11,i:IC.snow},
+  {id:'cb6',n:'Subzero-Kondensator',p:85000,r:24,i:IC.bolt},
+  {id:'cb7',n:'Polar-Harvester',p:320000,r:52,i:IC.drone},
+  {id:'cb8',n:'Kryo-Raffinerie',p:1200000,r:115,i:IC.shop},
+  {id:'cb9',n:'Nullpunkt-Kern',p:4800000,r:250,i:IC.flask},
+  {id:'cb10',n:'Absoluter Frost-Ring',p:20000000,r:550,i:IC.dyson}
+];
+
+// ── CRYO-9 UPGRADES (cost Crystals) ──
+const CRYO_UPGRADES=[
+  {id:'cy1',n:'Kryo-Injektor',d:'Klick auf Cryo-9 füllt +10 mehr Vorrat pro Level',baseCost:120,maxLvl:8},
+  {id:'cy2',n:'Thermische Isolation',d:'Cryo-Verbrauch aller Main-Gebäude -6% pro Level',baseCost:180,maxLvl:8},
+  {id:'cy3',n:'Tiefkühl-Kompression',d:'Cryo-9 Gebäude füllen +15% schneller auf pro Level',baseCost:260,maxLvl:8},
+  {id:'cy4',n:'Kryo-Übertaktung',d:'Main-Cryo-Gebäude +18% Ore/s pro Level',baseCost:400,maxLvl:8},
+  {id:'cy5',n:'Permafrost-Synergie',d:'Globale Ore-CPS +12% pro Level',baseCost:650,maxLvl:8},
+  {id:'cy6',n:'Absoluter Wirkungsgrad',d:'Alle Cryo-Effekte ×1.08 pro Level',baseCost:1200,maxLvl:8}
+];
+
+const CRYO_UNLOCK_COST=2500;
+
 const ACHS=[
   {id:'a1',n:'Erster Kontakt',d:'1 Lifetime-Ore',f:s=>s.lo>=1},
   {id:'a2',n:'Sammler',d:'1.000 Lifetime-Ore',f:s=>s.lo>=1000},
@@ -214,7 +291,10 @@ const ACHS=[
   {id:'a25',n:'Kristall-Imperium',d:'1.000 Kristalle gesammelt',f:s=>s.crystals>=1000},
   {id:'a26',n:'Nebulon-Vollausbau',d:'Jedes Nebulon-Gebäude min. 10×',f:s=>NEBULON_BLDGS.every(b=>s.nb[b.id]>=10)},
   {id:'a27',n:'Kristall-Forscher',d:'5 Kristall-Upgrades Level 1',f:s=>Object.values(s.cu).filter(v=>v>=1).length>=5},
-  {id:'a28',n:'Omega-Erreicher',d:'Omega-Splitter auf Level 8',f:s=>(s.cu['cu10']||0)>=8}
+  {id:'a28',n:'Omega-Erreicher',d:'Omega-Splitter auf Level 8',f:s=>(s.cu['cu10']||0)>=8},
+  {id:'a29',n:'Cryo-9 Entdecker',d:'Cryo-9 freigeschaltet',f:s=>s.cryoUnlocked},
+  {id:'a30',n:'Kryo-Ingenieur',d:'10 Main-Cryo-Gebäude gebaut',f:s=>MAIN_CRYO_BLDGS.reduce((a,b)=>a+(s.mc[b.id]||0),0)>=10},
+  {id:'a31',n:'Absoluter Nullpunkt',d:'Jedes Cryo-9 Gebäude min. 5×',f:s=>CRYO_BLDGS.every(b=>(s.cb[b.id]||0)>=5)}
 ];
 
 const SK='am_v6';
@@ -224,19 +304,33 @@ const fmt=n=>{if(n<1e3)return Math.floor(n)+'';const u=['K','M','B','T','Qa','Qi
 const fmtC=n=>{const num=Number(n); if(num<1000)return num.toFixed(2)+'';return fmt(num)};
 
 function def(){
-  const b={},nb={};
+  const b={},nb={},cu={},mc={},mcOn={},cb={},cy={};
   BLDGS.forEach(x=>b[x.id]=0);
   NEBULON_BLDGS.forEach(x=>nb[x.id]=0);
-  const cu={};
   CRYSTAL_UPGRADES.forEach(x=>cu[x.id]=0);
+  MAIN_CRYO_BLDGS.forEach(x=>{mc[x.id]=0;mcOn[x.id]=true;});
+  CRYO_BLDGS.forEach(x=>cb[x.id]=0);
+  CRYO_UPGRADES.forEach(x=>cy[x.id]=0);
   return{ore:0,lo:0,clicks:0,b,u:{},ach:{},dm:0,pc:0,cc:0,hd:0,
     nc:Date.now()+rnd(60000,120000),tab:'build',dmNerfApplied:false,
     nebulonUnlocked:false,nb,crystals:0,totalCrystals:0,cu,
-    nebulonTab:'nbuild'};
+    nebulonTab:'nbuild',
+    cryoUnlocked:false,cryoTank:CRYO_MAX,cryoUnitV2:true,mc,mcOn,cb,cy,cryoTab:'cbuild'};
 }
 let G=def(),cometEl=null,confirmCb=null;
 const save=()=>localStorage.setItem(SK,JSON.stringify(G));
 
+function ensureCryoFields(){
+  if(!G.mc)G.mc={};
+  if(!G.mcOn)G.mcOn={};
+  if(!G.cb)G.cb={};
+  if(!G.cy)G.cy={};
+  MAIN_CRYO_BLDGS.forEach(x=>{if(G.mc[x.id]==null)G.mc[x.id]=0;if(G.mcOn[x.id]==null)G.mcOn[x.id]=true;});
+  CRYO_BLDGS.forEach(x=>{if(G.cb[x.id]==null)G.cb[x.id]=0;});
+  CRYO_UPGRADES.forEach(x=>{if(G.cy[x.id]==null)G.cy[x.id]=0;});
+  if(G.cryoTank==null||!Number.isFinite(G.cryoTank))G.cryoTank=CRYO_MAX;
+  if(!G.cryoUnitV2){if(G.cryoTank<=100)G.cryoTank*=10;G.cryoUnitV2=true;}
+}
 function migrateLegacy(){
   const oldKeys=['am_v5','am_v4','am_v3','am_v2'];
   for(const k of oldKeys){
@@ -247,6 +341,7 @@ function migrateLegacy(){
       BLDGS.forEach(x=>{if(G.b[x.id]==null)G.b[x.id]=0});
       NEBULON_BLDGS.forEach(x=>{if(G.nb[x.id]==null)G.nb[x.id]=0});
       CRYSTAL_UPGRADES.forEach(x=>{if(G.cu[x.id]==null)G.cu[x.id]=0});
+      ensureCryoFields();
       if(!G.dmNerfApplied){if(G.dm>10){G.dm=Math.max(1,Math.floor(G.dm/100));}G.dmNerfApplied=true;}
       save();return true;
     }catch(e){}
@@ -261,11 +356,14 @@ function load(){
       BLDGS.forEach(x=>{if(G.b[x.id]==null)G.b[x.id]=0});
       NEBULON_BLDGS.forEach(x=>{if(G.nb[x.id]==null)G.nb[x.id]=0});
       CRYSTAL_UPGRADES.forEach(x=>{if(G.cu[x.id]==null)G.cu[x.id]=0});
+      ensureCryoFields();
       if(!G.dmNerfApplied){if(G.dm>10){G.dm=Math.max(1,Math.floor(G.dm/100));}G.dmNerfApplied=true;save();}
     }catch(e){migrateLegacy();}
   }else migrateLegacy();
 }
 
+const NAMES={ore:'Ore',dm:'Dark Matter',crystals:'Kristalle'};
+const CUR=Object.fromEntries(Object.entries(NAMES).map(([id,n])=>[id,`<i class="cur ${id}" role="img" aria-label="${n}" title="${n}"></i>`]));
 function toast(ico,msg,err=false,crystal=false){
   const w=document.getElementById('toastWrap');
   const d=document.createElement('div');
@@ -287,6 +385,13 @@ document.getElementById('modalOk').onclick=()=>{document.getElementById('modal')
 // ── COST HELPERS ──
 const bldgCost=b=>Math.ceil(b.p*Math.pow(1.15,G.b[b.id]));
 const nebulonBldgCost=b=>Math.ceil(b.p*Math.pow(1.13,G.nb[b.id]));
+const mainCryoCost=b=>Math.ceil(b.p*Math.pow(1.18,G.mc[b.id]||0));
+const cryoBldgCost=b=>Math.ceil(b.p*Math.pow(1.22,G.cb[b.id]||0));
+const cryoUpgCost=cu=>{
+  const lvl=G.cy[cu.id]||0;
+  if(lvl>=cu.maxLvl)return Infinity;
+  return Math.ceil(cu.baseCost*Math.pow(3.2,lvl));
+};
 const crystalUpgCost=(cu)=>{
   const lvl=G.cu[cu.id]||0;
   if(lvl>=cu.maxLvl)return Infinity;
@@ -326,7 +431,44 @@ function gmult(){
   // Crystal upgrade: Omega-Splitter (×1.08 per lvl to everything)
   const cu10lvl=G.cu['cu10']||0;
   if(cu10lvl>0)m*=Math.pow(1.08,cu10lvl);
+  // Cryo upgrade: Permafrost-Synergie (+12% Ore-CPS/lvl)
+  const cy5lvl=G.cy['cy5']||0;
+  if(cy5lvl>0)m*=Math.pow(1.12,cy5lvl);
   return m;
+}
+function cryoClickRefill(){
+  const cy1=G.cy['cy1']||0,cy6=G.cy['cy6']||0;
+  return (25+cy1*10)*Math.pow(1.08,cy6);
+}
+function cryoRefillRate(){
+  if(!G.cryoUnlocked)return 0;
+  const cy3=G.cy['cy3']||0,cy6=G.cy['cy6']||0;
+  let t=0;
+  CRYO_BLDGS.forEach(b=>{t+=b.r*(G.cb[b.id]||0);});
+  return t*Math.pow(1.15,cy3)*Math.pow(1.08,cy6);
+}
+function cryoDrainRate(){
+  if(!G.cryoUnlocked||G.cryoTank<=0)return 0;
+  const cy2=G.cy['cy2']||0;
+  let d=0;
+  MAIN_CRYO_BLDGS.forEach(b=>{
+    const cnt=G.mc[b.id]||0;
+    if(cnt>0&&G.mcOn[b.id])d+=b.drain*cnt;
+  });
+  return d*Math.pow(0.94,cy2);
+}
+function tickCryoTank(dtSec){
+  if(!G.cryoUnlocked)return;
+  const net=(cryoRefillRate()-cryoDrainRate())*dtSec;
+  G.cryoTank=Math.max(0,Math.min(CRYO_MAX,G.cryoTank+net));
+  if(G.cryoTank<=0){
+    G.cryoTank=0;
+    let shut=false;
+    MAIN_CRYO_BLDGS.forEach(b=>{
+      if((G.mc[b.id]||0)>0&&G.mcOn[b.id]){G.mcOn[b.id]=false;shut=true;}
+    });
+    if(shut)toast(IC.snow,'Cryo-Vorrat leer! Main-Cryo-Gebäude ausgefallen – auf Cryo-9 nachladen!',true);
+  }
 }
 function baseCps(){
   let t=0;
@@ -338,6 +480,14 @@ function baseCps(){
     if(G.u.wormh&&(b.id==='dyson'||b.id==='halo'))c*=1.5;
     t+=c;
   });
+  if(G.cryoUnlocked&&G.cryoTank>0){
+    const cy4=G.cy['cy4']||0,cy6=G.cy['cy6']||0;
+    const cm=Math.pow(1.18,cy4)*Math.pow(1.08,cy6);
+    MAIN_CRYO_BLDGS.forEach(b=>{
+      const cnt=G.mc[b.id]||0;
+      if(cnt>0&&G.mcOn[b.id])t+=b.c*cnt*cm;
+    });
+  }
   return t;
 }
 const cps=()=>baseCps()*gmult();
@@ -411,8 +561,10 @@ const addCrystal=a=>{G.crystals+=a;G.totalCrystals+=a};
 // ── PRESTIGE ──
 function isFullyMaxed(){return BLDGS.every(b=>G.b[b.id]>=25)&&UPGRADES.every(u=>G.u[u.id]);}
 function isNebulonMaxed(){return NEBULON_BLDGS.every(b=>G.nb[b.id]>=10);}
+function isCryoMaxed(){return CRYO_BLDGS.every(b=>(G.cb[b.id]||0)>=5);}
 function prestigeGain(){
   if(G.lo<1e6)return 0;
+  if(isFullyMaxed()&&isNebulonMaxed()&&isCryoMaxed()&&G.nebulonUnlocked&&G.cryoUnlocked)return 65;
   if(isFullyMaxed()&&isNebulonMaxed()&&G.nebulonUnlocked)return 40;
   if(isFullyMaxed()&&!G.nebulonUnlocked)return 20;
   if(isFullyMaxed()&&G.nebulonUnlocked)return 25;
@@ -423,206 +575,372 @@ function prestigeReady(){return G.lo>=1e6&&prestigeGain()>0;}
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
 
 // ── LEADERBOARD ──
-async function renderLb(){
-  if(!_lbAutoStarted){_lbAutoStarted=true;setTimeout(async()=>{await maybeSubmitLb(false);_lbAutoTimer=setInterval(()=>{maybeSubmitLb(false);},LB_AUTO_SUBMIT_INTERVAL_MS);},2000);}
-  await maybeSubmitLb(true);
-  const el=document.getElementById('lbScreen');
-  el.innerHTML=`<div class="center"><div class="card lbWrap"><div class="pageHead"><div class="pageTitle">${IC.lb} Leaderboard – Lifetime Ore</div><div style="display:flex;gap:8px"><button class="iconBtn" id="lbPush" title="Score jetzt pushen">${IC.save}</button><button class="iconBtn" id="lbBack">${IC.x}</button></div></div><div id="lbList"><div class="lbLoading">Wird geladen…</div></div></div></div>`;
-  document.getElementById('lbBack').onclick=()=>{renderHome();showScreen('homeScreen')};
-  document.getElementById('lbPush').onclick=async()=>{const ok=await lbSubmit(G.lo);toast(ok?IC.save:IC.x,ok?'Score gepusht!':'Push fehlgeschlagen',!ok)};
-  try{
-    const auth=await gbAuth();
-    const entries=await lbFetch(15);
-    const myName=(auth?.username||'').trim();
-    if(!entries.length){document.getElementById('lbList').innerHTML='<div class="lbEmpty">Noch keine Einträge.</div>';return;}
-    document.getElementById('lbList').innerHTML=entries.map((raw,i)=>{
-      const username=String(raw?.username??'Unbekannt');
-      const scoreNum=Number(raw?.score??0);
-      const safeScore=Number.isFinite(scoreNum)?scoreNum:0;
-      const sourceType=raw?.source_type||raw?.sourcetype||raw?.sourceType||'console';
-      const isMe=myName&&username===myName;
-      const rankClass=i===0?'top1':i===1?'top2':i===2?'top3':'';
-      const medal=i<3?['#1','#2','#3'][i]:`#${i+1}`;
-      const typeLabel=sourceType==='account'?'<span class="lbType">[A]</span>':'<span class="lbType">[C]</span>';
-      return `<div class="lbEntry ${isMe?'lbMe':''}"><div class="lbRank ${rankClass}">${medal}</div><div class="lbName">${username}${typeLabel}</div><div class="lbScore">${fmt(safeScore)} Ore</div></div>`;
-    }).join('');
-  }catch(err){document.getElementById('lbList').innerHTML='<div class="lbEmpty" style="color:var(--danger)">Fehler beim Laden.</div>';}
+let _lbTab='ore';
+const lbFace=e=>`<span class="lbFace" style="background:${AVATAR_COLORS[e.avatar%8]}">${esc([...e.name][0].toUpperCase())}</span>`;
+const lbRow=(e,cls='')=>`<div class="lbRow ${e.me?'me':''} ${cls}"><span class="r">${e.rank}</span>${lbFace(e)}<span class="n">${esc(e.name)}</span><span class="s">${fmt(e.score)}</span></div>`;
+function lbColumn(b){
+  const id=b.id.split('.')[1];
+  const mine=b.me&&b.me.rank>b.entries.length?lbRow(b.me,'apart'):'';
+  return `<section class="lbCol ${id} ${id===_lbTab?'on':''}"><h2>${CUR[id]}${esc(b.title)}</h2><p>${esc(b.unit)}</p>${b.entries.length?b.entries.map((e,i)=>lbRow(e,i?'':'first')).join('')+mine:'<div class="lbEmpty">Noch keiner dabei. Platz 1 ist frei.</div>'}</section>`;
 }
-
-// ── HOME ──
-function renderHome(){
-  const el=document.getElementById('homeScreen');
-  el.innerHTML=`<div class="center"><div class="card homeWrap"><div class="heroLeft"><div class="bigTitle">AstroMiner:<br>Cosmic Idle</div><div class="heroSub">Baue ein galaktisches Bergbau-Imperium. Erkunde Nebulon Prime für Kristalle. Prestige für bis zu 40 DM!</div><div class="homeActions"><button class="btn" id="hStart">${IC.star} Spielen</button><button class="btn sec" id="hLb">${IC.lb} Leaderboard</button><button class="btn sec" id="hAch">${IC.trophy} Achievements</button><button class="btn sec" id="hSet">${IC.gear} Settings</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><span class="chip">10 Gebäude</span><span class="chip">10 Std-Upgrades</span><span class="chip">10 Kristall-Upgrades</span><span class="chip" style="color:var(--crystal);border-color:#1a4d38">Nebulon Prime</span><span class="chip">v2.1</span></div></div><div class="heroRight card"><div class="menuCard" id="hmLb"><div><div class="mTitle">Leaderboard</div><div class="mDesc">Top Lifetime Ore weltweit</div></div><div class="menuIco">${IC.lb}</div></div><div class="menuCard" id="hmAch"><div><div class="mTitle">Achievements</div><div class="mDesc">${Object.keys(G.ach).length}/${ACHS.length} freigeschaltet</div></div><div class="menuIco">${IC.trophy}</div></div><div class="menuCard" id="hmSet"><div><div class="mTitle">Settings</div><div class="mDesc">Speichern · Laden · Reset</div></div><div class="menuIco">${IC.gear}</div></div><div class="menuCard" id="hmPlay"><div><div class="mTitle">Weiterspielen</div><div class="mDesc">${fmt(G.ore)} Ore · ${fmtC(G.crystals)} Kristalle</div></div><div class="menuIco">${IC.star}</div></div></div></div></div>`;
-  document.getElementById('hStart').onclick=()=>showScreen('gameScreen');
-  document.getElementById('hLb').onclick=()=>{renderLb();showScreen('lbScreen')};
-  document.getElementById('hAch').onclick=()=>{renderAch();showScreen('achScreen')};
-  document.getElementById('hSet').onclick=()=>{renderSettings();showScreen('settingsScreen')};
-  document.getElementById('hmLb').onclick=()=>{renderLb();showScreen('lbScreen')};
-  document.getElementById('hmAch').onclick=()=>{renderAch();showScreen('achScreen')};
-  document.getElementById('hmSet').onclick=()=>{renderSettings();showScreen('settingsScreen')};
-  document.getElementById('hmPlay').onclick=()=>showScreen('gameScreen');
+const pageTop=(title,note='')=>`<div class="pageTop"><button class="iconBtn" data-back aria-label="Zurück zum Spiel">${IC.x}</button><div><h1>${title}</h1>${note?`<p>${note}</p>`:''}</div></div>`;
+const bindBack=el=>el.querySelector('[data-back]').onclick=()=>{renderGame();showScreen('gameScreen')};
+async function renderLb(){
+  const el=document.getElementById('lbScreen'),gb=gameBox();
+  const draw=(boards,note)=>{
+    el.innerHTML=`<div class="center">${pageTop('Bestenlisten',esc(note))}${boards?`<div class="lbTabs">${boards.map(b=>{const id=b.id.split('.')[1];return `<button class="${id===_lbTab?'on':''}" data-lb="${id}">${esc(b.title)}</button>`}).join('')}</div><div class="lbCols">${boards.map(lbColumn).join('')}</div>`:''}</div>`;
+    bindBack(el);
+    el.querySelectorAll('[data-lb]').forEach(t=>t.onclick=()=>{_lbTab=t.dataset.lb;draw(boards,note)});
+  };
+  if(!gb){draw(null,'Die Bestenlisten gibt es, wenn du AstroMiner in der Game-Box spielst.');return;}
+  const cached=gb.cachedBoards('astrominer'),name=gb.account()?.name||'';
+  draw(cached,cached?'Dein bester Lauf zählt.':'Lädt …');
+  save(); // die Punkte kommen aus dem Spielstand
+  try{draw(await gb.boards('astrominer'),`Du spielst als ${name}. Dein bester Lauf zählt.`)}
+  catch(e){draw(cached,e.message)}
 }
 
 // ── SETTINGS ──
+const opt=()=>G.opt||={numbers:true,achToast:true};
 function renderSettings(){
   const el=document.getElementById('settingsScreen');
-  el.innerHTML=`<div class="center"><div class="card subWrap"><div class="pageHead"><div class="pageTitle">${IC.gear} Settings</div><button class="iconBtn" id="sBack">${IC.x}</button></div><div class="settList"><button class="btn sec" id="sSave">${IC.save} Spielstand speichern</button><button class="btn sec" id="sLoad">${IC.load} Spielstand laden</button><button class="btn danger" id="sReset">${IC.reset} Hard Reset</button></div></div></div>`;
-  document.getElementById('sBack').onclick=()=>{renderHome();showScreen('homeScreen')};
+  const sw=(key,title,text)=>`<div class="setItem"><div><strong>${title}</strong><span>${text}</span></div><button class="sw" role="switch" aria-checked="${opt()[key]}" aria-label="${title}" data-opt="${key}"></button></div>`;
+  el.innerHTML=`<div class="center setPage">${pageTop('Einstellungen')}<div>
+    ${sw('numbers','Zahlen beim Klicken','Zeigt über dem Planeten, was ein Klick bringt.')}
+    ${sw('achToast','Erfolge melden','Zeigt kurz an, wenn du einen Erfolg holst.')}
+    <div class="setItem"><div><strong>Spielstand</strong><span>Wird alle 10 Sekunden von selbst gespeichert.</span></div><button class="btn sec" id="sSave">${IC.save} Jetzt speichern</button></div>
+    <div class="setItem"><div><strong>Von vorne anfangen</strong><span>Löscht Ore, Gebäude, Dark Matter, Kristalle und Erfolge.</span></div><button class="btn danger" id="sReset">${IC.reset} Alles löschen</button></div>
+  </div></div>`;
+  bindBack(el);
+  el.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const k=b.dataset.opt;opt()[k]=!opt()[k];b.setAttribute('aria-checked',opt()[k]);save()});
   document.getElementById('sSave').onclick=()=>{save();toast(IC.save,'Spielstand gespeichert!')};
-  document.getElementById('sLoad').onclick=()=>{load();toast(IC.load,'Spielstand geladen!');renderHome();showScreen('homeScreen')};
-  document.getElementById('sReset').onclick=()=>confirm2('Wirklich alles löschen? (Unwiderruflich)',()=>{localStorage.removeItem(SK);G=def();_lastLbOre=0;_lastSubmittedScore=0;toast(IC.reset,'Hard Reset!');renderHome();showScreen('homeScreen')});
+  document.getElementById('sReset').onclick=()=>confirm2('Wirklich alles löschen? Das lässt sich nicht rückgängig machen.',()=>{const o=opt();G=def();G.opt=o;save();toast(IC.reset,'Neues Spiel gestartet');renderGame();showScreen('gameScreen')});
 }
 
 // ── ACHIEVEMENTS ──
 function renderAch(){
   const el=document.getElementById('achScreen');
-  const u=Object.keys(G.ach).length;
-  el.innerHTML=`<div class="center"><div class="card subWrap" style="max-width:860px"><div class="pageHead"><div class="pageTitle">${IC.trophy} Achievements <span style="color:var(--dim);font-size:.85rem;font-weight:400">${u}/${ACHS.length}</span></div><button class="iconBtn" id="aBack">${IC.x}</button></div><div class="achGrid">${ACHS.map(a=>`<div class="achCard ${G.ach[a.id]?'on':''}"><div class="achBadge">${IC.trophy}</div><div><div class="achName">${a.n}</div><div class="achDesc">${a.d}</div></div></div>`).join('')}</div></div></div>`;
-  document.getElementById('aBack').onclick=()=>{renderHome();showScreen('homeScreen')};
+  const u=ACHS.filter(a=>G.ach[a.id]).length;
+  el.innerHTML=`<div class="center">${pageTop('Erfolge',`${u} von ${ACHS.length} geschafft. Jeder bringt 1 % mehr Ore.`)}<div class="achBar"><div style="width:${u/ACHS.length*100}%"></div></div><div class="achGrid">${ACHS.map(a=>`<div class="achItem ${G.ach[a.id]?'on':''}"><div class="achBadge">${G.ach[a.id]?IC.trophy:IC.lock}</div><div><div class="achName">${a.n}</div><div class="achDesc">${a.d.replace('Lifetime-Ore','Ore insgesamt')}</div></div>${G.ach[a.id]?'<div class="achState">Geschafft</div>':''}</div>`).join('')}</div></div>`;
+  bindBack(el);
 }
 
 // ── MAIN GAME RENDER ──
+let _activePlanet=0,_planetScrolling=false,_scrollTimer=null,_boostNotice={text:'',until:0,crystal:false};
 function renderGame(){
+  if(_planetScrolling)return;
   const el=document.getElementById('gameScreen');
+  const _shopScroll=el.querySelector('.shopPanel')?.scrollTop||0;
   const gain=prestigeGain();
   const ready=prestigeReady();
   const fullyMaxed=isFullyMaxed();
   const nebMaxed=isNebulonMaxed();
   const isNebulon=G.tab==='nebulon';
   
-  // Tab buttons
-  const tabDefs=[
-    {id:'build',label:'Shop'},
-    {id:'research',label:'Forschung'},
-    {id:'prestige',label:'Prestige'},
-    ...(G.nebulonUnlocked?[{id:'nebulon',label:'Nebulon Prime',cls:'planet-tab'}]:[])
-  ];
+  if(!G.nebulonUnlocked)_activePlanet=0;
+  else if(!G.cryoUnlocked&&_activePlanet>1)_activePlanet=1;
+  // Tab buttons depend on the active planet
+  const isNebView=_activePlanet===1&&G.nebulonUnlocked;
+  const isCryoView=_activePlanet===2&&G.cryoUnlocked;
+  let tabDefs;
+  if(isCryoView){
+    if(G.tab!=='cbuild'&&G.tab!=='cupg'&&G.tab!=='prestige')G.tab=G.cryoTab||'cbuild';
+    tabDefs=[
+      {id:'cbuild',label:'Kryo-Versorgung',cls:'cryo-tab'},
+      {id:'cupg',label:'Kryo-Upgrades',cls:'cryo-tab'},
+      {id:'prestige',label:'Prestige'}
+    ];
+  }else if(isNebView){
+    if(G.tab!=='nbuild'&&G.tab!=='ncrystal'&&G.tab!=='prestige')G.tab=G.nebulonTab||'nbuild';
+    tabDefs=[
+      {id:'nbuild',label:'Kristall-Shop',cls:'planet-tab'},
+      {id:'ncrystal',label:'Kristall-Upgrades',cls:'planet-tab'},
+      {id:'prestige',label:'Prestige'}
+    ];
+  }else{
+    if(G.tab!=='build'&&G.tab!=='research'&&G.tab!=='prestige')G.tab='build';
+    tabDefs=[
+      {id:'build',label:'Shop'},
+      {id:'research',label:'Forschung'},
+      {id:'prestige',label:'Prestige'}
+    ];
+  }
   const tabBtns=tabDefs.map(t=>`<button class="tab ${G.tab===t.id?'on':''} ${t.cls||''}" data-tab="${t.id}">${t.label}</button>`).join('');
 
   // Prestige section
+  const cryoMaxed=isCryoMaxed();
+  const prPct=Math.min(100,(G.lo/1e6)*100);
   const prSection=`
-    <div class="row" style="cursor:default"><div class="rLeft"><div class="rIco">${IC.reset}</div><div><div class="rName">Quantum Reset</div><div class="rDesc">Dark Matter: ${G.dm} · Prestige: ${G.pc}× · Gain: +${gain} DM</div></div></div></div>
-    <div class="muted" style="font-size:.82rem">Reset möglich ab <b style="color:var(--gold)">1 Mio. Lifetime-Ore</b>. Mit Nebulon Prime + Vollausbau beider Planeten: <b style="color:var(--gold)">+40 DM</b> möglich!</div>
-    <div class="muted" style="font-size:.82rem;margin-top:6px">${fullyMaxed&&nebMaxed&&G.nebulonUnlocked?'[MAX] Alles maxed + Nebulon → +40 DM!':fullyMaxed&&G.nebulonUnlocked?`Nebulon noch nicht voll → +${gain} DM`:fullyMaxed?'Nebulon nicht freigeschaltet → max. +20 DM':G.lo>=1e6?`Früher Reset möglich → +${gain} DM`:'Noch nicht genug Lifetime-Ore (min. 1 Mio.)'}</div>
-    <button class="btn ${ready?'':'sec'}" ${ready?'':'disabled'} id="prBtn">${IC.reset} Quantum Reset (+${gain} DM)</button>`;
+    <div class="row" style="cursor:default"><div class="rLeft"><div class="rIco">${IC.reset}</div><div style="flex:1"><div class="rName">Quantum Reset</div><div class="rDesc">${CUR.dm}${G.dm} Dark Matter · ${G.pc}× Prestige · Du bekommst ${CUR.dm}+${gain}</div>${G.lo<1e6?`<div class="progTrack"><div class="progFill" style="width:${prPct.toFixed(1)}%"></div></div>`:''}</div></div></div>
+    <div class="muted" style="font-size:.82rem">Reset möglich ab <b style="color:var(--gold)">1 Mio. Lifetime-Ore</b>. Mit allen 3 Planeten auf Vollausbau: <b style="color:var(--gold)">+65 DM</b> möglich!</div>
+    <div class="muted" style="font-size:.82rem;margin-top:6px">${fullyMaxed&&nebMaxed&&cryoMaxed&&G.nebulonUnlocked&&G.cryoUnlocked?'[MAX] Alle 3 Planeten maxed → +65 DM!':fullyMaxed&&nebMaxed&&G.nebulonUnlocked?'Hauptplanet & Nebulon maxed → +40 DM':fullyMaxed&&G.nebulonUnlocked?`Nebulon noch nicht voll → +${gain} DM`:fullyMaxed?'Nebulon nicht freigeschaltet → max. +20 DM':G.lo>=1e6?`Früher Reset möglich → +${gain} DM`:'Noch nicht genug Lifetime-Ore (min. 1 Mio.)'}</div>
+    <button class="btn ${ready?'':'sec'}" ${ready?'':'disabled'} id="prBtn">${IC.reset} Quantum Reset ${CUR.dm}+${gain}</button>`;
     
-  // Build rows (normal planet)
+  // Build rows (normal planet + 5 Cryo-powered buildings when Cryo-9 is unlocked)
+  const cy4=G.cy['cy4']||0,cy6=G.cy['cy6']||0,cy2=G.cy['cy2']||0;
+  const cm=Math.pow(1.18,cy4)*Math.pow(1.08,cy6);
+  const dm=Math.pow(0.94,cy2);
+  const mainCryoRows=G.cryoUnlocked?`
+    <div class="shopDivider">${IC.snow} Cryo-Reaktoren (ziehen vom Cryo-Vorrat)</div>
+    ${MAIN_CRYO_BLDGS.map(b=>{
+      const cnt=G.mc[b.id]||0,c=mainCryoCost(b),can=G.ore>=c;
+      const isOff=cnt>0&&!G.mcOn[b.id];
+      const drainPer=Math.round(b.drain*dm);
+      const cpsEach=fmt(b.c*cm);
+      if(isOff){
+        return `<div class="row cryo-row cryo-off" data-mcrestart="${b.id}"><div class="rLeft"><div class="rIco cryo-ico">${b.i}</div><div><div class="rName">${b.n} <span style="color:var(--dim);font-weight:600">(${cnt}×)</span></div><div class="rDesc" style="color:var(--danger)">Ausgefallen · Klicken um alle ${cnt}× neu zu starten</div></div></div><div class="rRestart">${IC.power} Neustarten</div></div>`;
+      }
+      return `<div class="row cryo-row ${can?'':'off'}" data-mcbuy="${b.id}"><div class="rLeft"><div class="rIco cryo-ico">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc">${CUR.ore}${cpsEach}/s · <span style="color:var(--cryo)">-${drainPer}/s Cryo</span> · <span style="color:var(--gold)">Kosten ${CUR.ore}${fmt(c)}</span></div></div></div><div class="rCount" style="color:var(--cryo)">${cnt}</div></div>`;
+    }).join('')}`:'';
+
   const buildRows=BLDGS.map(b=>{
     const c=bldgCost(b),can=G.ore>=c;
-    return `<div class="row ${can?'':'off'}" data-buy="${b.id}"><div class="rLeft"><div class="rIco">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc">${b.c} Ore/s · ${fmt(c)} Ore</div></div></div><div class="rCount">${G.b[b.id]}</div></div>`;
-  }).join('');
+    return `<div class="row ${can?'':'off'}" data-buy="${b.id}"><div class="rLeft"><div class="rIco">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc">${CUR.ore}${b.c}/s · <span style="color:var(--gold)">Kosten ${CUR.ore}${fmt(c)}</span></div></div></div><div class="rCount">${G.b[b.id]}</div></div>`;
+  }).join('')+mainCryoRows;
   
   // Research rows
   const resRows=UPGRADES.map(u=>{
     if(G.u[u.id])return `<div class="row done"><div class="rLeft"><div class="rIco">${IC.flask}</div><div><div class="rName">${u.n}</div><div class="rDesc">${u.d}</div></div></div><div class="rCount">${IC.upgrade}</div></div>`;
     const can=G.ore>=u.p;
-    return `<div class="row ${can?'':'off'}" data-upg="${u.id}"><div class="rLeft"><div class="rIco">${IC.flask}</div><div><div class="rName">${u.n}</div><div class="rDesc">${u.d}</div></div></div><div class="rPrice">${fmt(u.p)}</div></div>`;
+    return `<div class="row ${can?'':'off'}" data-upg="${u.id}"><div class="rLeft"><div class="rIco">${IC.flask}</div><div><div class="rName">${u.n}</div><div class="rDesc">${u.d}</div></div></div><div class="rPrice">${CUR.ore}${fmt(u.p)}</div></div>`;
   }).join('');
 
-  // Nebulon section
-  let nebSection='';
+  // Nebulon rows (used directly in the shop when Planet 2 is active)
+  let nbuildRows='',ncrystalRows='';
   if(G.nebulonUnlocked){
-    const cCps=crystalCps();
-    const cClick=crystalClickPow();
-    
-    // Nebulon sub-tabs
-    const nTabBtns=[
-      {id:'nbuild',label:'Gebäude'},
-      {id:'ncrystal',label:'Kristall-Upgrades'}
-    ].map(t=>`<button class="tab planet-tab ${G.nebulonTab===t.id?'on':''}" data-ntab="${t.id}">${t.label}</button>`).join('');
-
-    const nbuildRows=NEBULON_BLDGS.map(b=>{
+    nbuildRows=NEBULON_BLDGS.map(b=>{
       const c=nebulonBldgCost(b),can=G.ore>=c;
-      return `<div class="row crystal-row ${can?'':'off'}" data-nbuy="${b.id}"><div class="rLeft"><div class="rIco crystal-ico">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc" style="color:var(--crystal)">${b.c} Kr/s · <span style="color:var(--gold)">${fmt(c)} Ore</span></div></div></div><div class="rCount" style="color:var(--crystal)">${G.nb[b.id]}</div></div>`;
+      return `<div class="row crystal-row ${can?'':'off'}" data-nbuy="${b.id}"><div class="rLeft"><div class="rIco crystal-ico">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc" style="color:var(--crystal)">${CUR.crystals}${b.c}/s · <span style="color:var(--gold)">Kosten ${CUR.ore}${fmt(c)}</span></div></div></div><div class="rCount" style="color:var(--crystal)">${G.nb[b.id]}</div></div>`;
     }).join('');
 
-    const ncrystalRows=CRYSTAL_UPGRADES.map(cu=>{
+    ncrystalRows=CRYSTAL_UPGRADES.map(cu=>{
       const lvl=G.cu[cu.id]||0;
       const cost=crystalUpgCost(cu);
       const maxed=lvl>=cu.maxLvl;
       const can=!maxed&&G.crystals>=cost;
       const badge=`<span class="levelBadge">Lv${lvl}/${cu.maxLvl}</span>`;
       if(maxed)return `<div class="row done crystal-row"><div class="rLeft"><div class="rIco crystal-ico">${IC.gem}</div><div><div class="rName">${cu.n}${badge}</div><div class="rDesc">${cu.d}</div></div></div><div class="rCount" style="color:var(--crystal)">${IC.upgrade}</div></div>`;
-      return `<div class="row crystal-row ${can?'':'off'}" data-cupg="${cu.id}"><div class="rLeft"><div class="rIco crystal-ico">${IC.gem}</div><div><div class="rName">${cu.n}${badge}</div><div class="rDesc">${cu.d}</div></div></div><div class="rPriceCrystal">${fmtC(cost)} Kr</div></div>`;
+      return `<div class="row crystal-row ${can?'':'off'}" data-cupg="${cu.id}"><div class="rLeft"><div class="rIco crystal-ico">${IC.gem}</div><div><div class="rName">${cu.n}${badge}</div><div class="rDesc">${cu.d}</div></div></div><div class="rPriceCrystal">${CUR.crystals}${fmtC(cost)}</div></div>`;
     }).join('');
-    
-    nebSection=`
-      <div class="planet-banner">
-        <div class="planet-banner-ico"></div>
-        <div><div style="font-weight:800;color:var(--crystal)">Nebulon Prime</div><div style="font-size:.78rem;color:var(--dim)">${fmtC(G.crystals)} Kristalle · ${fmtC(cCps)} Kr/s · +${cClick.toFixed(2)} Kr/Klick</div></div>
-      </div>
-      <div class="tabs" style="margin-top:4px">${nTabBtns}</div>
-      <div class="section ${G.nebulonTab==='nbuild'?'on':''}" id="secNBuild">${nbuildRows}</div>
-      <div class="section ${G.nebulonTab==='ncrystal'?'on':''}" id="secNCrystal">${ncrystalRows}</div>`;
   }
 
-  // Planet appearance
-  const planetClass=G.tab==='nebulon'?'nebulon':'';
+  // Cryo-9 rows (Planet 3)
+  let cbuildRows='',cupgRows='';
+  if(G.cryoUnlocked){
+    const cy3=G.cy['cy3']||0,cy6=G.cy['cy6']||0;
+    const rm=Math.pow(1.15,cy3)*Math.pow(1.08,cy6);
+    cbuildRows=CRYO_BLDGS.map(b=>{
+      const c=cryoBldgCost(b),can=G.crystals>=c;
+      return `<div class="row cryo-row ${can?'':'off'}" data-cbuy="${b.id}"><div class="rLeft"><div class="rIco cryo-ico">${b.i}</div><div><div class="rName">${b.n}</div><div class="rDesc" style="color:var(--cryo)">+${(b.r*rm).toFixed(1)}/s Vorrat · <span style="color:var(--crystal)">Kosten ${CUR.crystals}${fmtC(c)}</span></div></div></div><div class="rCount" style="color:var(--cryo)">${G.cb[b.id]||0}</div></div>`;
+    }).join('');
 
-  // Nebulon unlock row (in research if not unlocked)
+    cupgRows=CRYO_UPGRADES.map(cu=>{
+      const lvl=G.cy[cu.id]||0;
+      const cost=cryoUpgCost(cu);
+      const maxed=lvl>=cu.maxLvl;
+      const can=!maxed&&G.crystals>=cost;
+      const badge=`<span class="levelBadge" style="border-color:var(--cryo);color:var(--cryo)">Lv${lvl}/${cu.maxLvl}</span>`;
+      if(maxed)return `<div class="row done cryo-row"><div class="rLeft"><div class="rIco cryo-ico">${IC.snow}</div><div><div class="rName">${cu.n}${badge}</div><div class="rDesc">${cu.d}</div></div></div><div class="rCount" style="color:var(--cryo)">${IC.upgrade}</div></div>`;
+      return `<div class="row cryo-row ${can?'':'off'}" data-cyupg="${cu.id}"><div class="rLeft"><div class="rIco cryo-ico">${IC.snow}</div><div><div class="rName">${cu.n}${badge}</div><div class="rDesc">${cu.d}</div></div></div><div class="rPriceCrystal" style="color:var(--cryo);background:rgba(126,232,255,.08)">${CUR.crystals}${fmtC(cost)}</div></div>`;
+    }).join('');
+  }
+
+  // Cryo-9 unlock row (shown in Nebulon Kristall-Shop if not unlocked)
+  const cryoPct=Math.min(100,(G.crystals/CRYO_UNLOCK_COST)*100);
+  const cryoUnlockRow=(G.nebulonUnlocked&&!G.cryoUnlocked)?`
+    <div class="row ${G.crystals>=CRYO_UNLOCK_COST?'cryo-row':'off'}" id="cryoUnlockBtn" style="margin-top:8px">
+      <div class="rLeft" style="flex:1"><div class="rIco cryo-ico">${IC.snow}</div><div style="flex:1"><div class="rName">Cryo-9 freischalten</div><div class="rDesc" style="color:var(--cryo)">Eis-Planet für Kryo-Energie & 5 Main-Reaktoren</div><div class="progTrack"><div class="progFill" style="width:${cryoPct.toFixed(1)}%;background:linear-gradient(90deg,#38bdf8,#c9f8ff)"></div></div></div></div>
+      <div class="rPriceCrystal" style="color:var(--cryo);background:rgba(126,232,255,.08)">${CUR.crystals}${fmtC(CRYO_UNLOCK_COST)}</div>
+    </div>`:'';
+
+  // Boost bar text (Hyper-Drive or recent comet boost)
+  const now=Date.now();
+  let boostText='',boostCls='';
+  if(now<G.hd){
+    boostText=`[HYPER] Hyper-Drive aktiv · ×${hyperMult().toFixed(1)} Ore${G.nebulonUnlocked?` / ×${(2*(1+(G.cu['cu6']||0)*0.05)).toFixed(1)} Kristalle`:''} · ${Math.ceil((G.hd-now)/1000)}s`;
+    boostCls='on';
+  }else if(now<_boostNotice.until){
+    boostText=_boostNotice.text;
+    boostCls='on'+(_boostNotice.crystal?' crystal':_boostNotice.cryo?' cryo':'');
+  }
+
+  // Nebulon unlock row
+  const nebPct=Math.min(100,(G.ore/NEBULON_UNLOCK_COST)*100);
   const nebUnlockRow=!G.nebulonUnlocked?`
     <div class="row ${G.ore>=NEBULON_UNLOCK_COST?'crystal-row':'off'}" id="nebUnlockBtn" style="margin-top:8px;border-color:#1a4d38">
-      <div class="rLeft"><div class="rIco crystal-ico">${IC.planet}</div><div><div class="rName">Nebulon Prime freischalten</div><div class="rDesc" style="color:var(--crystal)">Neuer Planet mit Kristallen & 10 levelbaren Upgrades</div></div></div>
-      <div class="rPrice">${fmt(NEBULON_UNLOCK_COST)} Ore</div>
+      <div class="rLeft" style="flex:1"><div class="rIco crystal-ico">${IC.planet}</div><div style="flex:1"><div class="rName">Nebulon Prime freischalten</div><div class="rDesc" style="color:var(--crystal)">Neuer Planet mit Kristallen & 10 levelbaren Upgrades</div><div class="progTrack"><div class="progFill" style="width:${nebPct.toFixed(1)}%;background:linear-gradient(90deg,var(--crystal),#3dd68a)"></div></div></div></div>
+      <div class="rPrice">${CUR.ore}${fmt(NEBULON_UNLOCK_COST)}</div>
     </div>`:'';
-    
+
+  const netCryo=cryoRefillRate()-cryoDrainRate();
+  const tankPct=Math.max(0,Math.min(100,(G.cryoTank/CRYO_MAX)*100));
+  const arrowCls=netCryo>0.01?'up':netCryo<-0.01?'down':'flat';
+  const arrowChar=netCryo>0.01?'▲':netCryo<-0.01?'▼':'–';
+  const netLabel=(netCryo>=0?'+':'')+netCryo.toFixed(1)+'/s';
+
+  const shopContent=isCryoView
+    ?`<div class="tabs">${tabBtns}</div>
+      <div class="section ${G.tab==='cbuild'?'on':''}" id="secCBuild">${cbuildRows}</div>
+      <div class="section ${G.tab==='cupg'?'on':''}" id="secCUpg">${cupgRows}</div>
+      <div class="section ${G.tab==='prestige'?'on':''}" id="secPr">${prSection}</div>`
+    :(isNebView&&!G.nebulonUnlocked)
+      ?`<div class="section on">${nebUnlockRow}</div>`
+      :(isNebView&&G.nebulonUnlocked)
+        ?`<div class="tabs">${tabBtns}</div>
+          <div class="section ${G.tab==='nbuild'?'on':''}" id="secNBuild">${nbuildRows}${cryoUnlockRow}</div>
+          <div class="section ${G.tab==='ncrystal'?'on':''}" id="secNCrystal">${ncrystalRows}</div>
+          <div class="section ${G.tab==='prestige'?'on':''}" id="secPr">${prSection}</div>`
+        :`<div class="tabs">${tabBtns}</div>
+          <div class="section ${G.tab==='build'?'on':''}" id="secBuild">${buildRows}</div>
+          <div class="section ${G.tab==='research'?'on':''}" id="secRes">${resRows}${nebUnlockRow}</div>
+          <div class="section ${G.tab==='prestige'?'on':''}" id="secPr">${prSection}</div>`;
+
   el.innerHTML=`<div class="gameInner">
     <div class="gameTop">
       <div>
-        <div class="oreDisplay">${fmt(G.ore)} Ore</div>
-        <div class="cpsDisplay">${fmt(cps())} CPS · DM: ${G.dm} · Lifetime: ${fmt(G.lo)}${G.nebulonUnlocked?` · <span style="color:var(--crystal)">${fmtC(G.crystals)} Kristalle · ${fmtC(crystalCps())} Kr/s</span>`:''}</div>
+        <div class="oreDisplay">${CUR.ore}${fmt(G.ore)} Ore</div>
+        <div class="statPills">
+          <span class="statPill">${CUR.ore}<b>${fmt(cps())}</b>/s</span>
+          <span class="statPill">${CUR.dm}<b>${fmt(G.dm)}</b></span>
+          <span class="statPill">Insgesamt ${CUR.ore}<b>${fmt(G.lo)}</b></span>
+          ${G.nebulonUnlocked?`<span class="statPill crys">${CUR.crystals}<b>${fmtC(G.crystals)}</b> · <b>${fmtC(crystalCps())}</b>/s</span>`:''}
+        </div>
       </div>
+      ${G.cryoUnlocked?`<div class="cryoHud" title="Cryo-Vorrat: ${Math.floor(G.cryoTank)} / ${CRYO_MAX}">
+        <div class="cryoTopBar"><div class="cryoTopFill ${G.cryoTank<200?'low':''}" style="width:${tankPct.toFixed(1)}%"></div></div>
+        <span class="cryoVal">${Math.floor(G.cryoTank)}/${CRYO_MAX}</span>
+        <span class="cryoArrow ${arrowCls}">${arrowChar} ${netLabel}</span>
+      </div>`:''}
       <div class="topRight">
-        <button class="iconBtn" id="gLb" title="Leaderboard">${IC.lb}</button>
-        <button class="iconBtn" id="gAch" title="Achievements">${IC.trophy}</button>
-        <button class="iconBtn" id="gHome" title="Home">${IC.star}</button>
+        <button class="iconBtn" id="gLb" title="Bestenlisten">${IC.lb}</button>
+        <button class="iconBtn" id="gAch" title="Erfolge">${IC.trophy}</button>
+        <button class="iconBtn" id="gSet" title="Einstellungen">${IC.gear}</button>
       </div>
     </div>
-    <div id="hyperBar"></div>
     <div class="gameGrid">
-      <div class="panel">
-        <div id="clickerZone">
-          <div id="planetWrap">
-            <div id="planet" class="${planetClass}"></div>
+      <div class="planetStage">
+        <div id="hyperBar" class="${boostCls}">${boostText}</div>
+        <div id="planetTrack">
+          <div class="planetSlide">
+            <div class="planetWrap">
+              <div class="planetOrb" id="planet0"></div>
+            </div>
+            <div class="planetLabel">Hauptplanet · ${CUR.ore}<b>+${fmt(clickPow())}</b> / Klick</div>
           </div>
+          ${G.nebulonUnlocked?`<div class="planetSlide">
+            <div class="planetWrap nebulon-wrap">
+              <div class="planetOrb nebulon" id="planet1"></div>
+            </div>
+            <div class="planetLabel neb">Nebulon Prime · ${CUR.crystals}<b>+${crystalClickPow().toFixed(2)}</b> / Klick</div>
+          </div>`:''}
+          ${G.cryoUnlocked?`<div class="planetSlide">
+            <div class="planetWrap cryo-wrap">
+              <div class="planetOrb cryo" id="planet2"></div>
+            </div>
+            <div class="planetLabel cryo">Cryo-9 · <b>+${Math.round(cryoClickRefill())}</b> Vorrat / Klick</div>
+          </div>`:''}
         </div>
-        ${G.nebulonUnlocked?`<div style="text-align:center;font-size:.78rem;color:var(--dim);margin-top:4px">${G.tab==='nebulon'?'Nebulon Prime – Klick für Kristalle':'Hauptplanet – Klick für Ore'}</div>`:''}
+        ${G.nebulonUnlocked?`<div class="planetDots">
+          <span class="pDot ${_activePlanet===0?'on':''}"></span>
+          <span class="pDot neb ${_activePlanet===1?'on':''}"></span>
+          ${G.cryoUnlocked?`<span class="pDot cryo ${_activePlanet===2?'on':''}"></span>`:''}
+        </div>`:''}
       </div>
       
-      <div class="panel">
-        <div class="tabs">${tabBtns}</div>
-        <div class="section ${G.tab==='build'?'on':''}" id="secBuild">${buildRows}</div>
-        <div class="section ${G.tab==='research'?'on':''}" id="secRes">${resRows}${nebUnlockRow}</div>
-        <div class="section ${G.tab==='prestige'?'on':''}" id="secPr">${prSection}</div>
-        ${G.nebulonUnlocked?`<div class="section ${G.tab==='nebulon'?'on':''}" id="secNebulon">${nebSection}</div>`:''}
+      <div class="panel shopPanel ${isCryoView?'cryo-shop':isNebView&&G.nebulonUnlocked?'nebulon-shop':''}">
+        ${shopContent}
       </div>
     </div>
   </div>`;
-  
-  if(Date.now()<G.hd) document.getElementById('hyperBar').textContent=`[HYPER] Hyper-Drive aktiv · ×${hyperMult().toFixed(1)} CPS/×${(2*(1+(G.cu['cu6']||0)*0.05)).toFixed(1)} Kr/s · ${Math.ceil((G.hd-Date.now())/1000)}s`;
+
+  const spEl=el.querySelector('.shopPanel');
+  if(spEl&&_shopScroll)spEl.scrollTop=_shopScroll;
+
+  // Sync horizontal planet scroll position
+  const track=document.getElementById('planetTrack');
+  if(track){
+    track.scrollLeft=_activePlanet*track.clientWidth;
+    track.onscroll=()=>{
+      _planetScrolling=true;
+      clearTimeout(_scrollTimer);
+      _scrollTimer=setTimeout(()=>{
+        _planetScrolling=false;
+        const maxIdx=G.cryoUnlocked?2:(G.nebulonUnlocked?1:0);
+        const w=track.clientWidth||1;
+        const idx=Math.max(0,Math.min(maxIdx,Math.round(track.scrollLeft/w)));
+        if(idx!==_activePlanet){
+          _activePlanet=idx;
+          if(idx===2&&G.cryoUnlocked)G.tab=G.cryoTab||'cbuild';
+          else if(idx===1&&G.nebulonUnlocked)G.tab=G.nebulonTab||'nbuild';
+          else if(idx===0)G.tab='build';
+          renderGame();
+        }
+      },90);
+    };
+  }
 
   // Event listeners
-  document.getElementById('gHome').onclick=()=>{renderHome();showScreen('homeScreen')};
+  document.getElementById('gSet').onclick=()=>{renderSettings();showScreen('settingsScreen')};
   document.getElementById('gLb').onclick=()=>{renderLb();showScreen('lbScreen')};
   document.getElementById('gAch').onclick=()=>{renderAch();showScreen('achScreen')};
   
-  document.getElementById('planet').onclick=e=>{
-    if(G.tab==='nebulon'&&G.nebulonUnlocked){
-      const p=crystalClickPow();addCrystal(p);G.clicks++;
-      spawnParticle(e.clientX,e.clientY,'+'+p.toFixed(2)+' Kr',true);
-    }else{
-      const p=clickPow();addOre(p);G.clicks++;
-      spawnParticle(e.clientX,e.clientY,'+'+fmt(p),false);
-    }
+  document.getElementById('planet0').onclick=e=>{
+    const p=clickPow();addOre(p);G.clicks++;
+    spawnParticle(e.clientX,e.clientY,CUR.ore+'+'+fmt(p));
     checkAch();renderGame();
   };
+  document.getElementById('planet1')?.addEventListener('click',e=>{
+    const p=crystalClickPow();addCrystal(p);G.clicks++;
+    spawnParticle(e.clientX,e.clientY,CUR.crystals+'+'+p.toFixed(2),true);
+    checkAch();renderGame();
+  });
+  document.getElementById('planet2')?.addEventListener('click',e=>{
+    const add=cryoClickRefill();
+    G.cryoTank=Math.min(CRYO_MAX,G.cryoTank+add);
+    G.clicks++;
+    spawnParticle(e.clientX,e.clientY,'+'+Math.round(add)+' Cryo',false,true);
+    checkAch();renderGame();
+  });
 
-  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{G.tab=b.dataset.tab;renderGame()});
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    G.tab=b.dataset.tab;
+    if(G.tab==='nbuild'||G.tab==='ncrystal')G.nebulonTab=G.tab;
+    if(G.tab==='cbuild'||G.tab==='cupg')G.cryoTab=G.tab;
+    renderGame();
+  });
   document.querySelectorAll('[data-ntab]').forEach(b=>b.onclick=()=>{G.nebulonTab=b.dataset.ntab;renderGame()});
   
   document.querySelectorAll('[data-buy]').forEach(r=>r.onclick=()=>{
     const b=BLDGS.find(x=>x.id===r.dataset.buy);const c=bldgCost(b);
     if(G.ore>=c){G.ore-=c;G.b[b.id]++;checkAch();renderGame();}
+  });
+
+  document.querySelectorAll('[data-mcbuy]').forEach(r=>r.onclick=()=>{
+    const b=MAIN_CRYO_BLDGS.find(x=>x.id===r.dataset.mcbuy);const c=mainCryoCost(b);
+    if(G.ore>=c){G.ore-=c;G.mc[b.id]=(G.mc[b.id]||0)+1;if(G.cryoTank>0)G.mcOn[b.id]=true;checkAch();renderGame();}
+  });
+
+  document.querySelectorAll('[data-mcrestart]').forEach(r=>r.onclick=()=>{
+    const b=MAIN_CRYO_BLDGS.find(x=>x.id===r.dataset.mcrestart);
+    if(G.cryoTank<=0){toast(IC.snow,'Cryo-Vorrat leer! Lade zuerst auf Cryo-9 nach.',true);return;}
+    G.mcOn[b.id]=true;
+    toast(IC.power,`${b.n} (${G.mc[b.id]}×) wieder gestartet!`);
+    renderGame();
+  });
+
+  document.querySelectorAll('[data-cbuy]').forEach(r=>r.onclick=()=>{
+    const b=CRYO_BLDGS.find(x=>x.id===r.dataset.cbuy);const c=cryoBldgCost(b);
+    if(G.crystals>=c){G.crystals-=c;G.cb[b.id]=(G.cb[b.id]||0)+1;checkAch();renderGame();}
+  });
+
+  document.querySelectorAll('[data-cyupg]').forEach(r=>r.onclick=()=>{
+    const cu=CRYO_UPGRADES.find(x=>x.id===r.dataset.cyupg);
+    const cost=cryoUpgCost(cu);
+    if(G.crystals>=cost&&(G.cy[cu.id]||0)<cu.maxLvl){
+      G.crystals-=cost;G.cy[cu.id]=(G.cy[cu.id]||0)+1;
+      toast(IC.snow,`${cu.n} → Level ${G.cy[cu.id]}`);
+      checkAch();renderGame();
+    }
   });
   
   document.querySelectorAll('[data-nbuy]').forEach(r=>r.onclick=()=>{
@@ -647,27 +965,36 @@ function renderGame(){
   
   document.getElementById('nebUnlockBtn')?.addEventListener('click',()=>{
     if(G.ore>=NEBULON_UNLOCK_COST){
-      G.ore-=NEBULON_UNLOCK_COST;G.nebulonUnlocked=true;G.tab='nebulon';
+      G.ore-=NEBULON_UNLOCK_COST;G.nebulonUnlocked=true;G.tab='nbuild';_activePlanet=1;
       toast(IC.planet,'Nebulon Prime freigeschaltet! Kristalle warten...',false,true);
       checkAch();renderGame();
     }
   });
   
+  document.getElementById('cryoUnlockBtn')?.addEventListener('click',()=>{
+    if(G.crystals>=CRYO_UNLOCK_COST){
+      G.crystals-=CRYO_UNLOCK_COST;G.cryoUnlocked=true;G.cryoTank=CRYO_MAX;G.tab='cbuild';_activePlanet=2;
+      toast(IC.snow,'Cryo-9 freigeschaltet! Halte den Cryo-Vorrat gefüllt!');
+      checkAch();renderGame();
+    }
+  });
+
   document.getElementById('prBtn')?.addEventListener('click',()=>{
     const g=prestigeGain();if(g<=0)return;
-    confirm2(`Quantum Reset: +${g} Dark Matter. Ore, Gebäude, Upgrades und Kristalle werden zurückgesetzt. Achievements & DM bleiben. Nebulon bleibt freigeschaltet!`,()=>{
-      const ach=G.ach,dm=G.dm+g,pc=G.pc+1,cc=G.cc,migrated=G.dmNerfApplied,nUnlocked=G.nebulonUnlocked;
-      G=def();G.ach=ach;G.dm=dm;G.pc=pc;G.cc=cc;G.dmNerfApplied=migrated;G.nebulonUnlocked=nUnlocked;
-      _lastLbOre=0;_lastSubmittedScore=0;
-      toast(IC.reset,`+${g} Dark Matter!`);renderGame();
+    confirm2(`Quantum Reset: +${g} Dark Matter. Ore, Gebäude, Upgrades und Kristalle werden zurückgesetzt. Achievements, DM & freigeschaltete Planeten bleiben!`,()=>{
+      const o=opt(),ach=G.ach,dm=G.dm+g,pc=G.pc+1,cc=G.cc,migrated=G.dmNerfApplied,nUnlocked=G.nebulonUnlocked,cUnlocked=G.cryoUnlocked;
+      G=def();G.opt=o;G.ach=ach;G.dm=dm;G.pc=pc;G.cc=cc;G.dmNerfApplied=migrated;G.nebulonUnlocked=nUnlocked;G.cryoUnlocked=cUnlocked;
+      
+      toast(CUR.dm,`+${g} Dark Matter!`);renderGame();
     });
   });
 }
 
-function spawnParticle(x,y,text,isCrystal=false){
+function spawnParticle(x,y,html,isCrystal=false,isCryo=false){
+  if(!opt().numbers)return;
   const p=document.createElement('div');
-  p.className='particle'+(isCrystal?' crystal-p':'');
-  p.textContent=text;
+  p.className='particle'+(isCrystal?' crystal-p':isCryo?' cryo-p':'');
+  p.innerHTML=html;
   p.style.left=(x+rnd(-10,10))+'px';
   p.style.top=(y-10)+'px';
   document.body.appendChild(p);
@@ -675,32 +1002,31 @@ function spawnParticle(x,y,text,isCrystal=false){
 }
 
 function checkAch(){
-  ACHS.forEach(a=>{if(!G.ach[a.id]&&a.f(G)){G.ach[a.id]=true;toast(IC.trophy,`Erfolg: ${a.n}`);}});
+  ACHS.forEach(a=>{if(!G.ach[a.id]&&a.f(G)){G.ach[a.id]=true;if(opt().achToast)toast(IC.trophy,`Erfolg: ${a.n}`);}});
 }
 
 function maybeComet(){
   if(Date.now()<G.nc||cometEl)return;
   cometEl=document.createElement('div');
-  const isCrystalComet=G.nebulonUnlocked&&Math.random()<0.35;
-  Object.assign(cometEl.style,{
-    position:'fixed',width:'44px',height:'44px',borderRadius:'50%',
-    background:isCrystalComet
-      ?'radial-gradient(circle,#a0ffcc,#3dd68a 70%)'
-      :'radial-gradient(circle,#ffd25a,#ff9f4a 70%)',
-    boxShadow:isCrystalComet
-      ?'0 0 25px #a0ffcc,0 0 50px rgba(160,255,200,.6)'
-      :'0 0 25px #ffd25a,0 0 50px rgba(255,210,90,.6)',
-    cursor:'pointer',zIndex:'500',
-    top:rnd(80,window.innerHeight*.6)+'px',left:'-60px'
-  });
-  
+  const roll=Math.random();
+  const isCryoComet=G.cryoUnlocked&&roll<0.32;
+  const isCrystalComet=!isCryoComet&&G.nebulonUnlocked&&roll<0.62;
+  cometEl.className='comet'+(isCryoComet?' cryo-comet':isCrystalComet?' crystal-comet':'');
+  cometEl.innerHTML='<div class="cometTail"></div><div class="cometHead"></div>';
+
+  const startY=rnd(70,window.innerHeight*.58);
+  const driftY=rnd(-70,70);
+  const angle=Math.atan2(driftY,window.innerWidth+180)*(180/Math.PI);
   document.body.appendChild(cometEl);
-  let x=-60;const st=Date.now(),dur=8000;
-  const mv=()=>{
-    x=-60+(window.innerWidth+120)*((Date.now()-st)/dur);
+
+  const st=performance.now(),dur=7500;
+  const mv=now=>{
     if(!cometEl)return;
-    cometEl.style.left=x+'px';
-    if(x<window.innerWidth+60&&cometEl)requestAnimationFrame(mv);
+    const p=(now-st)/dur;
+    const x=-90+(window.innerWidth+200)*p;
+    const y=startY+driftY*p+Math.sin(p*Math.PI)*-24;
+    cometEl.style.transform=`translate3d(${x}px,${y}px,0) rotate(${angle.toFixed(1)}deg)`;
+    if(p<1&&cometEl)requestAnimationFrame(mv);
     else{cometEl?.remove();cometEl=null;}
   };
   requestAnimationFrame(mv);
@@ -709,15 +1035,22 @@ function maybeComet(){
     cometEl?.remove();cometEl=null;G.cc++;
     const cometMult=Math.pow(1.15,G.cu['cu7']||0);
     const hdDuration=15000+((G.cu['cu6']||0)*5000);
-    if(isCrystalComet){
+    if(isCryoComet){
+      const refill=Math.round(350*cometMult);
+      G.cryoTank=Math.min(CRYO_MAX,G.cryoTank+refill);
+      _boostNotice={text:`Cryo-Asteroid: +${refill} Cryo-Vorrat!`,until:Date.now()+4500,crystal:false,cryo:true};
+      toast(IC.snow,`+${refill} Cryo-Vorrat!`);
+    }else if(isCrystalComet){
       const bonus=crystalCps()*60*cometMult;addCrystal(bonus);
-      toast(IC.crystal,`+${fmtC(bonus)} Kristalle!`,false,true);
+      _boostNotice={text:`Kristall-Komet: +${fmtC(bonus)} Kristalle!`,until:Date.now()+4500,crystal:true};
+      toast(CUR.crystals,`+${fmtC(bonus)} Kristalle!`,false,true);
     }else if(Math.random()<.5){
       G.hd=Date.now()+hdDuration;
       toast(IC.bolt,`Hyper-Drive ×${hyperMult().toFixed(1)} für ${hdDuration/1000}s!`);
     }else{
       const b=cps()*60*cometMult;addOre(b);
-      toast(IC.comet,`+${fmt(b)} Ore!`);
+      _boostNotice={text:`Ore-Komet: +${fmt(b)} Ore!`,until:Date.now()+4500,crystal:false};
+      toast(CUR.ore,`+${fmt(b)} Ore!`);
     }
     checkAch();
     if(document.getElementById('gameScreen').classList.contains('active'))renderGame();
@@ -726,14 +1059,26 @@ function maybeComet(){
 }
 
 // ── GAME LOOP ──
+let _pointerDown=false;
+document.addEventListener('pointerdown',()=>{_pointerDown=true;},true);
+document.addEventListener('pointerup',()=>{_pointerDown=false;},true);
+document.addEventListener('pointercancel',()=>{_pointerDown=false;},true);
 setInterval(()=>{
+  tickCryoTank(.1);
   addOre(cps()*.1);
   if(G.nebulonUnlocked)addCrystal(crystalCps()*.1);
   maybeComet();checkAch();
-  if(document.getElementById('gameScreen').classList.contains('active'))renderGame();
+  if(!_pointerDown&&!_planetScrolling&&document.getElementById('gameScreen').classList.contains('active'))renderGame();
 },100);
 setInterval(save,10000);
-load();renderHome();showScreen('homeScreen');
+load();save();renderGame();showScreen('gameScreen');
+{
+  const br=document.createElement('div');
+  br.id='blurReveal';
+  document.body.appendChild(br);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>br.classList.add('hide')));
+  setTimeout(()=>br.remove(),500);
+}
 </script>
 </body>
 </html>
