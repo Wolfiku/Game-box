@@ -13,7 +13,7 @@ const DONE = BASE + '__fertig';
 const FILES = [
   'index.html', 'style.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'trailer.js', 'trailer.css', 'manifest.json', 'rechtliches.html',
   'assets/bg-wallpaper.jpg', 'assets/ui-bg.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
-  'games/gamelist.json',
+  'games/gamelist.json', 'playtest.json',
   'games/byte-land/index.html', 'games/byte-land/style.css', 'games/byte-land/game.js',
   'games/byte-land/icon.svg', 'games/byte-land/menu-hero.svg',
   'games/easy-chess/index.html', 'games/easy-chess/style.css', 'games/easy-chess/app.js',
