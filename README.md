@@ -19,6 +19,7 @@ A playful, installable **Progressive Web App (PWA)** game console — with one a
 - **Black console look** with an accent colour per game, last played game and best scores on the start page  
 - **Game grid homescreen** — auto-loaded from `games/gamelist.json`  
 - **Settings app** — account, saves, sound and display, online mode, privacy  
+- **Playtest** — on the countdown before the release a "Playtest" button (bottom right) opens games and sign-up with a code, until the app is closed. Settings → Über → Playtest starts games marked `soon` with the code of the week; it is asked for on every start. Codes live in `playtest.json`, stored only as SHA-256 of `salt + code`  
 - **Offline support** — via Service Worker caching  
 
 ---

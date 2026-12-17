@@ -445,6 +445,18 @@ const Settings = (() => {
     });
     return r;
   }
+  // Noch nicht erschienene Spiele testen. Jeder Start braucht den Code der Woche (playtest.json), gemerkt wird nichts
+  function playtestGroup() {
+    const soon = _startGamesList.filter(g => g.soon);
+    if (!soon.length) return group('Playtest', row('Gerade gibt es nichts zu testen', 'Hier erscheinen Spiele, bevor sie fertig sind.'));
+    return group('Playtest', ...soon.map(game => row(game.name, 'Noch nicht erschienen. Testen nur mit dem Code der Woche.', button('Testen', '', async () => {
+      if (runningGame()) { toast('Schließ zuerst das Spiel.'); return; }
+      const ok = await askCode(`${game.name} testen`, 'Gib den Playtest-Code dieser Woche ein.', code => Playtest.checkWeek(code));
+      if (!ok) return;
+      close();
+      launchGame({ ...game, soon: false, playtest: true });
+    }))));
+  }
   const toggle = (label, hint, on, set) => {
     const b = el('button', 'switch');
     b.type = 'button';
@@ -614,6 +626,7 @@ const Settings = (() => {
         b.disabled = Boolean(runningGame()); // sonst spielt der Ton vom Spiel weiter
         return row(title, hint, b);
       })),
+      playtestGroup(),
       group('', versionRow(), row('Gemacht von', '@wolfiku'),
         row('Updates', 'Installieren sich von selbst beim Start.', button('Jetzt suchen', '', async e => {
           const b = e?.currentTarget;
@@ -673,6 +686,31 @@ function ask(title, text, yes) {
     const end = v => { $('ask').classList.remove('show'); res(v); };
     $('ask-yes').onclick = () => end(true);
     $('ask-no').onclick = () => end(false);
+  });
+}
+
+// Fragt nach einem Code. check(code) gibt einen Fehlertext zurück oder nichts, wenn der Code stimmt.
+// Antwort: true, wenn ein richtiger Code eingegeben wurde, sonst false (Abbrechen)
+function askCode(title, text, check) {
+  return new Promise(res => {
+    const input = $('code-input'), error = $('code-error'), yes = $('code-yes');
+    $('code-title').textContent = title;
+    $('code-text').textContent = text;
+    input.value = error.textContent = '';
+    yes.disabled = false;
+    const end = v => { $('code').classList.remove('show'); $('code-form').onsubmit = $('code-no').onclick = null; input.value = ''; res(v); };
+    $('code-form').onsubmit = async e => {
+      e.preventDefault();
+      yes.disabled = true;
+      const problem = await check(input.value.trim()).catch(() => 'Der Code lässt sich gerade nicht prüfen. Versuch es nochmal.');
+      yes.disabled = false;
+      if (!problem) { end(true); return; }
+      error.textContent = problem;
+      input.select();
+    };
+    $('code-no').onclick = () => end(false);
+    $('code').classList.add('show');
+    input.focus();
   });
 }
 

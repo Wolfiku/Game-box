@@ -1465,7 +1465,14 @@ div.stat-row span:first-child { flex: 1; color: #d4d4d8; }
 }
 
 /* ===== ZWEI SPIELSTÄNDE, MELDUNG, HELLIGKEIT ===== */
-#ask, #conflict, #recovery { z-index: 1250; }
+#ask, #conflict, #recovery, #code { z-index: 1250; }
+/* Playtest: Knopf unten rechts auf dem Countdown, Code-Dialog */
+.playtest-btn { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 5; padding: 11px 18px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; background: rgba(9,9,11,.82); color: #fff; font: inherit; font-size: .88rem; font-weight: 800; cursor: pointer; }
+.playtest-btn:hover { border-color: rgba(255,255,255,.5); }
+.playtest-btn[hidden] { display: none; }
+#code .confirm-box p { margin-bottom: 14px; }
+.code-input { text-align: center; font: 700 1.4rem/1 ui-monospace, Consolas, monospace; letter-spacing: .3em; }
+#code .confirm-box .code-error { min-height: 1.3em; margin: 8px 0 14px; color: #f87171; font-size: .84rem; }
 .recovery-code { display: block; margin-bottom: 22px; padding: 16px 8px; border-radius: 12px; background: #09090b; border: 1px solid #2c2c33; color: #fff; font: 700 clamp(1rem, 5vw, 1.3rem)/1.3 ui-monospace, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; user-select: all; -webkit-user-select: all; }
 .conflict-box { max-width: 460px; }
 .confirm-box p { color: var(--soft); line-height: 1.5; }

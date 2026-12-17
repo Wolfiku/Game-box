@@ -180,6 +180,8 @@
     </div>
     <nav class="legal-links" aria-label="Rechtliches"><a href="rechtliches.html#impressum">Impressum</a><a href="rechtliches.html#datenschutz">Datenschutz</a></nav>
   </div>
+  <!-- Nur bis zum Ende des Playtests (Release.PLAYTEST_END in app.js) -->
+  <button class="playtest-btn" id="btn-playtest" type="button" hidden>Playtest</button>
 </div>
 
 <!-- SCREEN: Registrieren und Anmelden -->
@@ -396,6 +398,20 @@
       <button class="btn btn-danger" id="ask-yes" type="button"></button>
     </div>
   </div>
+</div>
+
+<!-- DIALOG: Code eingeben (Playtest), siehe askCode in ui.js -->
+<div class="overlay center" id="code">
+  <form class="confirm-box" id="code-form" role="dialog" aria-labelledby="code-title" aria-describedby="code-text" autocomplete="off">
+    <h3 id="code-title"></h3>
+    <p id="code-text"></p>
+    <input class="input-field code-input" id="code-input" type="text" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="Code"/>
+    <p class="code-error" id="code-error" role="alert"></p>
+    <div class="confirm-row">
+      <button class="btn btn-cancel" id="code-no" type="button">Abbrechen</button>
+      <button class="btn btn-primary" id="code-yes" type="submit">Weiter</button>
+    </div>
+  </form>
 </div>
 
 <!-- DIALOG: Wiederherstellungscode -->
