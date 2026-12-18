@@ -31,9 +31,17 @@
       "path": "games/lonely-tower/index.html",
       "patchlogs": [
         {
-          "version": "2",
+          "version": "2.1",
           "changes": [
-            "the Dragons are coming !!!"
+            "Drachen-Update: neue Drachen-Wellen und stärkere Boss-Angriffe",
+            "Bestenlisten-Anbindung für die Game-Box-Startseite und Spielkarte",
+            "Verbessertes Balancing der Turm-Upgrades und flüssigere Performance"
+          ]
+        },
+        {
+          "version": "2.0",
+          "changes": [
+            "Großes Rework für Game Box 2.0 mit neuer Grafik und Cloud-Speicherstand"
           ]
         }
       ],
@@ -48,9 +56,17 @@
       "path": "games/astrominer/index.html",
       "patchlogs": [
         {
+          "version": "3.1",
+          "changes": [
+            "Neuer Cryo-Planet mit Kryolith-Ressource und eigenen Schutz-Upgrades",
+            "Bestenlisten-Anbindung direkt auf der Startseite und im Spiel",
+            "Überarbeitete Planeten-Ansicht und optimierte Steuerung für Touch und Maus"
+          ]
+        },
+        {
           "version": "2.0",
           "changes": [
-            "new planet !!!"
+            "Neuer Planet Nebulon mit Kristallen und erweiterten Schiffs-Upgrades"
           ]
         }
       ],

@@ -76,16 +76,15 @@ const Updates = (() => {
   return {
     start, check, reload,
     // Einmal nach dem Start, danach nie wieder
-    announce() { if (installed) toast('Update installiert'); installed = false; }
+    announce() { if (installed) toast('Update installiert', { kind: 'update', duration: 2200 }); installed = false; }
   };
 })();
 
 // ── Playtest ──────────────────────────────────────────────────────────────────
 // Codes stehen in playtest.json, aber nur als SHA-256 von salt + Code. Reine Oberfläche wie die Release-Sperre.
-// release: einmal den Code eingeben, dann ist die Box bis zum Schließen der App offen (sessionStorage), nur bis release.until
 // weeks: Code der Woche für Spiele, die noch nicht erschienen sind (Einstellungen, Über). Wird bei jedem Start neu gefragt
 const Playtest = (() => {
-  const KEY = 'gamebox_playtest', two = n => String(n).padStart(2, '0');
+  const two = n => String(n).padStart(2, '0');
   let list = null;
   const load = () => list ??= fetch(BASE + 'playtest.json', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
@@ -103,81 +102,7 @@ const Playtest = (() => {
     if (!week) return 'Für diese Woche gibt es keinen Playtest-Code.';
     return await hash(p.salt, code) === week.hash ? '' : 'Der Code stimmt nicht.';
   }
-  async function checkRelease(code) {
-    if (!digits(code)) return 'Der Code besteht aus Ziffern.';
-    const p = await load();
-    if (Date.now() >= Date.parse(p.release.until)) return 'Der Playtest ist vorbei.';
-    return await hash(p.salt, code) === p.release.hash ? '' : 'Der Code stimmt nicht.';
-  }
-  // Bis wann der Knopf auf dem Countdown zu sehen ist (0, solange playtest.json nicht geladen ist)
-  let until = 0;
-  load().then(p => { until = Date.parse(p.release.until) || 0; }).catch(() => {});
-  return {
-    checkWeek, checkRelease,
-    running: () => Date.now() < until,
-    unlocked: () => sessionStorage.getItem(KEY) === '1',
-    unlock() { sessionStorage.setItem(KEY, '1'); }
-  };
-})();
-
-// ── Release ───────────────────────────────────────────────────────────────────
-// Bis dahin gibt es nur den Countdown: keine Anmeldung, keine Startseite. Die Sperre ist reine Oberfläche, der Server weiß nichts davon.
-// Danach geht es von selbst los. Zum Testen, nur auf localhost: ?start=0 ist offen, ?start=30 öffnet in 30 Sekunden
-const Release = (() => {
-  const test = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('start') : null;
-  const AT = test === null ? Date.parse('2026-12-18T08:00:00+01:00') : Date.now() + Number(test) * 1000;
-  const open = () => Date.now() >= AT || Playtest.unlocked();
-  const two = n => String(n).padStart(2, '0');
-  let screen = 'screen-nopwa', timer = 0;
-
-  function draw() {
-    document.documentElement.classList.toggle('locked', !open());
-    $('btn-playtest').hidden = open() || !Playtest.running();
-    const s = Math.max(0, Math.ceil((AT - Date.now()) / 1000));
-    const parts = [[Math.floor(s / 86400), 'Tage'], [Math.floor(s / 3600) % 24, 'Std'], [Math.floor(s / 60) % 60, 'Min'], [s % 60, 'Sek']];
-    document.querySelectorAll('.release-clock').forEach(clock => {
-      if (!clock.children.length) parts.forEach(() => { const p = el('div'); p.append(el('strong'), el('span')); clock.append(p); });
-      parts.forEach(([n, unit], i) => {
-        const [value, label] = clock.children[i].children;
-        if (value.textContent !== two(n)) value.textContent = two(n);
-        label.textContent = n === 1 && unit === 'Tage' ? 'Tag' : unit;
-      });
-    });
-  }
-  function tick() {
-    draw();
-    if (!open()) return;
-    // Läuft gerade noch ein Spiel oder ein Trailer, geht es erst danach los
-    if (_running || $('trailer') || $('screen-loading').classList.contains('active')) return;
-    clearInterval(timer);
-    if ($('screen-release').classList.contains('active')) boot();
-  }
-  draw();
-  if (!open()) timer = setInterval(tick, 250);
-
-  const note = text => { $('release-note').textContent = text; };
-  $('btn-release-update').addEventListener('click', async e => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = 'Lädt …';
-    const found = await Updates.check();
-    if (found === 'neu' && Updates.reload()) return;
-    btn.disabled = found !== 'fehler';
-    btn.textContent = found === 'fehler' ? 'Nochmal versuchen' : 'Alles geladen';
-    note(found === 'fehler' ? 'Das Update lädt gerade nicht. Prüf dein Internet.' : found === 'neu' ? 'Update geladen. Es ist beim nächsten Start aktiv.' : 'Version 2.0 ist auf deinem Gerät. Zum Release geht es von selbst los.');
-  });
-  // Playtest am Abend vor dem Release: mit dem Code sind Spiele und Anmeldung bis zum Schließen der App offen
-  $('btn-playtest').addEventListener('click', async () => {
-    const ok = await askCode('Playtest', 'Gib den Playtest-Code ein. Danach kannst du alle Spiele spielen und einen Account erstellen, bis du die App schließt.', code => Playtest.checkRelease(code));
-    if (!ok) return;
-    Playtest.unlock();
-    tick();
-  });
-  document.querySelectorAll('.play-tal').forEach(btn => btn.addEventListener('click', async () => {
-    const game = (await loadGames()).find(g => g.path === 'games/tag-und-tal/index.html');
-    if (game) launchGame(game); else toast('Tag & Tal lädt gerade nicht.');
-  }));
-  return { open, use(id) { screen = id; }, show() { draw(); show(screen); } };
+  return { checkWeek };
 })();
 
 // ── Screens ───────────────────────────────────────────────────────────────────
@@ -194,12 +119,17 @@ async function loadGames() {
 }
 let _fsAction = null, _fsGame = null;
 
-function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, onStart }) {
+function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, version, onStart }) {
   const fs = document.getElementById('card-fullscreen');
   const bg = document.getElementById('fs-bg');
   bg.src = bgSrc;
   document.getElementById('fs-icon-wrap').innerHTML = iconHtml;
   document.getElementById('fs-title').textContent = title;
+  const verBtn = document.getElementById('fs-version-badge');
+  if (verBtn) {
+    verBtn.textContent = version ? `v${version}` : '';
+    verBtn.hidden = !version;
+  }
   document.getElementById('fs-desc').textContent = desc || '';
   const playSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
   document.getElementById('fs-start-btn').innerHTML = `${playSvg} Start`;
@@ -223,6 +153,9 @@ function closeCardFullscreen() {
 }
 
 document.getElementById('fs-close-btn').addEventListener('click', closeCardFullscreen);
+document.getElementById('fs-version-badge')?.addEventListener('click', () => {
+  if (_fsGame && !_fsGame.soon && _fsGame.patchlogs?.length) openPatchlog(_fsGame);
+});
 document.getElementById('fs-start-btn').addEventListener('click', async () => {
   const action = _fsAction;
   closeCardFullscreen();
@@ -567,6 +500,10 @@ function mountStageBoards(game) {
 $('stage-rank').addEventListener('click', () => openGameCard(_selectedStartGame));
 $('stage-boards').addEventListener('wheel', e => { if (e.currentTarget.scrollHeight > e.currentTarget.clientHeight) e.stopPropagation(); }, { passive: true });
 
+document.getElementById('start-stage-badge')?.addEventListener('click', () => {
+  if (_selectedStartGame && !_selectedStartGame.soon && _selectedStartGame.patchlogs?.length) openPatchlog(_selectedStartGame);
+});
+
 document.getElementById('start-stage-play').addEventListener('click', () => {
   if (_selectedStartGame) launchGame(_selectedStartGame);
 });
@@ -580,9 +517,10 @@ const gameIconHtml = game => `
     `;
 function openGameCard(game) {
   _fsGame = game;
+  const version = !game.soon && game.patchlogs?.length ? game.patchlogs[0].version : '';
   openCardFullscreen({
     bgSrc: BASE + (game.screenshot || game.icon), iconHtml: gameIconHtml(game), title: game.name,
-    desc: game.description || '', path: game.path, accent: game.accent, soon: game.soon, onStart: () => launchGame(game)
+    desc: game.description || '', path: game.path, accent: game.accent, soon: game.soon, version, onStart: () => launchGame(game)
   });
   LiveScene.update();
 }
@@ -709,6 +647,26 @@ function renderGames(games) {
     grid.addEventListener('scroll', syncDots, { passive: true });
   }
 }
+const BOX_PATCHLOGS = [
+  {
+    version: '2.0',
+    date: '18. Dezember 2026',
+    title: 'Game Box 2.0 Release',
+    changes: [
+      'Neues schwarzes Konsolen-Design mit Akzentfarben pro Spiel und Live-3D-Vorschau',
+      'Neues Spiel: Tag & Tal (3D-Landschaftsspiel, komplett offline spielbar)',
+      'Eigenes Backend mit Accounts, Cloud-Spielständen, Bestenlisten und Wiederherstellungscode',
+      'Volle Steuerung per Touch, Maus, Tastatur, Gamepad und TV-Fernbedienung',
+      'Direktstart im Browser ohne Installation sowie zwei neue Trailer',
+      'Überarbeitete Einstellungen, Statistiken und Datenschutz-Seite'
+    ]
+  }
+];
+const btnBoxPatchlog = document.getElementById('btn-box-patchlog');
+if (btnBoxPatchlog) {
+  btnBoxPatchlog.addEventListener('click', () => openPatchlog({ name: 'Game Box', patchlogs: BOX_PATCHLOGS }));
+}
+
 function openPatchlog(game) {
   const overlay = document.getElementById('patchlog-overlay');
   document.getElementById('patchlog-title').textContent = game.name;
@@ -838,7 +796,6 @@ function closeGame() {
   countPlay();
   openInFrame('about:blank');
   _running = null;
-  if (!Release.open()) { Release.show(); setTimeout(() => Core.setRunningGame(null), 150); return; }
   if (!Core.account()) { toAuth('login'); return; }
   show('screen-home');
   // Spiele speichern beim Schließen. Erst danach lesen und hochladen
@@ -926,7 +883,6 @@ function toAuth(mode) {
   Settings.close();
   Stats.close();
   closeCardFullscreen();
-  if (!Release.open()) { Release.show(); return; }
   Auth.open(mode, goHome);
 }
 
@@ -976,7 +932,6 @@ async function boot() {
     window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     window.navigator.standalone === true ||
     document.referrer.startsWith('android-app://');
-  if (isPWA) Release.use('screen-release');
   show('screen-loading');
   if (!isPWA) {
     Updates.start().catch(() => {});
@@ -987,17 +942,6 @@ async function boot() {
     show('screen-nopwa');
     if (first) await playTrailer().catch(() => {});
     return;
-  }
-
-  // Vor dem Release: nur der Countdown. Updates lädt die App trotzdem schon
-  if (!Release.open()) {
-    await Promise.all([wait(2000), Promise.race([Updates.start().catch(() => {}), wait(5000)])]);
-    if (!Release.open()) {
-      window.GameBoxReady = true;
-      Release.show();
-      Updates.announce();
-      return;
-    }
   }
 
   // Während das Intro läuft: Anmeldung prüfen und Spielstände holen. Ohne Netz geht es nach 5 Sekunden trotzdem los

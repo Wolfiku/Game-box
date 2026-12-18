@@ -57,10 +57,6 @@
   <div class="nopwa-minimal">
     <h1 class="nopwa-title">Game Box</h1>
     <p class="nopwa-author">made by @wolfiku</p>
-    <div class="only-locked nopwa-release">
-      <div class="release-clock" role="timer" aria-label="Zeit bis zum Release"></div>
-      <p class="release-date">Release am 18. Dezember um 8 Uhr</p>
-    </div>
     <button class="btn nopwa-install-btn" id="btn-pwa-install" type="button">Installieren</button>
   </div>
 
@@ -68,7 +64,7 @@
   <div class="nopwa-actions">
     <button class="nopwa-help-btn" type="button" data-trailer="box">Trailer</button>
     <button class="nopwa-help-btn" type="button" data-trailer="ui">Gamebox UI</button>
-    <button class="nopwa-help-btn only-open" id="btn-play-web" type="button">Im Browser spielen</button>
+    <button class="nopwa-help-btn" id="btn-play-web" type="button">Im Browser spielen</button>
     <button class="nopwa-help-btn" id="btn-pwa-help" type="button">Hilfe</button>
   </div>
 </div>
@@ -153,37 +149,6 @@
   <div class="load-credit">Wolfikuproduction</div>
 </div>
 
-<!-- SCREEN: Countdown in der App, bis zum Release (siehe Release in app.js) -->
-<div class="screen" id="screen-release">
-  <div class="release">
-    <h1 class="nopwa-title">Game Box</h1>
-    <p class="release-date">Version 2.0 startet am 18. Dezember um 8 Uhr</p>
-    <div class="release-clock big" role="timer" aria-label="Zeit bis zum Release"></div>
-    <button class="btn nopwa-install-btn" id="btn-release-update" type="button">Jetzt schon updaten</button>
-    <p class="release-note" id="release-note" role="status">Lädt die neue Version schon vor dem Release.</p>
-    <button class="release-tal play-tal" type="button">
-      <img src="games/tag-und-tal/icon.svg" alt=""/>
-      <span><strong>Tag &amp; Tal</strong><span>Schon jetzt in der App, ohne Account</span></span>
-      <span class="release-tal-go">Spielen</span>
-    </button>
-    <div class="release-trailers">
-      <button class="release-trailer" type="button" data-trailer="box">
-        <img src="assets/trailer/home0.webp" alt="" loading="lazy"/>
-        <span class="release-trailer-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.500v15L20 12z"/></svg></span>
-        <span class="release-trailer-copy"><strong>Trailer</strong><span>Alle Spiele</span></span>
-      </button>
-      <button class="release-trailer" type="button" data-trailer="ui">
-        <img src="assets/trailer/ui_poster.webp" alt="" loading="lazy"/>
-        <span class="release-trailer-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.500v15L20 12z"/></svg></span>
-        <span class="release-trailer-copy"><strong>Gamebox UI</strong><span>So ist sie aufgebaut</span></span>
-      </button>
-    </div>
-    <nav class="legal-links" aria-label="Rechtliches"><a href="rechtliches.html#impressum">Impressum</a><a href="rechtliches.html#datenschutz">Datenschutz</a></nav>
-  </div>
-  <!-- Nur bis zum Ende des Playtests (Release.PLAYTEST_END in app.js) -->
-  <button class="playtest-btn" id="btn-playtest" type="button" hidden>Playtest</button>
-</div>
-
 <!-- SCREEN: Registrieren und Anmelden -->
 <div class="screen" id="screen-auth" data-mode="register">
   <div class="auth-art" id="auth-art" aria-hidden="true"></div>
@@ -255,8 +220,7 @@
     <section class="home-page home-start-page" id="home-page-start">
       <aside class="start-sidebar" aria-label="Games">
         <div class="sidebar-brand">
-          <span class="promo-pill">2.0</span>
-          <span class="sidebar-brand-name">Game Box</span>
+          <button class="sidebar-brand-btn" id="btn-box-patchlog" type="button" title="Neuigkeiten in Game Box 2.0">Game Box 2.0</button>
         </div>
         <div class="sidebar-games" id="sidebar-games"></div>
         <button class="sidebar-all-btn" id="btn-all-games" type="button">
@@ -271,9 +235,9 @@
       </aside>
 
       <div class="start-stage" id="start-stage">
+        <button class="start-stage-badge" id="start-stage-badge" type="button" title="Neuigkeiten" style="display:none"></button>
         <div class="start-stage-meta">
           <img class="start-stage-icon" id="start-stage-icon" src="" alt=""/>
-          <span class="start-stage-badge" id="start-stage-badge" style="display:none"></span>
         </div>
         <h1 class="start-stage-title" id="start-stage-title"></h1>
         <p class="start-stage-desc" id="start-stage-desc"></p>
@@ -320,11 +284,14 @@
 <div class="card-fullscreen-overlay" id="card-fullscreen" aria-hidden="true">
   <img class="showcase-bg" id="fs-bg" src="" alt=""/>
   <div class="showcase-scrim"></div>
-  <button class="fs-close-btn" id="fs-close-btn" type="button" aria-label="Zurück">
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-    </svg>
-  </button>
+  <div class="fs-topbar">
+    <button class="fs-close-btn" id="fs-close-btn" type="button" aria-label="Zurück">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+    <button class="fs-version-badge" id="fs-version-badge" type="button" title="Neuigkeiten" hidden></button>
+  </div>
   <div class="showcase-icon-wrap fs-icon-wrap" id="fs-icon-wrap"></div>
   <div class="boards fs-boards" id="fs-boards" hidden></div>
   <div class="showcase-footer fs-footer">

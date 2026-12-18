@@ -17,7 +17,7 @@ const Trailer = (() => {
   ];
   const OPEN = 3, HOME = 4.9, GAME = 8, LEN = 2.04, REST = GAME + GAMES.length * LEN, DEVICE = REST + 3.15, CLOSE = DEVICE + 2.6;
   const LENGTH = { box: CLOSE + 3.2, ui: 28 };
-  const locked = () => document.documentElement.classList.contains('locked'); // vor dem Release steht am Ende das Datum
+  const locked = () => false; // Release ist offen
   const OUT = 'cubic-bezier(.16,1,.3,1)', IN = 'cubic-bezier(.5,0,.75,0)', GLIDE = 'cubic-bezier(.65,0,.1,1)', HOLD = 'steps(1,end)';
 
   let root = null, name = 'box', END = LENGTH.box, anims = [], clips = [], frameId = 0, finish = null, tall = false, width = 0;
@@ -64,7 +64,7 @@ const Trailer = (() => {
     track(last, [at, { transform: from, opacity: 0, filter: 'blur(10px)' }, OUT], [at + .5, there], [END - .8, there, GLIDE],
       [END - .08, home ? { transform: `translate(${home.left + (home.width - me.width) / 2}px, ${home.top}px) scale(1)`, opacity: 1, filter: 'blur(0px)' } : { transform: from, opacity: 0, filter: 'blur(10px)' }]);
     const when = make('tr-when', all);
-    when.textContent = locked() ? '18. Dezember, 8 Uhr' : 'Version 2.0';
+    when.textContent = 'Version 2.0';
     when.style.top = `${top + size * 1.25}px`;
     soft(when, at + .45, END - .6);
   }

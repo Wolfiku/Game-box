@@ -105,10 +105,6 @@ gamebox-server entsperren <name>                 unban
 
 Scores are read from the uploaded saves, so a leaderboard never needs its own upload. A manipulated save can still fake a score. Easy Chess is different: the server replays every game and checks each move (`server/src/rules.rs`).
 
-## ⏳ Release countdown
-
-Until the date in `Release` (`app.js`) website and app only show a countdown and both trailers. Tag & Tal is already playable in the installed app, not on the website. Nobody can sign in. This is a frontend check only, the server is not involved. It opens by itself. On localhost `?start=0` opens it right away and `?start=30` after 30 seconds.
-
 ## 🔄 Updates
 
 No version numbers. On every start the service worker compares all files listed in `FILES` (`sw.js`) with the server. If anything changed it builds a complete new copy, switches to it in one step and reloads during the intro. An aborted download leaves the old copy untouched. If the app fails to start, the script at the top of `index.html` clears the stored files once and loads everything fresh; saves are never touched. Add new files of the shell to `FILES` so they work offline.

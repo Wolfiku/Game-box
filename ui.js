@@ -431,7 +431,8 @@ const Settings = (() => {
   // Fünfmal kurz nacheinander auf die Version tippen startet Tic Tac Toe. Das Spiel steht sonst nirgends,
   // zählt in keiner Statistik und speichert nur auf diesem Gerät
   function versionRow() {
-    const r = row('Game Box', 'Version 2.0');
+    const pill = el('span', 'set-version-pill', 'v2.0');
+    const r = row('Game Box', 'Release-Version', pill);
     let taps = 0, last = 0;
     r.style.userSelect = r.style.webkitUserSelect = 'none';
     r.style.touchAction = 'manipulation';
@@ -671,11 +672,13 @@ const Settings = (() => {
 
 // ── Dialoge ─────────────────────────────────────────────────────────────────
 let _toastTimer = 0;
-function toast(text) {
-  $('toast').textContent = text;
-  $('toast').classList.add('show');
+function toast(text, opts = {}) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.toggle('toast--update', opts.kind === 'update');
+  el.classList.add('show');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3200);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), opts.duration || 3200);
 }
 function ask(title, text, yes) {
   return new Promise(res => {
