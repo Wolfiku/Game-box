@@ -2,6 +2,7 @@
 
 mod chess;
 mod db;
+mod monolith;
 mod rules;
 
 use argon2::{
@@ -9,7 +10,7 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State},
+    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State},
     http::{header, request::Parts, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -51,6 +52,7 @@ struct App {
     dummy_hash: String,
     rooms: broadcast::Sender<String>, // Raumcode, sobald sich dort etwas ändert
     present: Mutex<HashMap<(String, i64), (Instant, Instant)>>, // (seit wann, zuletzt) am Brett
+    monolith: Mutex<monolith::Hub>, // laufende Partien
 }
 type Shared = Arc<App>;
 
@@ -392,7 +394,11 @@ struct Limit {
 async fn leaderboards(State(app): State<Shared>, user: User, Path(game): Path<String>, Query(q): Query<Limit>) -> Reply {
     let limit = q.limit.unwrap_or(10).clamp(1, 100);
     let boards = app
-        .read(move |c| if game == "easy-chess" { Ok(vec![chess::leaderboard(c, user.account.id, limit)?]) } else { db::leaderboards(c, &game, user.account.id, limit) })
+        .read(move |c| match game.as_str() {
+            "easy-chess" => Ok(vec![chess::leaderboard(c, user.account.id, limit)?]),
+            "monolith" => monolith::leaderboards(c, user.account.id, limit),
+            _ => db::leaderboards(c, &game, user.account.id, limit),
+        })
         .await?;
     Ok(Json(json!({ "boards": boards })))
 }
@@ -591,6 +597,87 @@ async fn chess_room_draw(State(app): State<Shared>, user: User, Path(id): Path<S
     Ok(Json(json!({ "room": room })))
 }
 
+// ── Monolith ─────────────────────────────────────────────────────────────────
+
+async fn monolith_profile(State(app): State<Shared>, user: User) -> Reply {
+    let player = app.read(move |c| monolith::profile(c, user.account.id)).await?;
+    Ok(Json(json!({ "player": player })))
+}
+
+#[derive(Deserialize)]
+struct MonolithSync {
+    matches: Vec<monolith::AiMatch>,
+}
+async fn monolith_sync(State(app): State<Shared>, user: User, Json(b): Json<MonolithSync>) -> Reply {
+    if b.matches.len() > 50 {
+        return fail(StatusCode::BAD_REQUEST, "Zu viele Partien auf einmal.");
+    }
+    Ok(Json(app.write(move |c| monolith::sync_ai(c, user.account.id, &b.matches, now())).await?))
+}
+
+async fn monolith_ws(State(app): State<Shared>, ws: WebSocketUpgrade) -> Response {
+    ws.max_message_size(4096).on_upgrade(move |socket| async move {
+        let mut socket = socket;
+        if let Err(Fail(_, why)) = monolith_session(&app, &mut socket).await {
+            let _ = socket.send(Message::Text(json!({ "type": "denied", "payload": why }).to_string().into())).await;
+        }
+        let _ = socket.send(Message::Close(None)).await;
+    })
+}
+
+impl App {
+    async fn hub<T: Send + 'static>(self: &Arc<Self>, f: impl FnOnce(&mut monolith::Hub) -> T + Send + 'static) -> T {
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || f(&mut app.monolith.lock().unwrap_or_else(|e| e.into_inner()))).await.expect("Monolith-Task")
+    }
+}
+
+/// Eine Leitung von der Anmeldung bis zum Ende. Die erste Nachricht bringt die Sitzung mit:
+/// in der Adresse würde sie in Protokollen davor landen.
+async fn monolith_session(app: &Shared, socket: &mut WebSocket) -> Result<(), Fail> {
+    let first = tokio::time::timeout(Duration::from_secs(8), socket.recv()).await;
+    let Ok(Some(Ok(Message::Text(text)))) = first else { return fail(StatusCode::UNAUTHORIZED, "Bitte melde dich an.") };
+    let hello: Value = serde_json::from_str(&text).unwrap_or_default();
+    let hash = token_hash(hello["payload"]["token"].as_str().unwrap_or(""));
+    let Some((account, _)) = app.read(move |c| db::account_by_session(c, &hash, now())).await? else {
+        return fail(StatusCode::UNAUTHORIZED, "Bitte melde dich neu an.");
+    };
+    check_ban(&account)?;
+    let id = account.id;
+    let (conn, mut outbox) = app.hub(move |h| h.connect(id, now())).await?;
+
+    let mut beat = tokio::time::interval(Duration::from_secs(10));
+    let (mut heard, mut second, mut count) = (Instant::now(), Instant::now(), 0);
+    loop {
+        tokio::select! {
+            out = outbox.recv() => {
+                // None: ein neueres Fenster hat übernommen
+                let Some(text) = out else { break };
+                if socket.send(Message::Text(text.into())).await.is_err() { break }
+            }
+            _ = beat.tick() => {
+                // Der Browser antwortet auf Ping von selbst, auch im Hintergrund. Stille heißt: Verbindung weg
+                if heard.elapsed() > Duration::from_secs(25) || socket.send(Message::Ping(Default::default())).await.is_err() { break }
+            }
+            msg = socket.recv() => {
+                let Some(Ok(msg)) = msg else { break };
+                heard = Instant::now();
+                match msg {
+                    Message::Close(_) => break,
+                    Message::Text(text) => {
+                        if second.elapsed() > Duration::from_secs(1) { (second, count) = (Instant::now(), 0); }
+                        count += 1;
+                        if count > 20 { break } // so schnell tippt niemand
+                        app.hub(move |h| h.handle(id, &text, now())).await;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    app.hub(move |h| h.disconnect(id, conn, now())).await;
+    Ok(())
+}
 // ── Start ───────────────────────────────────────────────────────────────────
 
 fn admin(c: &Connection, args: &[String]) -> Result<(), String> {
@@ -650,8 +737,19 @@ async fn main() {
         dummy_hash: hash_password(&random_text(16)),
         rooms: broadcast::channel(256).0,
         present: Mutex::default(),
+        monolith: Mutex::new(monolith::Hub::new(db::open(&path).expect("Datenbank öffnen"), now()).expect("Offene Partien laden")),
     });
 
+    // Zuguhr und Abwesenheit in Monolith
+    let ticking = app.clone();
+    tokio::spawn(async move {
+        let mut beat = tokio::time::interval(Duration::from_millis(250));
+        beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            beat.tick().await;
+            ticking.hub(|h| h.tick(now())).await;
+        }
+    });
     let router = Router::new()
         .route("/api/health", get(health))
         .route("/api/register", post(register))
@@ -677,6 +775,9 @@ async fn main() {
         .route("/api/chess/rooms/{id}/move", post(chess_room_move))
         .route("/api/chess/rooms/{id}/resign", post(chess_room_resign))
         .route("/api/chess/rooms/{id}/draw", post(chess_room_draw))
+        .route("/api/monolith/profile", get(monolith_profile))
+        .route("/api/monolith/matches/sync", post(monolith_sync))
+        .route("/api/monolith/ws", get(monolith_ws))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Anmeldung läuft über den Authorization-Header, nicht über Cookies: jede Herkunft ist ok
         .layer(CorsLayer::new().allow_origin(Any).allow_methods([Method::GET, Method::POST]).allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]).max_age(Duration::from_secs(86_400)))

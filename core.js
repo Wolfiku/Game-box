@@ -19,18 +19,22 @@ const Core = (() => {
     'games/easy-chess/index.html': ['easychess_v1'],
     'games/breakout-404/index.html': ['b404v4'],
     'games/tag-und-tal/index.html': ['tagundtal_v1'],
-    'games/Crossyroad/index.html': ['cr_highscore', 'cr_coins', 'cr_theme']
+    'games/Crossyroad/index.html': ['cr_highscore', 'cr_coins', 'cr_theme'],
+    'games/monolith/index.html': ['monolith_profile', 'monolith_settings']
   };
   // Alte Versionen, die die Spiele noch einlesen würden: beim Abmelden mit löschen. Dazu Reste von entfernten Spielen
-  const OLD_KEYS = ['fest_best_cs', 'lonelyTower_v4', 'am_v5', 'am_v4', 'am_v3', 'am_v2'];
+  const OLD_KEYS = ['fest_best_cs', 'lonelyTower_v4', 'am_v5', 'am_v4', 'am_v3', 'am_v2', 'monolith_token', 'monolith_sync_queue', 'monolith_leaderboard_cache'];
   const BOARD_IDS = {
     'games/astrominer/index.html': 'astrominer',
     'games/lonely-tower/index.html': 'lonely-tower',
-    'games/easy-chess/index.html': 'easy-chess' // Byte-Land bewusst ohne: kein Wettkampf
+    'games/easy-chess/index.html': 'easy-chess', // Byte-Land bewusst ohne: kein Wettkampf
+    'games/monolith/index.html': 'monolith'
   };
   const LAST_PLAYED = 'gamebox_last_played', SETTINGS = 'gamebox_settings', PLAY = 'gamebox_play';
-  const SOFT_KEYS = [LAST_PLAYED, SETTINGS]; // bei Konflikt gewinnt still der Server
-  const SYNC_KEYS = [...Object.values(GAME_KEYS).flat(), ...SOFT_KEYS, PLAY];
+  const SOFT_KEYS = [LAST_PLAYED, SETTINGS, 'monolith_profile', 'monolith_settings']; // bei Konflikt gewinnt still der Server
+  const SYNC_KEYS = [...new Set([...Object.values(GAME_KEYS).flat(), ...SOFT_KEYS, PLAY])];
+  // Gehört zum Account, bleibt aber auf dem Gerät: angefangene Partie und noch nicht hochgeladene Partien
+  const LOCAL_KEYS = ['monolith_run', 'monolith_queue'];
 
   const SESSION = 'gamebox_session', GUEST = 'gamebox_guest', META = 'gamebox_sync', DEVICE = 'gamebox_device', BOARDS = 'gamebox_boards';
 
@@ -137,7 +141,7 @@ const Core = (() => {
   function setAccount(account) { setSession({ ...session, account }); changed('account'); }
 
   function wipeDevice() {
-    [...SYNC_KEYS, ...OLD_KEYS, META, BOARDS].forEach(k => localStorage.removeItem(k));
+    [...SYNC_KEYS, ...LOCAL_KEYS, ...OLD_KEYS, META, BOARDS].forEach(k => localStorage.removeItem(k));
     conflicts = {};
   }
   async function enter(path, credentials) {

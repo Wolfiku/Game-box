@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Monolith</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="backdrop"></div>
+
+<div class="bar" id="bar">
+  <span class="net" id="net" role="status"></span>
+  <button class="icon" id="btn-settings" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</div>
+
+<main class="view menu on" id="menu">
+  <div class="menu-in">
+    <span class="early">Early Access</span>
+    <h1>Monolith</h1>
+    <p class="early-note">Noch in Arbeit, es kann sich viel ändern.</p>
+    <div class="me" id="me"></div>
+    <button class="btn" id="btn-resume" type="button" hidden>Partie gegen die KI fortsetzen</button>
+    <button class="btn main" id="btn-online" type="button"><svg viewBox="0 0 24 24"><path d="M5 4l9 9M14.500 16.500l2 2M19 4l-9 9M9.500 16.500l-2 2M4 15l5 5M20 15l-5 5"/></svg>1 gegen 1</button>
+    <div class="seeking" id="seeking" hidden>
+      <i class="spin"></i>
+      <div><strong>Suche Gegner</strong><span id="seek-time"></span></div>
+      <button class="btn" id="btn-stop" type="button">Abbrechen</button>
+    </div>
+    <div class="pair">
+      <button class="btn" id="btn-friend" type="button">Mit Freund</button>
+      <button class="btn" id="btn-ai" type="button">Gegen KI</button>
+    </div>
+    <nav class="links">
+      <button id="btn-ranks" type="button">Rangliste</button>
+      <button id="btn-live" type="button">Zuschauen</button>
+      <button id="btn-rules" type="button">Regeln</button>
+    </nav>
+  </div>
+</main>
+
+<main class="view match" id="match">
+  <header class="head">
+    <p class="say" id="say" role="status" aria-live="polite"></p>
+    <button class="icon" id="btn-undo" type="button" aria-label="Zug zurücknehmen"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+    <button class="icon" id="btn-quit" type="button" aria-label="Partie verlassen"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0"/></svg></button>
+  </header>
+  <section class="player foe" id="foe"></section>
+  <div class="table">
+    <div class="board" id="board" role="group" aria-label="Spielbrett, 6 mal 6 Felder"></div>
+    <div class="bubble" id="bubble" hidden></div>
+  </div>
+  <div class="land-bar" id="land" aria-hidden="true"><i></i><i></i></div>
+  <section class="player own" id="own"></section>
+  <div class="tools" role="radiogroup" aria-label="Was setzt du?">
+    <button class="tool" id="tool-stone" type="button" role="radio"><i></i><div><b>Stein</b><span>dreht gerade</span></div></button>
+    <button class="tool" id="tool-mono" type="button" role="radio"><i></i><div><b id="mono-left"></b><span>auch schräg</span></div></button>
+  </div>
+</main>
+
+<div class="intro" id="intro"></div>
+<div class="sheet" id="sheet"><section class="sheet-in" id="sheet-in" role="dialog" aria-modal="true" tabindex="-1"></section></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="logic.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

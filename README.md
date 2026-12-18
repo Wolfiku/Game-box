@@ -103,7 +103,7 @@ gamebox-server sperren <name> [hours] [reason]   ban
 gamebox-server entsperren <name>                 unban
 ```
 
-Scores are read from the uploaded saves, so a leaderboard never needs its own upload. A manipulated save can still fake a score. Easy Chess is different: the server replays every game and checks each move (`server/src/rules.rs`).
+Scores are read from the uploaded saves, so a leaderboard never needs its own upload. A manipulated save can still fake a score. Easy Chess is different: the server replays every game and checks each move (`server/src/rules.rs`). Monolith works the same way: online matches are played on the server over a WebSocket (`/api/monolith/ws`), and games against the AI are replayed there before they give points (`server/src/monolith.rs`). Nothing in the uploaded Monolith save counts for a leaderboard.
 
 ## 🔄 Updates
 

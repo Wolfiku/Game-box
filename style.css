@@ -96,7 +96,7 @@ body {
 .soon :is(.app-icon-box, .showcase-bg, .showcase-icon), .sidebar-game-btn.soon img, .start-bg.soon, .start-bg.soon ~ .home-pager .start-stage-icon, .card-fullscreen-overlay.soon :is(.showcase-bg, .showcase-icon), .quick-game.soon { filter: grayscale(1); }
 .sidebar-game-btn.soon img, .soon .app-icon-box { opacity: .5; }
 .sidebar-game-btn.soon span { color: #8e8e98; }
-.sidebar-game-btn.soon small { display: block; font-size: .74rem; font-weight: 600; color: var(--soft); }
+.sidebar-game-btn small { display: block; font-size: .74rem; font-weight: 600; color: var(--soft); }
 .app-icon-tile.soon { cursor: default; }
 .app-icon-tile.soon small { margin-top: -5px; font-size: .74rem; color: var(--soft); }
 .start-stage-play:disabled, .showcase-start-btn:disabled { background: #3a3a43; color: #d4d4d8; cursor: default; }
@@ -628,7 +628,7 @@ body {
   .sidebar-games { flex-direction: row; overflow-x: auto; }
   .sidebar-game-btn { width: auto; min-width: 136px; flex-shrink: 0; }
   .start-stage { min-width: 0; padding: 12px 4px; }
-  .start-stage-badge { top: 4px; left: 4px; }
+  .start-stage-badge { top: 4px; left: auto; right: 4px; }
   /* Text sitzt auf dem Handy direkt über dem Bild: unten stärker abdunkeln */
   #screen-home .start-scrim { background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,.1) 38%, rgba(0,0,0,.9) 78%, #000 100%); background-size: auto; }
   #screen-home .start-bg { background-position: 72% center; }
@@ -1106,6 +1106,21 @@ body {
 .game-menu-btn[data-look="tal"] svg { display: none; }
 .game-menu-btn[data-look="tal"]::before { content: ''; width: 32px; height: 32px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23ffd25e' d='M12 1.5999999999999996l4.33 2.5v5L12 11.6l-4.33-2.500v-5z'/><path fill='%238cc453' d='M6.8 10.8l4.33 2.5v5L6.8 20.8l-4.33-2.500v-5z'/><path fill='%2368cdc6' d='M17.2 10.8l4.33 2.5v5L17.2 20.8l-4.33-2.500v-5z'/></svg>") center / contain no-repeat; }
 
+/* Monolith: oben links, rund, dunkelgrau auf Schwarz */
+.game-menu-btn[data-look="monolith"] {
+  top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); bottom: auto;
+  width: 50px; height: 50px; border: 0; border-radius: 50%; background: #222225; color: #ffce8a; transition: transform .12s;
+}
+.game-menu-btn[data-look="monolith"]:hover { background: #343438; }
+.game-menu-btn[data-look="monolith"]:active { transform: scale(.92); }
+
+/* ===== EARLY ACCESS ===== */
+:is(.start-stage-badge, .fs-version-badge).early, .showcase-card.early .showcase-badge { background: #ffce8a; border-color: #ffce8a; color: #1c1206; font-weight: 800; letter-spacing: 0; }
+:is(.start-stage-badge, .fs-version-badge).early:hover { background: #ffdfb3; border-color: #ffdfb3; }
+:is(.sidebar-game-btn, .app-icon-tile).early small { display: block; width: fit-content; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #ffce8a; color: #1c1206; font-size: .72rem; font-weight: 800; }
+.app-icon-tile.early small { margin: -5px auto 0; white-space: nowrap; }
+.early-note { margin: 8px 0 0; color: #ffce8a; font-size: .92rem; font-weight: 600; line-height: 1.4; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+
 /* ===== CONFIRM OVERLAY ===== */
 .overlay.center { align-items: center; padding: 20px; }
 .confirm-box {
@@ -1293,9 +1308,15 @@ html { color-scheme: dark; }
 .boards .avatar { text-shadow: none; }
 .stage-rank { display: none; margin-top: 12px; min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); background: rgba(9,9,11,.6); color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
 @media (min-width: 680px) and (max-width: 1000px) { .home-start-page { grid-template-columns: 240px minmax(0, 1fr); } }
+.stage-top { display: none; list-style: none; }
 @media (max-width: 1000px) {
   .stage-boards { display: none; }
   .stage-rank { display: inline-block; }
+}
+@media (max-width: 1000px) and (min-height: 700px) {
+  .stage-top:not(:empty) { display: block; width: min(420px, 100%); margin-top: 14px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  .stage-top .avatar { text-shadow: none; }
+  .stage-top .board-row { min-height: 40px; }
 }
 
 .fs-boards { position: absolute; z-index: 2; left: 32px; right: 420px; bottom: 32px; max-height: calc(100% - 120px); text-shadow: 0 1px 8px rgba(0,0,0,.8); }

@@ -27,6 +27,10 @@ const GAME_STATS = {
     const p = read('easychess_v1')?.profile || {}, games = (p.wins || 0) + (p.losses || 0) + (p.draws || 0);
     return [['Rang', p.rank_label], ['Kronen', p.crowns], ['Partien', games], ['Gewonnen', p.wins], ['Remis', p.draws], ['Verloren', p.losses]];
   },
+  'games/monolith/index.html': read => {
+    const p = read('monolith_profile') || {};
+    return [['Rang', p.matchesPlayed && p.rankName], ['Punkte', p.totalScore], ['Partien', p.matchesPlayed], ['Gewonnen', p.wins], ['Unentschieden', p.draws], ['Verloren', p.losses], ['Siege im 1 gegen 1', p.onlineWins]];
+  },
   'games/breakout-404/index.html': read => {
     const s = read('b404v4') || {};
     return [['Rekord im Endlos-Modus', s.best], ['Höchstes Level', s.bestLevel], ['Story', s.storyDone ? 'geschafft' : s.story && `Etappe ${s.story + 1} von 14`],

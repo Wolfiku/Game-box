@@ -26,7 +26,9 @@ const FILES = [
   'vendor/three/three.module.min.js', 'vendor/three/three.core.min.js',
   'games/tag-und-tal/index.html', 'games/tag-und-tal/style.css', 'games/tag-und-tal/game.js', 'games/tag-und-tal/logic.js', 'games/tag-und-tal/land.js',
   'games/tag-und-tal/sky.js', 'games/tag-und-tal/wonders.js', 'games/tag-und-tal/sound.js', 'games/tag-und-tal/bricolage.woff2',
-  'games/tag-und-tal/icon.svg', 'games/tag-und-tal/menu-hero.jpg'
+  'games/tag-und-tal/icon.svg', 'games/tag-und-tal/menu-hero.jpg',
+  'games/monolith/index.html', 'games/monolith/style.css', 'games/monolith/logic.js', 'games/monolith/game.js',
+  'games/monolith/icons/icon.svg', 'games/monolith/menu-hero.jpg', 'games/monolith/bg-hoch.jpg'
 ].map(f => BASE + f);
 
 // ── Stände ────────────────────────────────────────────────────────────────────

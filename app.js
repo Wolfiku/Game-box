@@ -119,7 +119,7 @@ async function loadGames() {
 }
 let _fsAction = null, _fsGame = null;
 
-function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, version, onStart }) {
+function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, version, earlyAccess, onStart }) {
   const fs = document.getElementById('card-fullscreen');
   const bg = document.getElementById('fs-bg');
   bg.src = bgSrc;
@@ -127,10 +127,13 @@ function openCardFullscreen({ bgSrc, iconHtml, title, desc, path, accent, soon, 
   document.getElementById('fs-title').textContent = title;
   const verBtn = document.getElementById('fs-version-badge');
   if (verBtn) {
-    verBtn.textContent = version ? `v${version}` : '';
-    verBtn.hidden = !version;
+    const label = [earlyAccess && EARLY_ACCESS, version && `v${version}`].filter(Boolean).join(' · ');
+    verBtn.classList.toggle('early', Boolean(earlyAccess));
+    verBtn.textContent = label;
+    verBtn.hidden = !label;
   }
   document.getElementById('fs-desc').textContent = desc || '';
+  $('fs-early').hidden = !earlyAccess;
   const playSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
   document.getElementById('fs-start-btn').innerHTML = `${playSvg} Start`;
   _fsAction = onStart;
@@ -344,6 +347,18 @@ const SAVE_INFO = {
     const done = Object.values(s.ach || {}).filter(Boolean).length;
     return { icon: 'ore', amount: s.ore || 0, unit: 'Ore', facts, goal: { label: 'Erfolge', have: done, target: 31 } };
   },
+  'games/monolith/index.html': read => {
+    const p = read('monolith_profile');
+    if (!p || !(p.totalScore || p.matchesPlayed)) return null;
+    const facts = [];
+    if (p.rankName) facts.push(['Rang', p.rankName]);
+    if (p.wins) facts.push(['Siege', p.wins]);
+    return {
+      icon: 'crown', amount: p.totalScore || 0, unit: p.totalScore === 1 ? 'Punkt' : 'Punkte',
+      facts,
+      goal: p.nextRankScore ? { label: 'Nächster Rang', have: p.totalScore || 0, target: p.nextRankScore } : null
+    };
+  },
   'games/easy-chess/index.html': read => {
     const s = read('easychess_v1'), p = s?.profile, moves = s?.game?.moves?.length || 0;
     if (!p && !moves) return null;
@@ -450,6 +465,9 @@ function renderStageStats(game) {
 }
 let _startGamesList = [];
 const SOON = 'Releasing soon'; // Spiele mit "soon" in der gamelist: ausgegraut, ganz unten, nicht spielbar
+const EARLY_ACCESS = 'Early Access';
+const gameTagText = game => game.soon ? SOON : game.earlyAccess ? EARLY_ACCESS : '';
+const gameBadgeText = game => game.soon ? '' : [game.earlyAccess && EARLY_ACCESS, game.patchlogs?.length && `v${game.patchlogs[0].version}`].filter(Boolean).join(' · ');
 
 function selectStartGame(game) {
   _selectedStartGame = game;
@@ -470,9 +488,11 @@ function selectStartGame(game) {
   }
   const badgeEl = document.getElementById('start-stage-badge');
   if (badgeEl) {
-    const hasPatch = !game.soon && game.patchlogs && game.patchlogs.length > 0;
-    badgeEl.style.display = hasPatch ? 'inline-flex' : 'none';
-    if (hasPatch) badgeEl.textContent = `v${game.patchlogs[0].version}`;
+    const badgeLabel = gameBadgeText(game);
+    badgeEl.style.display = badgeLabel ? 'inline-flex' : 'none';
+    if (badgeLabel) badgeEl.textContent = badgeLabel;
+    badgeEl.classList.toggle('early', Boolean(game.earlyAccess));
+    $('start-stage-early').hidden = !game.earlyAccess;
   }
   const titleEl = document.getElementById('start-stage-title');
   if (titleEl) titleEl.textContent = game.name;
@@ -485,13 +505,15 @@ function selectStartGame(game) {
   LiveScene.update();
 }
 
-// Rechts auf der Startseite. Auf schmalen Geräten steht stattdessen nur der eigene Platz unter dem Button
+// Rechts auf der Startseite. Auf schmalen Geräten stehen stattdessen die ersten drei und der eigene Platz unter dem Button
 function mountStageBoards(game) {
   const rank = $('stage-rank');
   rank.hidden = !Core.boardId(game.path);
   rank.textContent = 'Bestenliste';
+  $('stage-top').replaceChildren();
   mountBoards($('stage-boards'), game.path, {
     onData(boards) {
+      $('stage-top').replaceChildren(...(boards?.[0]?.entries || []).slice(0, 3).map(boardRow));
       const best = (boards || []).filter(b => b.me).sort((x, y) => x.me.rank - y.me.rank)[0];
       if (best) rank.textContent = `Platz ${best.me.rank} von ${best.total}: ${best.title}`;
     }
@@ -520,7 +542,7 @@ function openGameCard(game) {
   const version = !game.soon && game.patchlogs?.length ? game.patchlogs[0].version : '';
   openCardFullscreen({
     bgSrc: BASE + (game.screenshot || game.icon), iconHtml: gameIconHtml(game), title: game.name,
-    desc: game.description || '', path: game.path, accent: game.accent, soon: game.soon, version, onStart: () => launchGame(game)
+    desc: game.description || '', path: game.path, accent: game.accent, soon: game.soon, version, earlyAccess: game.earlyAccess, onStart: () => launchGame(game)
   });
   LiveScene.update();
 }
@@ -536,9 +558,10 @@ function renderGames(games) {
     sorted.forEach(game => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'sidebar-game-btn' + (game.soon ? ' soon' : '');
+      btn.className = 'sidebar-game-btn' + (game.soon ? ' soon' : game.earlyAccess ? ' early' : '');
       btn.dataset.gamePath = game.path;
-      btn.innerHTML = `<img src="${BASE}${game.icon}" alt="${game.name}"/><span>${game.name}${game.soon ? `<small>${SOON}</small>` : ''}</span>`;
+      const tagText = gameTagText(game);
+      btn.innerHTML = `<img src="${BASE}${game.icon}" alt="${game.name}"/><span>${game.name}${tagText ? `<small>${tagText}</small>` : ''}</span>`;
       // Mit Controller ist das Spiel beim Draufgehen schon ausgewählt: Drücken startet es
       btn.addEventListener('click', () => Nav.active() && _selectedStartGame === game ? launchGame(game) : selectStartGame(game));
       btn.addEventListener('focus', () => { if (Nav.active() && _selectedStartGame !== game) selectStartGame(game); });
@@ -553,13 +576,14 @@ function renderGames(games) {
     games.forEach(game => {
       const tile = document.createElement('button');
       tile.type = 'button';
-      tile.className = 'app-icon-tile' + (game.soon ? ' soon' : '');
+      tile.className = 'app-icon-tile' + (game.soon ? ' soon' : game.earlyAccess ? ' early' : '');
+      const tagText = gameTagText(game);
       tile.innerHTML = `
         <div class="app-icon-box">
           <img src="${BASE}${game.icon}" alt="${game.name}"/>
         </div>
         <span class="app-icon-label">${game.name}</span>
-        ${game.soon ? `<small>${SOON}</small>` : ''}
+        ${tagText ? `<small>${tagText}</small>` : ''}
       `;
       tile.addEventListener('click', () => {
         if (!game.soon) closeAllGamesOverlay();
@@ -576,13 +600,14 @@ function renderGames(games) {
 
   games.forEach(game => {
     const card = document.createElement('article');
-    card.className = 'showcase-card' + (game.soon ? ' soon' : '');
+    card.className = 'showcase-card' + (game.soon ? ' soon' : game.earlyAccess ? ' early' : '');
     const hasPatch = !game.soon && game.patchlogs && game.patchlogs.length > 0;
+    const badgeLabel = gameBadgeText(game);
     const bgSrc = game.screenshot ? `${BASE}${game.screenshot}` : `${BASE}${game.icon}`;
     card.innerHTML = `
       <img class="showcase-bg" src="${bgSrc}" alt="${game.name} Screenshot" loading="lazy"/>
       <div class="showcase-scrim"></div>
-      ${hasPatch ? `<button class="showcase-badge" type="button" title="Neuigkeiten">v${game.patchlogs[0].version}</button>` : ''}
+      ${hasPatch ? `<button class="showcase-badge" type="button" title="Neuigkeiten">${badgeLabel}</button>` : badgeLabel ? `<span class="showcase-badge">${badgeLabel}</span>` : ''}
       ${game.soon ? `<span class="showcase-badge">${SOON}</span>` : ''}
       <div class="showcase-icon-wrap">${gameIconHtml(game)}</div>
       <div class="showcase-footer">

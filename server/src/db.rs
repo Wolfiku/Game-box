@@ -82,6 +82,40 @@ CREATE TABLE IF NOT EXISTS chess_bot_games (
   white      INTEGER NOT NULL,
   started_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS monolith_profiles (
+  account_id     INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  total_score    INTEGER NOT NULL DEFAULT 0,
+  wins           INTEGER NOT NULL DEFAULT 0,
+  draws          INTEGER NOT NULL DEFAULT 0,
+  losses         INTEGER NOT NULL DEFAULT 0,
+  matches_played INTEGER NOT NULL DEFAULT 0,
+  updated_at     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS monolith_profiles_top ON monolith_profiles(total_score DESC, wins DESC, updated_at);
+CREATE TABLE IF NOT EXISTS monolith_synced_matches (
+  account_id      INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  client_match_id TEXT NOT NULL,
+  score_added     INTEGER NOT NULL,
+  synced_at       INTEGER NOT NULL,
+  PRIMARY KEY (account_id, client_match_id)
+);
+CREATE TABLE IF NOT EXISTS monolith_matches (
+  id          TEXT PRIMARY KEY,
+  black_id    INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  white_id    INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  ranked      INTEGER NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'active',
+  moves       TEXT NOT NULL DEFAULT '[]',
+  winner      TEXT,
+  reason      TEXT,
+  black_score INTEGER NOT NULL DEFAULT 0,
+  white_score INTEGER NOT NULL DEFAULT 0,
+  started_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS monolith_matches_active ON monolith_matches(status) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS monolith_matches_black ON monolith_matches(black_id);
+CREATE INDEX IF NOT EXISTS monolith_matches_white ON monolith_matches(white_id);
 ";
 
 pub const SESSION_DAYS: i64 = 180;
@@ -115,6 +149,9 @@ pub fn migrate(c: &Connection) -> Result<()> {
     }
     if !c.prepare("SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'recovery'")?.exists([])? {
         c.execute_batch("ALTER TABLE accounts ADD COLUMN recovery BLOB")?; // Hash vom Wiederherstellungscode
+    }
+    if !c.prepare("SELECT 1 FROM pragma_table_info('monolith_profiles') WHERE name = 'online_wins'")?.exists([])? {
+        c.execute_batch("ALTER TABLE monolith_profiles ADD COLUMN online_wins INTEGER NOT NULL DEFAULT 0")?;
     }
     Ok(())
 }

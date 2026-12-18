@@ -196,6 +196,29 @@
         }
       ],
       "accent": "#8fe0a0"
+    },
+    {
+      "index": 7,
+      "name": "Monolith",
+      "earlyAccess": true,
+      "description": "Schwarz gegen Weiß auf 6×6 Feldern. Dreh gegnerische Steine um, setz deine drei Monolithen im richtigen Moment und hol dir die größere Fläche. Online 1 gegen 1, mit Freunden oder gegen die KI.",
+      "icon": "games/monolith/icons/icon.svg",
+      "screenshot": "games/monolith/menu-hero.jpg",
+      "path": "games/monolith/index.html",
+      "menuLook": "monolith",
+      "patchlogs": [
+        {
+          "version": "0.9",
+          "changes": [
+            "1 gegen 1 online: Der Server führt jede Partie, prüft jeden Zug und stoppt die Zeit",
+            "Mit Freunden per Code spielen, Revanche fordern und laufenden Partien zuschauen",
+            "Drei KI-Stufen, auch ohne Internet. Deine Punkte kommen beim nächsten Verbinden nach",
+            "Neue Oberfläche für Finger, Maus und Tastatur, hochkant und quer",
+            "Zwei Bestenlisten: Punkte und Siege im 1 gegen 1"
+          ]
+        }
+      ],
+      "accent": "#ffce8a"
     }
   ]
 }
