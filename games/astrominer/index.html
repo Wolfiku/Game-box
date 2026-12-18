@@ -56,8 +56,8 @@ svg.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;s
 .comet.cryo-comet .cometTail{background:linear-gradient(90deg,transparent,rgba(56,189,248,.32),rgba(165,243,252,.94))}
 .comet.cryo-comet .cometHead{background:radial-gradient(circle,#fff 15%,#7ee8ff 55%,#0284c7 100%);}
 .progTrack{width:100%;height:8px;border-radius:999px;background:#0c1330;border:1px solid #22305c;overflow:hidden;margin-top:4px}.progFill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s ease}
-.planetOrb.tap,.planetOrb:active{ opacity: .75;  }
-.planetDots{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px}.pDot{width:8px;height:8px;border-radius:999px;background:#26346a;transition:.2s;display:block}.pDot.on{width:24px;background:var(--accent)}.pDot.neb.on{background:var(--crystal)}.pDot.cryo.on{background:var(--cryo)}
+.planetOrb.tap,.planetOrb:active{ transform:scale(.97);filter:brightness(1.08); }
+.planetDots{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 14px;border-radius:999px;cursor:pointer;z-index:4;transition:background .2s}.planetDots:hover{background:rgba(16,23,54,.72)}.pDot{width:8px;height:8px;padding:0;border:none;border-radius:999px;background:#26346a;transition:width .2s,height .2s,transform .15s,background .2s;display:block;cursor:pointer}.planetDots:hover .pDot{width:14px;height:14px;background:#3a4f96}.pDot.on{width:24px;background:var(--accent)}.planetDots:hover .pDot.on{width:34px;height:14px;background:var(--accent)}.pDot.neb.on,.planetDots:hover .pDot.neb.on{background:var(--crystal)}.pDot.cryo.on,.planetDots:hover .pDot.cryo.on{background:var(--cryo)}.planetDots:hover .pDot:hover{transform:scale(1.2)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:-16px;z-index:5;background:rgba(15,21,44,.95);padding:6px 0;margin:-6px 0 0;backdrop-filter:blur(6px)}.tab{flex:1 1 auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:11px 15px;border-radius:12px;background:#101736;border:1px solid #26346a;color:var(--dim);cursor:pointer;font-weight:700;font-size:.92rem;transition:.12s}.tab:active{ opacity: .75;  }.tab.on{background:var(--accent);border-color:var(--accent);color:#04101f}.tab.planet-tab{border-color:#2a5c46}.tab.planet-tab.on{background:linear-gradient(135deg,var(--crystal),#3dd68a);border-color:var(--crystal);color:#04101f}.tab.cryo-tab{border-color:#1f4f6b}.tab.cryo-tab.on{background:linear-gradient(135deg,#b5f4ff,#42c6ff);border-color:var(--cryo);color:#04101f}
 .section{display:none;flex-direction:column;gap:10px}.section.on{display:flex}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:13px 15px;border-radius:14px;background:#101736;border:1px solid #22305c;cursor:pointer;transition:.13s}.row:hover{border-color:var(--accent)}.row:active{ opacity: .75; border-color:var(--accent) }.row.off{opacity:.38;pointer-events:none}.row.done{opacity:.55;pointer-events:none;border-color:var(--success)}.row.crystal-row{border-color:#1a4d38}.row.crystal-row:hover{border-color:var(--crystal)}.row.cryo-row{border-color:#1f4f6b}.row.cryo-row:hover{border-color:var(--cryo)}.row.cryo-off{border-color:var(--danger);background:rgba(255,90,122,.08)}.row.cryo-off:hover{border-color:#ff8aa0}.rLeft{display:flex;align-items:center;gap:12px;min-width:0}.rIco{width:42px;height:42px;border-radius:11px;background:#0c1330;display:flex;align-items:center;justify-content:center;color:var(--accent);flex:0 0 42px}.rIco.crystal-ico{background:#071e14;color:var(--crystal)}.rIco.cryo-ico{background:#082032;color:var(--cryo)}.rName{font-weight:700;font-size:.96rem}.rDesc{font-size:.78rem;color:var(--dim);margin-top:2px}.rPrice{color:var(--gold);font-weight:800;white-space:nowrap;font-size:.88rem;padding:6px 10px;border-radius:9px;background:rgba(255,210,90,.08)}.rPriceCrystal{color:var(--crystal);font-weight:800;white-space:nowrap;font-size:.88rem;padding:6px 10px;border-radius:9px;background:rgba(160,255,204,.08)}.rRestart{color:#fff;font-weight:800;white-space:nowrap;font-size:.8rem;padding:6px 10px;border-radius:9px;background:var(--danger);display:inline-flex;align-items:center;gap:4px}.rCount{color:var(--accent);font-weight:800;min-width:28px;text-align:center;font-size:.95rem}
 .shopDivider{font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--cryo);padding:8px 2px 2px;display:flex;align-items:center;gap:6px}
@@ -795,6 +795,48 @@ function renderGame(){
           <div class="section ${G.tab==='research'?'on':''}" id="secRes">${resRows}${nebUnlockRow}</div>
           <div class="section ${G.tab==='prestige'?'on':''}" id="secPr">${prSection}</div>`;
 
+  const layoutKey=`${G.nebulonUnlocked?1:0}:${G.cryoUnlocked?1:0}:${_activePlanet}:${G.tab}`;
+  if(el.dataset.layoutKey===layoutKey&&el.querySelector('.gameInner')){
+    const oreEl=el.querySelector('.oreDisplay');
+    const oreHtml=`${CUR.ore}${fmt(G.ore)} Ore`;
+    if(oreEl&&oreEl.innerHTML!==oreHtml)oreEl.innerHTML=oreHtml;
+
+    const pillsEl=el.querySelector('.statPills');
+    const pillsHtml=`<span class="statPill">${CUR.ore}<b>${fmt(cps())}</b>/s</span><span class="statPill">${CUR.dm}<b>${fmt(G.dm)}</b></span><span class="statPill">Insgesamt ${CUR.ore}<b>${fmt(G.lo)}</b></span>${G.nebulonUnlocked?`<span class="statPill crys">${CUR.crystals}<b>${fmtC(G.crystals)}</b> · <b>${fmtC(crystalCps())}</b>/s</span>`:''}`;
+    if(pillsEl&&pillsEl.innerHTML!==pillsHtml)pillsEl.innerHTML=pillsHtml;
+
+    if(G.cryoUnlocked){
+      const fill=el.querySelector('.cryoTopFill');
+      if(fill){fill.style.width=`${tankPct.toFixed(1)}%`;fill.classList.toggle('low',G.cryoTank<200);}
+      const val=el.querySelector('.cryoVal');
+      const valTxt=`${Math.floor(G.cryoTank)}/${CRYO_MAX}`;
+      if(val&&val.textContent!==valTxt)val.textContent=valTxt;
+      const arr=el.querySelector('.cryoArrow');
+      if(arr){arr.className=`cryoArrow ${arrowCls}`;arr.textContent=`${arrowChar} ${netLabel}`;}
+      const hud=el.querySelector('.cryoHud');
+      if(hud)hud.title=`Cryo-Vorrat: ${Math.floor(G.cryoTank)} / ${CRYO_MAX}`;
+    }
+
+    const hb=document.getElementById('hyperBar');
+    if(hb){hb.className=boostCls;if(hb.textContent!==boostText)hb.textContent=boostText;}
+
+    const labels=el.querySelectorAll('.planetLabel');
+    if(labels[0]){const h=`Hauptplanet · ${CUR.ore}<b>+${fmt(clickPow())}</b> / Klick`;if(labels[0].innerHTML!==h)labels[0].innerHTML=h;}
+    if(labels[1]){const h=`Nebulon Prime · ${CUR.crystals}<b>+${crystalClickPow().toFixed(2)}</b> / Klick`;if(labels[1].innerHTML!==h)labels[1].innerHTML=h;}
+    if(labels[2]){const h=`Cryo-9 · <b>+${Math.round(cryoClickRefill())}</b> Vorrat / Klick`;if(labels[2].innerHTML!==h)labels[2].innerHTML=h;}
+
+    const spEl=el.querySelector('.shopPanel');
+    if(spEl&&spEl.dataset.lastHtml!==shopContent){
+      const prevScroll=spEl.scrollTop;
+      spEl.innerHTML=shopContent;
+      spEl.dataset.lastHtml=shopContent;
+      spEl.scrollTop=prevScroll;
+      bindShopHandlers();
+    }
+    return;
+  }
+
+  el.dataset.layoutKey=layoutKey;
   el.innerHTML=`<div class="gameInner">
     <div class="gameTop">
       <div>
@@ -841,9 +883,9 @@ function renderGame(){
           </div>`:''}
         </div>
         ${G.nebulonUnlocked?`<div class="planetDots">
-          <span class="pDot ${_activePlanet===0?'on':''}"></span>
-          <span class="pDot neb ${_activePlanet===1?'on':''}"></span>
-          ${G.cryoUnlocked?`<span class="pDot cryo ${_activePlanet===2?'on':''}"></span>`:''}
+          <button type="button" class="pDot ${_activePlanet===0?'on':''}" data-planet="0" aria-label="Hauptplanet"></button>
+          <button type="button" class="pDot neb ${_activePlanet===1?'on':''}" data-planet="1" aria-label="Nebulon Prime"></button>
+          ${G.cryoUnlocked?`<button type="button" class="pDot cryo ${_activePlanet===2?'on':''}" data-planet="2" aria-label="Cryo-9"></button>`:''}
         </div>`:''}
       </div>
       
@@ -854,7 +896,10 @@ function renderGame(){
   </div>`;
 
   const spEl=el.querySelector('.shopPanel');
-  if(spEl&&_shopScroll)spEl.scrollTop=_shopScroll;
+  if(spEl){
+    spEl.dataset.lastHtml=shopContent;
+    if(_shopScroll)spEl.scrollTop=_shopScroll;
+  }
 
   // Sync horizontal planet scroll position
   const track=document.getElementById('planetTrack');
@@ -879,6 +924,20 @@ function renderGame(){
     };
   }
 
+  document.querySelectorAll('.pDot[data-planet]').forEach(dot=>{
+    dot.onclick=()=>{
+      const idx=Number(dot.dataset.planet);
+      if(idx===_activePlanet)return;
+      if(idx===2&&!G.cryoUnlocked)return;
+      if(idx===1&&!G.nebulonUnlocked)return;
+      _activePlanet=idx;
+      if(idx===2)G.tab=G.cryoTab||'cbuild';
+      else if(idx===1)G.tab=G.nebulonTab||'nbuild';
+      else G.tab='build';
+      renderGame();
+    };
+  });
+
   // Event listeners
   document.getElementById('gSet').onclick=()=>{renderSettings();showScreen('settingsScreen')};
   document.getElementById('gLb').onclick=()=>{renderLb();showScreen('lbScreen')};
@@ -902,6 +961,10 @@ function renderGame(){
     checkAch();renderGame();
   });
 
+  bindShopHandlers();
+}
+
+function bindShopHandlers(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
     G.tab=b.dataset.tab;
     if(G.tab==='nbuild'||G.tab==='ncrystal')G.nebulonTab=G.tab;

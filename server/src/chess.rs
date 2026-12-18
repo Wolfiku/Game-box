@@ -529,6 +529,14 @@ pub fn queue_leave(c: &Connection, account_id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Entfernt einen Spieler aus Warteschlange und laufender Online-Partie (z. B. bei Kick/Sperre).
+pub fn kick_from_online(c: &mut Connection, account_id: i64, now: i64) -> Result<Option<String>> {
+    queue_leave(c, account_id)?;
+    let Some(code) = active_room(c, account_id)? else { return Ok(None) };
+    let _ = room_resign(c, account_id, &code, now);
+    Ok(Some(code))
+}
+
 pub fn active(c: &Connection, account_id: i64, now: i64) -> Result<Option<ChessRoom>> {
     active_room(c, account_id)?.map(|code| load_room(c, &code, now)).transpose()
 }
@@ -688,24 +696,27 @@ pub fn room_draw(c: &mut Connection, account_id: i64, code: &str, action: &str, 
 const VISIBLE_CHESS: &str = "FROM chess_profiles p JOIN accounts a ON a.id = p.account_id WHERE a.hidden = 0 AND coalesce(a.banned_until, 0) < unixepoch() * 1000";
 
 /// Gleiche Form wie die Bestenlisten der anderen Spiele, damit die Game-Box sie überall zeigen kann.
-pub fn leaderboard(c: &Connection, account_id: i64, limit: i64) -> Result<db::BoardView> {
+pub fn leaderboard(c: &Connection, account_id: i64, limit: i64, excluded: &[String]) -> Result<db::BoardView> {
+    let excluded_json = serde_json::to_string(excluded).unwrap_or_else(|_| "[]".into());
     let entries = c
-        .prepare_cached(&format!("SELECT a.id, a.name, a.avatar, p.crowns {VISIBLE_CHESS} ORDER BY p.crowns DESC, p.wins DESC, p.updated_at LIMIT ?1"))?
-        .query_map([limit], |r| Ok(db::Entry { rank: 0, me: r.get::<_, i64>(0)? == account_id, name: r.get(1)?, avatar: r.get(2)?, score: r.get::<_, i64>(3)? as f64 }))?
+        .prepare_cached(&format!("SELECT a.id, a.name, a.avatar, p.crowns {VISIBLE_CHESS} AND a.name_key NOT IN (SELECT value FROM json_each(?2)) ORDER BY p.crowns DESC, p.wins DESC, p.updated_at LIMIT ?1"))?
+        .query_map(params![limit, excluded_json], |r| Ok(db::Entry { rank: 0, me: r.get::<_, i64>(0)? == account_id, name: r.get(1)?, avatar: r.get(2)?, score: r.get::<_, i64>(3)? as f64 }))?
         .enumerate()
         .map(|(i, e)| e.map(|e| db::Entry { rank: i as i64 + 1, ..e }))
         .collect::<Result<Vec<_>>>()?;
-    let total = c.prepare_cached(&format!("SELECT count(*) {VISIBLE_CHESS}"))?.query_row([], |r| r.get(0))?;
+    let total = c
+        .prepare_cached(&format!("SELECT count(*) {VISIBLE_CHESS} AND a.name_key NOT IN (SELECT value FROM json_each(?1))"))?
+        .query_row([&excluded_json], |r| r.get(0))?;
     let mine: Option<(String, i64, i64, i64, i64)> = c
-        .prepare_cached(&format!("SELECT a.name, a.avatar, p.crowns, p.wins, p.updated_at {VISIBLE_CHESS} AND a.id = ?1"))?
-        .query_row([account_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .prepare_cached(&format!("SELECT a.name, a.avatar, p.crowns, p.wins, p.updated_at {VISIBLE_CHESS} AND a.id = ?1 AND a.name_key NOT IN (SELECT value FROM json_each(?2))"))?
+        .query_row(params![account_id, excluded_json], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
         .optional()?;
     let me = match mine {
         None => None,
         Some((name, avatar, crowns, wins, at)) => {
             let better: i64 = c
-                .prepare_cached(&format!("SELECT count(*) {VISIBLE_CHESS} AND (p.crowns, p.wins, -p.updated_at) > (?1, ?2, -?3)"))?
-                .query_row(params![crowns, wins, at], |r| r.get(0))?;
+                .prepare_cached(&format!("SELECT count(*) {VISIBLE_CHESS} AND (p.crowns, p.wins, -p.updated_at) > (?1, ?2, -?3) AND a.name_key NOT IN (SELECT value FROM json_each(?4))"))?
+                .query_row(params![crowns, wins, at, excluded_json], |r| r.get(0))?;
             Some(db::Entry { rank: better + 1, name, avatar, score: crowns as f64, me: true })
         }
     };
@@ -899,14 +910,21 @@ mod tests {
         c.execute("UPDATE chess_profiles SET crowns = 50, wins = 5 WHERE account_id = ?1", [a]).unwrap();
         c.execute("UPDATE chess_profiles SET crowns = 80, wins = 8 WHERE account_id = ?1", [b]).unwrap();
 
-        let lb = leaderboard(&c, a, 10).unwrap();
+        let lb = leaderboard(&c, a, 10, &[]).unwrap();
         assert_eq!(lb.entries.len(), 2);
         assert_eq!(lb.entries[0].name, "bob");
         assert_eq!(lb.me.as_ref().unwrap().rank, 2);
         assert_eq!(lb.total, 2);
 
+        let excluded = vec!["bob".to_string()];
+        let lb_excl = leaderboard(&c, b, 10, &excluded).unwrap();
+        assert_eq!(lb_excl.total, 1);
+        assert_eq!(lb_excl.entries.len(), 1);
+        assert_eq!(lb_excl.entries[0].name, "alice");
+        assert!(lb_excl.me.is_none());
+
         db::set_profile(&c, b, None, Some(true)).unwrap();
-        let lb2 = leaderboard(&c, a, 10).unwrap();
+        let lb2 = leaderboard(&c, a, 10, &[]).unwrap();
         assert_eq!(lb2.entries.len(), 1);
         assert_eq!(lb2.me.as_ref().unwrap().rank, 1);
     }

@@ -220,30 +220,33 @@ pub struct BoardView {
 
 const VISIBLE: &str = "FROM scores s JOIN accounts a ON a.id = s.account_id WHERE s.board = ?1 AND a.hidden = 0 AND coalesce(a.banned_until, 0) < unixepoch() * 1000";
 
-pub fn leaderboards(c: &Connection, game: &str, account: i64, limit: i64) -> Result<Vec<BoardView>> {
+pub fn leaderboards(c: &Connection, game: &str, account: i64, limit: i64, excluded: &[String]) -> Result<Vec<BoardView>> {
+    let excluded_json = serde_json::to_string(excluded).unwrap_or_else(|_| "[]".into());
     BOARDS
         .iter()
         .filter(|b| b.game == game)
         .map(|b| {
             let entries = c
-                .prepare_cached(&format!("SELECT a.id, a.name, a.avatar, s.score {VISIBLE} ORDER BY s.score DESC, s.at LIMIT ?2"))?
-                .query_map(params![b.id, limit], |r| {
+                .prepare_cached(&format!("SELECT a.id, a.name, a.avatar, s.score {VISIBLE} AND a.name_key NOT IN (SELECT value FROM json_each(?3)) ORDER BY s.score DESC, s.at LIMIT ?2"))?
+                .query_map(params![b.id, limit, excluded_json], |r| {
                     Ok(Entry { rank: 0, me: r.get::<_, i64>(0)? == account, name: r.get(1)?, avatar: r.get(2)?, score: r.get(3)? })
                 })?
                 .enumerate()
                 .map(|(i, e)| e.map(|e| Entry { rank: i as i64 + 1, ..e }))
                 .collect::<Result<Vec<_>>>()?;
-            let total = c.prepare_cached(&format!("SELECT count(*) {VISIBLE}"))?.query_row([b.id], |r| r.get(0))?;
+            let total = c
+                .prepare_cached(&format!("SELECT count(*) {VISIBLE} AND a.name_key NOT IN (SELECT value FROM json_each(?2))"))?
+                .query_row(params![b.id, excluded_json], |r| r.get(0))?;
             let mine = c
-                .prepare_cached(&format!("SELECT a.name, a.avatar, s.score, s.at {VISIBLE} AND a.id = ?2"))?
-                .query_row(params![b.id, account], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, f64>(2)?, r.get::<_, i64>(3)?)))
+                .prepare_cached(&format!("SELECT a.name, a.avatar, s.score, s.at {VISIBLE} AND a.id = ?2 AND a.name_key NOT IN (SELECT value FROM json_each(?3))"))?
+                .query_row(params![b.id, account, excluded_json], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, f64>(2)?, r.get::<_, i64>(3)?)))
                 .optional()?;
             let me = match mine {
                 None => None,
                 Some((name, avatar, score, at)) => {
                     let better: i64 = c
-                        .prepare_cached(&format!("SELECT count(*) {VISIBLE} AND (s.score > ?2 OR (s.score = ?2 AND s.at < ?3))"))?
-                        .query_row(params![b.id, score, at], |r| r.get(0))?;
+                        .prepare_cached(&format!("SELECT count(*) {VISIBLE} AND (s.score > ?2 OR (s.score = ?2 AND s.at < ?3)) AND a.name_key NOT IN (SELECT value FROM json_each(?4))"))?
+                        .query_row(params![b.id, score, at, excluded_json], |r| r.get(0))?;
                     Some(Entry { rank: better + 1, name, avatar, score, me: true })
                 }
             };
@@ -434,6 +437,41 @@ pub fn set_ban(c: &Connection, account: i64, until: Option<i64>, reason: Option<
     c.execute("UPDATE accounts SET banned_until = ?2, ban_reason = ?3 WHERE id = ?1", params![account, until, reason])
 }
 
+#[derive(Serialize)]
+pub struct AccountSummary {
+    pub id: i64,
+    pub name: String,
+    pub avatar: i64,
+    pub hidden: bool,
+    pub created_at: i64,
+    pub banned_until: Option<i64>,
+    pub ban_reason: Option<String>,
+}
+
+pub fn list_accounts(c: &Connection, query: Option<&str>, banned_only: bool, limit: i64, now: i64) -> Result<Vec<AccountSummary>> {
+    let pattern = query.map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("%{}%", name_key(s)));
+    let mut stmt = c.prepare_cached(
+        "SELECT id, name, avatar, hidden, created_at, banned_until, ban_reason
+         FROM accounts
+         WHERE (?1 IS NULL OR name_key LIKE ?1)
+           AND (?2 = 0 OR coalesce(banned_until, 0) > ?3)
+         ORDER BY id DESC
+         LIMIT ?4",
+    )?;
+    let rows = stmt.query_map(params![pattern, i64::from(banned_only), now, limit.clamp(1, 200)], |r| {
+        Ok(AccountSummary {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            avatar: r.get(2)?,
+            hidden: r.get(3)?,
+            created_at: r.get(4)?,
+            banned_until: r.get(5)?,
+            ban_reason: r.get(6)?,
+        })
+    })?;
+    rows.collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,7 +556,7 @@ mod tests {
         push(&mut c, a, put("am_v6", r#"{"lo":10,"dm":7}"#, 1)); // nach dem Prestige
         push(&mut c, b, put("am_v6", r#"{"lo":6e9,"dm":"kaputt"}"#, 0));
 
-        let boards = leaderboards(&c, "astrominer", a, 1).unwrap();
+        let boards = leaderboards(&c, "astrominer", a, 1, &[]).unwrap();
         assert_eq!(boards.len(), 3);
         assert_eq!(boards[0].entries[0].name, "b");
         let me = boards[0].me.as_ref().unwrap();
@@ -526,9 +564,17 @@ mod tests {
         assert_eq!(boards[1].me.as_ref().unwrap().score, 7.0);
         assert_eq!((boards[1].total, boards[2].total), (1, 0));
 
+        // Ausgenommene Spieler fehlen in Ranglisten, können aber normal weiterspielen/speichern
+        let excluded = vec!["b".to_string()];
+        let filtered = leaderboards(&c, "astrominer", b, 9, &excluded).unwrap();
+        assert_eq!(filtered[0].total, 1);
+        assert_eq!(filtered[0].entries.len(), 1);
+        assert_eq!(filtered[0].entries[0].name, "a");
+        assert!(filtered[0].me.is_none());
+
         set_profile(&c, b, None, Some(true)).unwrap();
-        assert_eq!(leaderboards(&c, "astrominer", a, 9).unwrap()[0].me.as_ref().unwrap().rank, 1);
+        assert_eq!(leaderboards(&c, "astrominer", a, 9, &[]).unwrap()[0].me.as_ref().unwrap().rank, 1);
         delete_account(&c, a).unwrap();
-        assert_eq!(leaderboards(&c, "astrominer", b, 9).unwrap()[1].total, 0);
+        assert_eq!(leaderboards(&c, "astrominer", b, 9, &[]).unwrap()[1].total, 0);
     }
 }

@@ -234,7 +234,8 @@ fn record(c: &Connection, account: i64, out: Outcome, score: i64, online: bool, 
     .execute(params![account, score, is(Outcome::Win), is(Outcome::Draw), is(Outcome::Loss), if online { is(Outcome::Win) } else { 0 }, now])
 }
 
-pub fn leaderboards(c: &Connection, account: i64, limit: i64) -> Result<Vec<BoardView>> {
+pub fn leaderboards(c: &Connection, account: i64, limit: i64, excluded: &[String]) -> Result<Vec<BoardView>> {
+    let excluded_json = serde_json::to_string(excluded).unwrap_or_else(|_| "[]".into());
     let board = |id, title, unit, column: &str| -> Result<BoardView> {
         // Rang über alle sichtbaren Spieler, zurück kommen die Ersten und man selbst
         let mut entries: Vec<Entry> = Vec::new();
@@ -244,9 +245,10 @@ pub fn leaderboards(c: &Connection, account: i64, limit: i64) -> Result<Vec<Boar
                SELECT row_number() OVER (ORDER BY p.{column} DESC, p.updated_at, a.id) AS rank, count(*) OVER () AS total, a.id, a.name, a.avatar, p.{column}
                FROM monolith_profiles p JOIN accounts a ON a.id = p.account_id
                WHERE p.{column} > 0 AND a.hidden = 0 AND coalesce(a.banned_until, 0) < unixepoch() * 1000
+                 AND a.name_key NOT IN (SELECT value FROM json_each(?3))
              ) WHERE rank <= ?1 OR id = ?2 ORDER BY rank"
         ))?;
-        let mut rows = stmt.query(params![limit, account])?;
+        let mut rows = stmt.query(params![limit, account, excluded_json])?;
         while let Some(r) = rows.next()? {
             let entry = || -> Result<Entry> { Ok(Entry { rank: r.get(0)?, name: r.get(3)?, avatar: r.get(4)?, score: r.get::<_, i64>(5)? as f64, me: r.get::<_, i64>(2)? == account }) };
             total = r.get(1)?;
@@ -460,6 +462,22 @@ impl Hub {
         let side = m.side(account).unwrap_or(0);
         m.gone[side] = Some(now);
         post_all(&self.conns, m, "match.opponent", &json!({ "matchId": m.id, "leftMs": GRACE_MS }));
+    }
+
+    pub fn kick_banned(&mut self, account: i64, reason: Option<&str>, now: i64) {
+        if let Some((conn, _)) = self.conns.get(&account) {
+            let conn = *conn;
+            post(&self.conns, account, "denied", json!({ "error": "Dein Account ist gesperrt.", "ban": { "reason": reason } }));
+            self.disconnect(account, conn, now);
+        }
+    }
+
+    pub fn kick(&mut self, account: i64, reason: Option<&str>, now: i64) {
+        if let Some((conn, _)) = self.conns.get(&account) {
+            let conn = *conn;
+            post(&self.conns, account, "kicked", json!({ "error": "Du wurdest gekickt.", "reason": reason }));
+            self.disconnect(account, conn, now);
+        }
     }
 
     // ── Nachrichten ──
@@ -897,9 +915,15 @@ mod tests {
         say(&mut h, a, "match.resign", json!({ "matchId": id }), 2); // zu spät
         assert_eq!(profile(&h.c, a).unwrap().matches_played, 1);
 
-        let boards = leaderboards(&h.c, a, 1).unwrap();
+        let boards = leaderboards(&h.c, a, 1, &[]).unwrap();
         assert_eq!((boards[0].total, boards[0].entries.len(), boards[0].entries[0].avatar), (2, 1, 3));
         assert!(boards[0].me.is_some());
+
+        let excluded = vec!["anna".to_string()];
+        let boards_excl = leaderboards(&h.c, a, 1, &excluded).unwrap();
+        assert_eq!(boards_excl[0].total, 1);
+        assert_eq!(boards_excl[0].entries[0].name, "ben");
+        assert!(boards_excl[0].me.is_none());
     }
 
     #[test]

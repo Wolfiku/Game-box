@@ -1136,6 +1136,25 @@ body {
 .confirm-row { display:flex;gap:10px;justify-content:center; }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-cancel { background:var(--surface2);color:var(--text);border:1px solid var(--border); }
+.ban-box { max-width: 420px; }
+.ban-badge {
+  display: inline-block; padding: 4px 12px; margin-bottom: 12px; border-radius: 999px;
+  font-size: .74rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+  background: rgba(239,68,68,.16); color: #f87171; border: 1px solid rgba(239,68,68,.35);
+}
+.ban-badge.timeout {
+  background: rgba(245,158,11,.16); color: #fbbf24; border: 1px solid rgba(245,158,11,.35);
+}
+.ban-meta {
+  padding: 10px 12px; margin-bottom: 14px; border-radius: 10px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--border);
+  font-size: .84rem; font-weight: 600; color: var(--text);
+}
+.ban-reason {
+  padding: 10px 12px; margin-bottom: 18px; border-radius: 10px;
+  background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.2);
+  font-size: .84rem; color: #fecaca; text-align: left;
+}
 
 /* ===== GAME CARD: version + info btn ===== */
 .game-version {

@@ -5,17 +5,47 @@ const BASE = (() => {
   return window.location.href.replace(/[^/]*$/, '');
 })();
 
-// ── Sperre ────────────────────────────────────────────────────────────────────
+// ── Sperre & Kick ─────────────────────────────────────────────────────────────
+function formatBanRemaining(until) {
+  const diff = Math.max(0, until - Date.now());
+  const mins = Math.ceil(diff / 60000);
+  if (mins < 60) return `Noch ${mins} Min.`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hours < 24) return remMins ? `Noch ${hours} Std. ${remMins} Min.` : `Noch ${hours} Std.`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours ? `Noch ${days} Tg. ${remHours} Std.` : `Noch ${days} Tg.`;
+}
+
 function showBanBlock(ban) {
   if ($('ban-block-overlay')) return;
+  const isTimeout = Boolean(ban?.until);
   const overlay = el('div', 'overlay center show');
   overlay.id = 'ban-block-overlay';
   overlay.style.zIndex = '99999';
-  const box = el('div', 'confirm-box');
-  const until = ban.until ? `Bis ${new Date(ban.until).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Dauerhaft.';
+  const box = el('div', 'confirm-box ban-box');
+  const badge = el('div', 'ban-badge' + (isTimeout ? ' timeout' : ''), isTimeout ? 'Timeout aktiv' : 'Dauerhaft gebannt');
+  const title = el('h3', '', isTimeout ? 'Account im Timeout' : 'Account gebannt');
+  const desc = el(
+    'p',
+    '',
+    isTimeout
+      ? 'Du wurdest vorübergehend gesperrt und kannst Gamebox bis zum Ablauf des Timeouts nicht nutzen.'
+      : 'Dein Account wurde dauerhaft gesperrt. Du kannst Gamebox nicht mehr nutzen.'
+  );
+  const meta = el(
+    'div',
+    'ban-meta',
+    isTimeout
+      ? `${formatBanRemaining(ban.until)} · Bis ${new Date(ban.until).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}`
+      : 'Dauer: Unbegrenzt'
+  );
   const out = el('button', 'btn btn-danger', 'Abmelden');
   out.addEventListener('click', async () => { await Core.logout(); location.reload(); });
-  box.append(el('h3', '', 'Dein Account ist gesperrt'), el('p', '', `${until}${ban.reason ? ` Grund: ${ban.reason}` : ''}`), out);
+  box.append(badge, title, desc, meta);
+  if (ban?.reason) box.append(el('div', 'ban-reason', `Grund: ${ban.reason}`));
+  box.append(out);
   overlay.append(box);
   document.body.append(overlay);
 }
@@ -978,6 +1008,5 @@ async function boot() {
   window.GameBoxReady = true; // ab hier ist der Start geschafft, siehe Reparatur in index.html
   Updates.announce();
   InstallHint.open();
-  if (Core.account()?.guest) Core.ping().then(() => toast('Der Server ist wieder da. Anmelden kannst du dich in den Einstellungen.')).catch(() => {});
 }
 boot();

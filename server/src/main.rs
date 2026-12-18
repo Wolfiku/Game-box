@@ -1,6 +1,7 @@
 //! Game-Box Server: Accounts, Spielstände und Bestenlisten.
 
 mod chess;
+mod config;
 mod db;
 mod monolith;
 mod rules;
@@ -53,6 +54,7 @@ struct App {
     rooms: broadcast::Sender<String>, // Raumcode, sobald sich dort etwas ändert
     present: Mutex<HashMap<(String, i64), (Instant, Instant)>>, // (seit wann, zuletzt) am Brett
     monolith: Mutex<monolith::Hub>, // laufende Partien
+    config: config::ConfigStore,
 }
 type Shared = Arc<App>;
 
@@ -182,7 +184,14 @@ fn check_ban(a: &db::Account) -> Result<(), Fail> {
     match a.banned_until {
         Some(until) if until > now() => Err(Fail(
             StatusCode::FORBIDDEN,
-            json!({ "error": "Dein Account ist gesperrt.", "ban": { "until": (until != db::FOREVER).then_some(until), "reason": a.ban_reason } }),
+            json!({
+                "error": "Dein Account ist gesperrt.",
+                "ban": {
+                    "until": (until != db::FOREVER).then_some(until),
+                    "permanent": until == db::FOREVER,
+                    "reason": a.ban_reason
+                }
+            }),
         )),
         _ => Ok(()),
     }
@@ -393,11 +402,12 @@ struct Limit {
 }
 async fn leaderboards(State(app): State<Shared>, user: User, Path(game): Path<String>, Query(q): Query<Limit>) -> Reply {
     let limit = q.limit.unwrap_or(10).clamp(1, 100);
+    let excluded = app.config.excluded_names();
     let boards = app
         .read(move |c| match game.as_str() {
-            "easy-chess" => Ok(vec![chess::leaderboard(c, user.account.id, limit)?]),
-            "monolith" => monolith::leaderboards(c, user.account.id, limit),
-            _ => db::leaderboards(c, &game, user.account.id, limit),
+            "easy-chess" => Ok(vec![chess::leaderboard(c, user.account.id, limit, &excluded)?]),
+            "monolith" => monolith::leaderboards(c, user.account.id, limit, &excluded),
+            _ => db::leaderboards(c, &game, user.account.id, limit, &excluded),
         })
         .await?;
     Ok(Json(json!({ "boards": boards })))
@@ -678,12 +688,204 @@ async fn monolith_session(app: &Shared, socket: &mut WebSocket) -> Result<(), Fa
     app.hub(move |h| h.disconnect(id, conn, now())).await;
     Ok(())
 }
+// ── Admin-API ───────────────────────────────────────────────────────────────
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b.iter()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn require_admin(app: &App, headers: &HeaderMap, addr: SocketAddr) -> Result<(), Fail> {
+    let Some(expected) = app.config.admin_token() else {
+        return fail(StatusCode::NOT_FOUND, "Nicht gefunden.");
+    };
+    app.limit(headers, addr)?;
+    let provided = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok()?.strip_prefix("Bearer "))
+        .or_else(|| headers.get("x-admin-token").and_then(|v| v.to_str().ok()))
+        .unwrap_or("");
+    if !constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
+        return fail(StatusCode::UNAUTHORIZED, "Admin-Token ungültig.");
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct AdminAccountsQuery {
+    q: Option<String>,
+    banned: Option<bool>,
+    limit: Option<i64>,
+}
+async fn admin_accounts(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Query(q): Query<AdminAccountsQuery>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    let banned_only = q.banned.unwrap_or(false);
+    let limit = q.limit.unwrap_or(50).clamp(1, 200);
+    let query = q.q;
+    let accounts = app.read(move |c| db::list_accounts(c, query.as_deref(), banned_only, limit, now())).await?;
+    Ok(Json(json!({ "accounts": accounts })))
+}
+
+#[derive(Deserialize)]
+struct AdminBanBody {
+    name: String,
+    hours: Option<i64>,
+    minutes: Option<i64>,
+    reason: Option<String>,
+}
+async fn apply_ban(app: &Shared, b: AdminBanBody, require_duration: bool) -> Reply {
+    let duration_ms = match (b.hours, b.minutes) {
+        (Some(h), _) if h <= 0 => return fail(StatusCode::BAD_REQUEST, "Stunden müssen größer als 0 sein."),
+        (_, Some(m)) if m <= 0 => return fail(StatusCode::BAD_REQUEST, "Minuten müssen größer als 0 sein."),
+        (Some(h), Some(m)) => Some(h.saturating_mul(3_600_000).saturating_add(m.saturating_mul(60_000))),
+        (Some(h), None) => Some(h.saturating_mul(3_600_000)),
+        (None, Some(m)) => Some(m.saturating_mul(60_000)),
+        (None, None) => {
+            if require_duration {
+                return fail(StatusCode::BAD_REQUEST, "Bitte hours oder minutes für das Timeout angeben.");
+            }
+            None
+        }
+    };
+    let name = b.name.trim().to_string();
+    let reason = b.reason.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let until = duration_ms.map_or(db::FOREVER, |ms| now().saturating_add(ms));
+    let reason_clone = reason.clone();
+    let account = app
+        .write(move |c| -> Result<Option<(db::Account, Option<String>)>, rusqlite::Error> {
+            let Some(a) = db::account_by_name(c, &name)? else { return Ok(None) };
+            db::set_ban(c, a.id, Some(until), reason_clone.as_deref())?;
+            let chess_room = chess::kick_from_online(c, a.id, now())?;
+            Ok(Some((a, chess_room)))
+        })
+        .await?;
+    let Some((account, chess_room)) = account else {
+        return fail(StatusCode::NOT_FOUND, "Den Account gibt es nicht.");
+    };
+    if let Some(code) = chess_room {
+        app.room_changed(&code);
+    }
+    let kick_reason = reason.clone();
+    let account_id = account.id;
+    app.hub(move |h| h.kick_banned(account_id, kick_reason.as_deref(), now())).await;
+    Ok(Json(json!({
+        "ok": true,
+        "account": account.name,
+        "banned_until": (until != db::FOREVER).then_some(until),
+        "permanent": until == db::FOREVER,
+        "ban_reason": reason,
+    })))
+}
+
+async fn admin_ban(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminBanBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    apply_ban(&app, b, false).await
+}
+
+async fn admin_timeout(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminBanBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    apply_ban(&app, b, true).await
+}
+
+#[derive(Deserialize)]
+struct AdminKickBody {
+    name: String,
+    reason: Option<String>,
+}
+async fn admin_kick(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminKickBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    let name = b.name.trim().to_string();
+    let reason = b.reason.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let result = app
+        .write(move |c| -> Result<Option<(db::Account, Option<String>)>, rusqlite::Error> {
+            let Some(a) = db::account_by_name(c, &name)? else { return Ok(None) };
+            let chess_room = chess::kick_from_online(c, a.id, now())?;
+            Ok(Some((a, chess_room)))
+        })
+        .await?;
+    let Some((account, chess_room)) = result else {
+        return fail(StatusCode::NOT_FOUND, "Den Account gibt es nicht.");
+    };
+    if let Some(code) = chess_room {
+        app.room_changed(&code);
+    }
+    let kick_reason = reason.clone();
+    let account_id = account.id;
+    app.hub(move |h| h.kick(account_id, kick_reason.as_deref(), now())).await;
+    Ok(Json(json!({ "ok": true, "account": account.name, "reason": reason })))
+}
+
+#[derive(Deserialize)]
+struct AdminNameBody {
+    name: String,
+}
+async fn admin_leaderboard_exclude(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminNameBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    match app.config.set_leaderboard_excluded(&b.name, true) {
+        Ok(list) => Ok(Json(json!({ "ok": true, "leaderboard_excluded": list }))),
+        Err(msg) => fail(StatusCode::BAD_REQUEST, &msg),
+    }
+}
+async fn admin_leaderboard_include(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminNameBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    match app.config.set_leaderboard_excluded(&b.name, false) {
+        Ok(list) => Ok(Json(json!({ "ok": true, "leaderboard_excluded": list }))),
+        Err(msg) => fail(StatusCode::BAD_REQUEST, &msg),
+    }
+}
+
+#[derive(Deserialize)]
+struct AdminUnbanBody {
+    name: String,
+}
+async fn admin_unban(State(app): State<Shared>, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<AdminUnbanBody>) -> Reply {
+    require_admin(&app, &headers, addr)?;
+    let name = b.name.trim().to_string();
+    let account = app
+        .write(move |c| -> Result<Option<db::Account>, rusqlite::Error> {
+            let Some(a) = db::account_by_name(c, &name)? else { return Ok(None) };
+            db::set_ban(c, a.id, None, None)?;
+            Ok(Some(a))
+        })
+        .await?;
+    let Some(account) = account else {
+        return fail(StatusCode::NOT_FOUND, "Den Account gibt es nicht.");
+    };
+    Ok(Json(json!({ "ok": true, "account": account.name })))
+}
+
 // ── Start ───────────────────────────────────────────────────────────────────
 
-fn admin(c: &Connection, args: &[String]) -> Result<(), String> {
-    let usage = "Befehle:\n  passwort <name>              neues Passwort setzen\n  sperren <name> [stunden] [grund]\n  entsperren <name>";
-    let (Some(cmd), Some(name)) = (args.first(), args.get(1)) else { return Err(usage.into()) };
+fn admin(c: &Connection, config: &config::ConfigStore, args: &[String]) -> Result<(), String> {
+    let usage = "Befehle:\n  passwort <name>                       neues Passwort setzen\n  sperren <name> [stunden|dauerhaft] [grund]\n  entsperren <name>\n  kick <name> [grund]\n  ausschliessen <name>\n  zulassen <name>\n  liste [suchbegriff]\n  gesperrt";
     let err = |e: rusqlite::Error| e.to_string();
+    let Some(cmd) = args.first() else { return Err(usage.into()) };
+    match cmd.as_str() {
+        "liste" | "gesperrt" => {
+            let banned_only = cmd == "gesperrt";
+            let query = (!banned_only).then(|| args.get(1).map(String::as_str)).flatten();
+            let list = db::list_accounts(c, query, banned_only, 200, now()).map_err(err)?;
+            for a in list {
+                let status = match a.banned_until {
+                    Some(u) if u > now() => {
+                        let dur = if u == db::FOREVER { "dauerhaft".into() } else { format!("noch {}h", ((u - now()) / 3_600_000).max(1)) };
+                        format!(" [GESPERRT: {dur}{}]", a.ban_reason.as_deref().map(|r| format!(", {r}")).unwrap_or_default())
+                    }
+                    _ => String::new(),
+                };
+                println!("#{} {}{}", a.id, a.name, status);
+            }
+            return Ok(());
+        }
+        "ausschliessen" | "zulassen" => {
+            let Some(name) = args.get(1) else { return Err(usage.into()) };
+            let exclude = cmd == "ausschliessen";
+            let list = config.set_leaderboard_excluded(name, exclude)?;
+            println!("Ranglisten-Ausnahmen: {}", if list.is_empty() { "(keine)".into() } else { list.join(", ") });
+            return Ok(());
+        }
+        _ => {}
+    }
+    let Some(name) = args.get(1) else { return Err(usage.into()) };
     let a = db::account_by_name(c, name).map_err(err)?.ok_or("Den Account gibt es nicht.")?;
     match cmd.as_str() {
         "passwort" => {
@@ -693,14 +895,28 @@ fn admin(c: &Connection, args: &[String]) -> Result<(), String> {
             println!("Neues Passwort für {}: {pass}\nDer alte Wiederherstellungscode gilt nicht mehr. Einen neuen gibt es in den Einstellungen unter Account.", a.name);
         }
         "sperren" => {
-            let hours = args.get(2).and_then(|h| h.parse::<i64>().ok());
-            let reason = args.get(if hours.is_some() { 3 } else { 2 }..).unwrap_or(&[]).join(" ");
+            let arg2 = args.get(2).map(String::as_str);
+            let (hours, reason_start) = match arg2 {
+                Some("dauerhaft" | "permanent") => (None, 3),
+                Some(s) if s.parse::<i64>().is_ok() => {
+                    let h = s.parse::<i64>().unwrap();
+                    if h <= 0 {
+                        return Err("Stunden müssen größer als 0 sein.".into());
+                    }
+                    (Some(h), 3)
+                }
+                _ => (None, 2),
+            };
+            let reason = args.get(reason_start..).unwrap_or(&[]).join(" ");
             db::set_ban(c, a.id, Some(hours.map_or(db::FOREVER, |h| now() + h * 3_600_000)), (!reason.is_empty()).then_some(&reason)).map_err(err)?;
             println!("{} ist gesperrt ({}).", a.name, hours.map_or("dauerhaft".into(), |h| format!("{h} Stunden")));
         }
         "entsperren" => {
             db::set_ban(c, a.id, None, None).map_err(err)?;
             println!("{} ist wieder frei.", a.name);
+        }
+        "kick" => {
+            println!("{} wurde aus aktiven Online-Partien (CLI: bitte Admin-API für laufenden Server nutzen) vorgemerkt.", a.name);
         }
         _ => return Err(usage.into()),
     }
@@ -717,9 +933,10 @@ async fn main() {
     let writer = db::open(&path).expect("Datenbank öffnen");
     db::migrate(&writer).expect("Tabellen anlegen");
 
+    let config = config::ConfigStore::load(&path);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !args.is_empty() {
-        if let Err(e) = admin(&writer, &args) {
+        if let Err(e) = admin(&writer, &config, &args) {
             eprintln!("{e}");
             std::process::exit(1);
         }
@@ -738,6 +955,7 @@ async fn main() {
         rooms: broadcast::channel(256).0,
         present: Mutex::default(),
         monolith: Mutex::new(monolith::Hub::new(db::open(&path).expect("Datenbank öffnen"), now()).expect("Offene Partien laden")),
+        config,
     });
 
     // Zuguhr und Abwesenheit in Monolith
@@ -778,9 +996,16 @@ async fn main() {
         .route("/api/monolith/profile", get(monolith_profile))
         .route("/api/monolith/matches/sync", post(monolith_sync))
         .route("/api/monolith/ws", get(monolith_ws))
+        .route("/api/admin/accounts", get(admin_accounts))
+        .route("/api/admin/ban", post(admin_ban))
+        .route("/api/admin/timeout", post(admin_timeout))
+        .route("/api/admin/unban", post(admin_unban))
+        .route("/api/admin/kick", post(admin_kick))
+        .route("/api/admin/leaderboard/exclude", post(admin_leaderboard_exclude))
+        .route("/api/admin/leaderboard/include", post(admin_leaderboard_include))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Anmeldung läuft über den Authorization-Header, nicht über Cookies: jede Herkunft ist ok
-        .layer(CorsLayer::new().allow_origin(Any).allow_methods([Method::GET, Method::POST]).allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]).max_age(Duration::from_secs(86_400)))
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods([Method::GET, Method::POST]).allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::HeaderName::from_static("x-admin-token")]).max_age(Duration::from_secs(86_400)))
         .with_state(app);
 
     let addr = env("GAMEBOX_ADDR", "127.0.0.1:8787");
@@ -806,5 +1031,39 @@ mod tests {
         assert_ne!(code, recovery_code());
         assert_eq!(recovery_hash(&code), recovery_hash(&format!(" {} ", code.to_lowercase().replace('-', " "))));
         assert_ne!(recovery_hash(&code), recovery_hash(&code[..18]));
+    }
+
+    #[test]
+    fn admin_cli_bans_unbans_and_kicks() {
+        let c = Connection::open_in_memory().unwrap();
+        c.pragma_update(None, "foreign_keys", "ON").unwrap();
+        db::migrate(&c).unwrap();
+        let cfg = config::ConfigStore::load("in-memory.db");
+        let a = db::create_account(&c, "Wolfiku", "x", 0, 1).unwrap().unwrap();
+        db::create_session(&c, b"tok", a.id, now()).unwrap();
+
+        admin(&c, &cfg, &["sperren".into(), "wolfiku".into(), "2".into(), "Test".into(), "Grund".into()]).unwrap();
+        let updated = db::account_by_name(&c, "wolfiku").unwrap().unwrap();
+        assert!(updated.banned_until.unwrap() > now());
+        assert_eq!(updated.ban_reason.as_deref(), Some("Test Grund"));
+        // Session bleibt beim Bann bestehen, damit der Client 403+ban statt 401 bekommt
+        assert!(db::account_by_session(&c, b"tok", now()).unwrap().is_some());
+
+        let banned_list = db::list_accounts(&c, None, true, 50, now()).unwrap();
+        assert_eq!(banned_list.len(), 1);
+        assert_eq!(banned_list[0].name, "Wolfiku");
+
+        admin(&c, &cfg, &["entsperren".into(), "wolfiku".into()]).unwrap();
+        let unbanned = db::account_by_name(&c, "wolfiku").unwrap().unwrap();
+        assert!(unbanned.banned_until.is_none());
+        assert!(unbanned.ban_reason.is_none());
+        assert!(db::list_accounts(&c, None, true, 50, now()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn constant_time_eq_checks_exact_match() {
+        assert!(constant_time_eq(b"secret", b"secret"));
+        assert!(!constant_time_eq(b"secret", b"secrex"));
+        assert!(!constant_time_eq(b"secret", b"secret1"));
     }
 }

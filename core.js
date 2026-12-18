@@ -36,7 +36,7 @@ const Core = (() => {
   // Gehört zum Account, bleibt aber auf dem Gerät: angefangene Partie und noch nicht hochgeladene Partien
   const LOCAL_KEYS = ['monolith_run', 'monolith_queue'];
 
-  const SESSION = 'gamebox_session', GUEST = 'gamebox_guest', META = 'gamebox_sync', DEVICE = 'gamebox_device', BOARDS = 'gamebox_boards';
+  const SESSION = 'gamebox_session', META = 'gamebox_sync', DEVICE = 'gamebox_device', BOARDS = 'gamebox_boards';
 
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
@@ -95,7 +95,6 @@ const Core = (() => {
 
   // ── Server ─────────────────────────────────────────────────────────────────
   let session = read(SESSION); // { token, account }
-  let guest = read(GUEST);     // { name, avatar, guest: true }: spielt ohne Account, weil der Server beim Anmelden weg war
   let reachable = true;
   const status = () => device().offline ? 'offline' : reachable && navigator.onLine ? 'online' : 'nonet';
 
@@ -130,13 +129,6 @@ const Core = (() => {
   function setSession(s) {
     session = s;
     if (s) write(SESSION, s); else localStorage.removeItem(SESSION);
-    if (s) { guest = null; localStorage.removeItem(GUEST); }
-  }
-  // Spielstände bleiben auf dem Gerät. Wer sich später registriert, nimmt sie mit (siehe enter)
-  function playAsGuest(profile) {
-    guest = { ...profile, guest: true };
-    write(GUEST, guest);
-    changed('account');
   }
   function setAccount(account) { setSession({ ...session, account }); changed('account'); }
 
@@ -307,7 +299,7 @@ const Core = (() => {
 
   return {
     on: fn => listeners.add(fn), read, write, status, reachable: () => reachable && navigator.onLine, settings, setSettings, device, setDevice,
-    account: () => session?.account || guest, playAsGuest, ping: () => api('/api/health', null, { timeout: 4000 }), register, login, recover, logout, setProfile, setPassword, newRecovery, logoutOthers, deleteAccount,
+    account: () => session?.account || null, ping: () => api('/api/health', null, { timeout: 4000 }), register, login, recover, logout, setProfile, setPassword, newRecovery, logoutOthers, deleteAccount,
     check: () => api('/api/me', null, { timeout: 4000 }).then(r => setAccount(r.account)),
     sync, dirty: () => dirtyKeys().length > 0, lastSync: () => read(META)?.at || 0,
     openConflicts, resolveConflict, setRunningGame, deleteSave, hasSave, isSynced,
@@ -317,7 +309,7 @@ const Core = (() => {
 
 // Für die Spiele im iframe (gleiche Adresse): parent.GameBox
 window.GameBox = {
-  account: () => { const me = Core.account(); return me?.guest ? null : me; },
+  account: () => Core.account(),
   boards: Core.boards,
   cachedBoards: Core.cachedBoards
 };

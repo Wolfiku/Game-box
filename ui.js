@@ -65,7 +65,6 @@ function ago(ts) {
 }
 function syncLabel() {
   const st = Core.status();
-  if (Core.account()?.guest) return 'Ohne Account, nur auf diesem Gerät';
   if (st === 'offline') return 'Offline-Modus';
   if (st === 'nonet') return 'Keine Verbindung';
   return Core.lastSync() ? `Gesichert ${ago(Core.lastSync())}` : 'Online';
@@ -139,18 +138,12 @@ const Auth = (() => {
     pass.type = show ? 'text' : 'password';
     $('auth-eye').textContent = show ? 'Verbergen' : 'Zeigen';
   });
-  // Server weg: alle paar Sekunden nachsehen und so lange das Spielen ohne Account anbieten
+  // Server weg: alle paar Sekunden nachsehen
   let probe = 0;
   const drawDown = () => { $('auth-down').hidden = Core.reachable(); if (!$('auth-down').hidden) notice($('auth-error'), ''); };
   const look = () => { if (!document.hidden) Core.ping().catch(() => {}).then(drawDown); };
   Core.on(what => { if (what === 'status') drawDown(); });
   const leavePage = () => { clearInterval(timer); clearInterval(probe); };
-  $('auth-guest').addEventListener('click', async () => {
-    leavePage();
-    pass.value = code.value = '';
-    Core.playAsGuest({ name: name.value.trim() || 'Gast', avatar: color });
-    await done();
-  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('auth-submit'), label = btn.textContent;
@@ -517,16 +510,8 @@ const Settings = (() => {
     toAuth('login');
   }
 
-  // Statt der Seiten, die einen Account brauchen
-  const guestPage = () => {
-    const go = mode => () => { if (runningGame()) toast('Schließ zuerst das Spiel.'); else toAuth(mode); };
-    return [group('', row('Du spielst ohne Account', 'Deine Spielstände liegen nur auf diesem Gerät. Mit einem Account sind sie gesichert, und du kommst in die Bestenlisten.')),
-      group('', row('Neu hier?', 'Deine Spielstände von diesem Gerät kommen mit.', button('Account erstellen', 'primary', go('register'))), row('Schon einen Account?', '', button('Anmelden', '', go('login'))))];
-  };
-
   const PAGES = {
     account: ['Account', 'user', () => {
-      if (Core.account().guest) return guestPage();
       const me = Core.account(), card = el('div', 'set-me'), avatar = el('span', 'avatar big'), copy = el('div');
       paintAvatar(avatar, me.name, me.avatar);
       copy.append(el('strong', '', me.name), el('span', '', `Dabei seit ${new Date(me.created_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`));
@@ -548,11 +533,11 @@ const Settings = (() => {
     saves: ['Spielstände', 'save', () => {
       const rows = _startGamesList.filter(g => Core.hasSave(g.path)).map(g => {
         const info = SAVE_INFO[g.path]?.(readJson);
-        const del = button('Löschen', 'danger'), guest = Core.account().guest;
+        const del = button('Löschen', 'danger');
         twoTap(del, 'Wirklich löschen?', async () => { await Core.deleteSave(g.path).catch(() => {}); refreshHome(); open('saves'); });
         const running = runningGame()?.path === g.path;
         del.disabled = running;
-        const r = row(g.name, running ? 'Läuft gerade' : [info && `${shortNumber(info.amount)} ${info.unit}`, guest ? 'nur auf diesem Gerät' : Core.isSynced(g.path) ? 'im Account gesichert' : 'noch nicht gesichert'].filter(Boolean).join(', '), del);
+        const r = row(g.name, running ? 'Läuft gerade' : [info && `${shortNumber(info.amount)} ${info.unit}`, Core.isSynced(g.path) ? 'im Account gesichert' : 'noch nicht gesichert'].filter(Boolean).join(', '), del);
         const img = el('img', 'set-icon');
         img.src = BASE + g.icon;
         img.alt = '';
@@ -565,7 +550,7 @@ const Settings = (() => {
         open('saves');
       });
       return [
-        Core.account().guest ? group('', row('Nur auf diesem Gerät', 'Mit einem Account werden deine Spielstände automatisch gesichert.', button('Zum Account', 'primary', () => open('account')))) : group('', row('Automatisch gesichert', syncLabel(), now)),
+        group('', row('Automatisch gesichert', syncLabel(), now)),
         group('Deine Spiele', ...(rows.length ? rows : [row('Noch keine Spielstände', 'Sobald du spielst, tauchen sie hier auf.')]))
       ];
     }],
@@ -596,7 +581,6 @@ const Settings = (() => {
       ];
     }],
     privacy: ['Privatsphäre', 'shield', () => {
-      if (Core.account().guest) return guestPage();
       const others = button('Abmelden', '');
       twoTap(others, 'Sicher?', async () => {
         try { const n = await Core.logoutOthers(); toast(n ? `${n} ${n === 1 ? 'Gerät' : 'Geräte'} abgemeldet.` : 'Du bist nur hier angemeldet.'); } catch (e) { toast(e.message); }
