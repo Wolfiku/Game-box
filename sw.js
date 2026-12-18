@@ -11,7 +11,7 @@ const DONE = BASE + '__fertig';
 
 // Der Kern der Box und kleine Spiele. Fehlt hier eine Datei, lädt sie trotzdem, nur eben direkt aus dem Netz
 const FILES = [
-  'index.html', 'style.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'trailer.js', 'trailer.css', 'manifest.json', 'rechtliches.html',
+  'index.html', 'style.css', 'christmas.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'christmas.js', 'trailer.js', 'trailer.css', 'manifest.json', 'rechtliches.html',
   'assets/bg-wallpaper.jpg', 'assets/ui-bg.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
   'games/gamelist.json', 'playtest.json',
   'games/byte-land/index.html', 'games/byte-land/style.css', 'games/byte-land/game.js',

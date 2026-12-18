@@ -13,7 +13,7 @@
     // Reparatur. Steht absichtlich hier und braucht keine andere Datei: Startet die Game-Box nicht, wirft sie alle
     // gespeicherten Dateien weg und lädt sich frisch. Spielstände und Account bleiben, die liegen woanders.
     window.repairGameBox = async () => {
-      const files = ['./', 'index.html', 'style.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'trailer.js', 'trailer.css'];
+      const files = ['./', 'index.html', 'style.css', 'christmas.css', 'core.js', 'ui.js', 'stats.js', 'app.js', 'nav.js', 'christmas.js', 'trailer.js', 'trailer.css'];
       // Ohne Netz nichts löschen, sonst geht gar nichts mehr
       const page = await fetch('index.html?neu=' + Date.now(), { cache: 'no-store' });
       if (!page.ok || !(await page.text()).includes('repairGameBox')) throw new Error('Server nicht erreichbar');
@@ -50,6 +50,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="christmas.css"/>
 </head>
 <body>
 
@@ -441,6 +442,7 @@
 <script src="stats.js"></script>
 <script src="app.js"></script>
 <script src="nav.js"></script>
+<script src="christmas.js"></script>
 
 </body>
 </html>
