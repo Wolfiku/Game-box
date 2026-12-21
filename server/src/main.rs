@@ -53,6 +53,7 @@ struct App {
     dummy_hash: String,
     rooms: broadcast::Sender<String>, // Raumcode, sobald sich dort etwas ändert
     present: Mutex<HashMap<(String, i64), (Instant, Instant)>>, // (seit wann, zuletzt) am Brett
+    watchers: Mutex<HashMap<String, HashMap<i64, Instant>>>, // Raumcode -> Zuschauer, zuletzt gesehen
     monolith: Mutex<monolith::Hub>, // laufende Partien
     config: config::ConfigStore,
 }
@@ -422,6 +423,7 @@ async fn health() -> Json<Value> {
 const GONE: Duration = Duration::from_secs(60); // so lange darf man mitten in der Partie weg sein
 const AWAY: Duration = Duration::from_secs(15);
 const HOLD: Duration = Duration::from_secs(25); // so lange hält der Server eine Anfrage offen, wenn nichts passiert
+const WATCH: Duration = Duration::from_secs(40); // so lange zählt ein Zuschauer nach seiner letzten Anfrage noch mit
 
 impl App {
     fn room_changed(&self, code: &str) {
@@ -443,6 +445,29 @@ impl App {
         mine.1 = now;
         let here = now - mine.0;
         map.entry((code.to_string(), opponent)).or_insert((now, now)).1.elapsed().min(here)
+    }
+
+    /// Zählt die Zuschauer eines Raums. Mit `viewer` meldet sich dabei ein Zuschauer an oder bleibt dabei.
+    /// Kommt jemand neu dazu, erfahren es alle, die gerade auf den Raum warten.
+    fn watchers(&self, code: &str, viewer: Option<i64>) -> usize {
+        let (count, joined) = {
+            let mut all = self.watchers.lock().unwrap_or_else(|e| e.into_inner());
+            if all.len() > 10_000 {
+                all.retain(|_, room| room.values().any(|seen| seen.elapsed() < WATCH));
+            }
+            let room = all.entry(code.to_string()).or_default();
+            room.retain(|_, seen| seen.elapsed() < WATCH);
+            let joined = viewer.is_some_and(|id| room.insert(id, Instant::now()).is_none());
+            let count = room.len();
+            if count == 0 {
+                all.remove(code);
+            }
+            (count, joined)
+        };
+        if joined {
+            self.room_changed(code);
+        }
+        count
     }
 }
 
@@ -537,19 +562,23 @@ struct Since {
     since: Option<i64>,
     #[serde(default)]
     away: u8,
+    /// Wie viele Zuschauer der Client zuletzt kannte. Ändert sich die Zahl, kommt sofort eine Antwort
+    watchers: Option<usize>,
 }
 
 /// Antwortet sofort, wenn der Client nicht auf dem neuesten Stand ist. Sonst wartet die Anfrage,
 /// bis im Raum etwas passiert. Züge kommen so ohne Verzögerung an und ohne dauerndes Nachfragen.
+/// Wer nicht mitspielt, schaut zu: er sieht dasselbe, kann aber nichts ändern und zählt als Zuschauer.
 async fn chess_room_get(State(app): State<Shared>, user: User, Path(id): Path<String>, Query(q): Query<Since>) -> Reply {
     let (me, code) = (user.account.id, room_code(&id));
     let mut changes = app.rooms.subscribe();
     let until = Clock::now() + HOLD;
     loop {
         let c = code.clone();
-        let mut room = app.read(move |db| chess::room_get(db, me, &c, now())).await?;
+        let mut room = app.read(move |db| chess::room_get(db, &c, now())).await?;
+        let player = room.has(me);
         let mut away = false;
-        if let (Some(opponent), "playing") = (room.opponent_of(me), room.status.as_str()) {
+        if let (true, Some(opponent), "playing") = (player, room.opponent_of(me), room.status.as_str()) {
             let gone = app.opponent_gone(&code, me, opponent);
             away = gone > AWAY;
             if gone > GONE || room.clock_left() == 0 {
@@ -558,8 +587,9 @@ async fn chess_room_get(State(app): State<Shared>, user: User, Path(id): Path<St
                 app.room_changed(&code);
             }
         }
-        if q.since != Some(room.rev) || away != (q.away == 1) || Clock::now() >= until {
-            return Ok(Json(json!({ "room": room, "away": away })));
+        let watchers = app.watchers(&code, (!player && room.status != "finished").then_some(me));
+        if q.since != Some(room.rev) || away != (q.away == 1) || q.watchers.is_some_and(|w| w != watchers) || Clock::now() >= until {
+            return Ok(Json(json!({ "room": room, "away": away, "watchers": watchers })));
         }
         // Zwischendurch aufwachen: Zeit abgelaufen? Gegner weg?
         let mut wake = until.min(Clock::now() + Duration::from_secs(5));
@@ -954,6 +984,7 @@ async fn main() {
         dummy_hash: hash_password(&random_text(16)),
         rooms: broadcast::channel(256).0,
         present: Mutex::default(),
+        watchers: Mutex::default(),
         monolith: Mutex::new(monolith::Hub::new(db::open(&path).expect("Datenbank öffnen"), now()).expect("Offene Partien laden")),
         config,
     });

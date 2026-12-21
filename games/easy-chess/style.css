@@ -140,6 +140,18 @@ button { cursor: pointer; touch-action: manipulation; }
 .moves b.now { color: #a9d876; font-weight: 700; }
 
 .actions { grid-area: actions; display: flex; gap: 4px; padding: 4px 8px 8px calc(66px + var(--left)); }
+
+/* Schließen: unten links, im Menü und in der Partie an derselben Stelle (nur in der Game-Box) */
+.quit { position: fixed; left: calc(10px + var(--left)); bottom: calc(10px + var(--bottom)); z-index: 20; display: grid; place-items: center; width: 50px; height: 50px; border: 0; border-radius: 14px; background: var(--raised); color: #dedad2; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.quit:active { background: #46433e; transform: scale(.95); }
+.quit svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+body.boxed .menu { padding-bottom: calc(80px + var(--bottom)); }
+
+/* Zuschauen */
+.watchers { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--raised); color: var(--soft); font-size: .8rem; font-weight: 700; vertical-align: 1px; }
+.watchers svg, .watch-count svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.spec-tag { align-self: flex-start; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--gold); color: #1c1406; font-size: .8rem; font-weight: 800; }
+dialog .watch-count:empty { display: none; }
 .actions button { flex: 1; min-width: 0; min-height: 54px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: #dedad2; font-size: .8rem; font-weight: 600; }
 .actions button:active { background: var(--raised); }
 .actions svg { display: block; width: 24px; height: 24px; margin: 0 auto 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

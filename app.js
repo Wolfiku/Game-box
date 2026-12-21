@@ -847,6 +847,10 @@ async function launchGame(game) {
   _playedSince = Date.now();
 }
 const reloadGame = () => frame.contentWindow.location.reload();
+// Spiele mit eigenem Schließen-Knopf melden sich hier
+window.addEventListener('message', e => {
+  if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.gamebox === 'schliessen' && _running) closeGame();
+});
 function closeGame() {
   countPlay();
   openInFrame('about:blank');

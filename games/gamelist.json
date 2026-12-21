@@ -79,6 +79,7 @@
       "icon": "games/easy-chess/icon.svg",
       "screenshot": "games/easy-chess/menu-hero.svg",
       "path": "games/easy-chess/index.html",
+      "menuLook": "eigen",
       "patchlogs": [
         {
           "version": "1.1",

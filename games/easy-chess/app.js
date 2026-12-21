@@ -312,14 +312,20 @@
     const mine = game.turn === myColor;
     $('status').textContent = over ? result
       : mode === 'online' && lost ? 'Verbindung weg. Ich versuche es weiter …'
+      : spectating ? (game.inCheck() ? 'Schach! ' : '') + `${players()[game.turn].name} ist am Zug.`
       : mode === 'online' && away ? 'Dein Gegner ist gerade weg. Nach einer Minute gewinnst du.'
       : (game.inCheck() ? 'Schach! ' : '') + (mine ? 'Du bist am Zug.' : mode === 'bot' ? 'Der Bot überlegt.' : 'Dein Gegner ist am Zug.');
-    const online = mode === 'online';
-    $('act-draw').hidden = over || !online;
-    $('act-resign').hidden = over;
-    $('act-again').hidden = !over;
-    $('act-menu').hidden = online && !over;
-    $('offer').hidden = over || !online || !room.draw_offer_by || room.draw_offer_by === myId();
+    const online = mode === 'online', playing = online && !spectating;
+    $('spec-tag').hidden = !spectating;
+    $('watchers').hidden = !online || !watchers;
+    $('watchers').querySelector('b').textContent = watchers;
+    $('act-draw').hidden = over || !playing;
+    $('act-code').hidden = over || !playing;
+    $('act-resign').hidden = over || spectating;
+    $('act-again').hidden = !over || spectating;
+    $('act-menu').hidden = playing && !over;
+    $('offer').hidden = over || !playing || !room.draw_offer_by || room.draw_offer_by === myId();
+    paintWatch();
   }
 
   function playMove(uci, animate = true) {
@@ -454,6 +460,7 @@
     $('end-crowns').textContent = crowns.delta > 0 ? `+${crownsText(crowns.delta)}` : crowns.delta < 0 ? crownsText(crowns.delta) : '';
     $('end-rank').textContent = crowns.note || (profile ? `${profile.rank_label}, ${crownsText(profile.crowns)}` : '');
     $('end-again').textContent = mode === 'bot' ? 'Nochmal' : 'Neuer Gegner';
+    $('end-again').hidden = false;
     // kurz Zeit, den letzten Zug zu sehen
     setTimeout(() => { if (over && !$('game').hidden && !$('dlg-end').open) $('dlg-end').showModal(); }, 700);
   }
@@ -549,13 +556,17 @@
 
   // ── Online ────────────────────────────────────────────────────────────────
   let room = null, roomAt = 0, away = false, lost = false, sending = false, watching = null, searching = false;
+  let spectating = false, watchers = 0; // spectating: Partie anderer Leute, nur ansehen
   const myId = () => session()?.account?.id ?? profile?.account_id;
+  const plays = r => [r.white, r.black].some(p => p && p.account_id === myId());
   const side = r => r.white?.account_id === myId() ? 'w' : 'b';
 
   function stopOnline() {
     watching?.abort();
     watching = null;
-    sending = searching = away = lost = false;
+    sending = searching = away = lost = spectating = false;
+    watchers = 0;
+    $('dlg-watch').close();
   }
 
   function onlineError(text) {
@@ -609,12 +620,26 @@
     if (!inSearch) api('/api/chess/queue/leave', {}).catch(() => {});
   }
 
-  function enter(r) {
+  function enter(r, watch_ = false) {
     stopOnline();
     stopBot();
     room = null;
+    spectating = watch_;
     onRoom(r, false);
     if (r.status !== 'finished') watch(r.id);
+  }
+
+  // Code eingegeben: offener Raum = mitspielen, laufende Partie = zuschauen, eigene Partie = weiterspielen
+  async function joinCode(code) {
+    onlineError();
+    if (needAccount()) return;
+    try {
+      const r = (await api(`/api/chess/rooms/${code}`)).room;
+      if (plays(r)) enter(r);
+      else if (r.status === 'waiting') friendRoom('/api/chess/rooms/join', { code });
+      else if (r.status === 'finished') onlineError('Diese Partie ist schon vorbei.');
+      else enter(r, true);
+    } catch (e) { onlineError(e.message); }
   }
 
   // Die Anfrage bleibt am Server offen, bis sich im Raum etwas tut
@@ -624,11 +649,14 @@
     while (watching === me && room.status !== 'finished') {
       const started = Date.now();
       try {
-        const r = await api(`/api/chess/rooms/${code}?since=${room.rev}&away=${+away}`, null, { timeout: 35000, signal: me.signal });
+        const r = await api(`/api/chess/rooms/${code}?since=${room.rev}&away=${+away}&watchers=${watchers}`, null, { timeout: 35000, signal: me.signal });
         if (watching !== me) return;
         fails = 0;
         lost = false;
+        const changed = (Number(r.watchers) || 0) !== watchers;
+        watchers = Number(r.watchers) || 0;
         onRoom(r.room, r.away);
+        if (changed && !$('game').hidden) paintStatus();
       } catch (e) {
         if (watching !== me) return;
         if (e.status === 403 || e.status === 404) { toast(e.message); showMenu(); return; }
@@ -646,11 +674,12 @@
     room = next;
     roomAt = performance.now();
     if (isAway !== undefined) away = isAway;
+    if (room.status === 'waiting' && spectating) { toast('Die Partie hat noch nicht begonnen.'); showMenu(); return; }
     if (room.status === 'waiting') { showWait('Dein Raum ist offen', 'Schick den Code an deinen Freund. Antippen teilt ihn.', room.id); return; }
 
     const moves = room.moves.map(m => m.uci), h = game.history;
     if (was !== 'playing' && !(was === 'finished' && mode === 'online')) {
-      openGame('online', side(room), moves);
+      openGame('online', spectating ? '-' : side(room), moves); // Zuschauer haben keine Farbe und ziehen nie
       if (was === 'waiting') tone(440, .12);
     } else if (moves.length > h.length && h.every((m, i) => m.uci === moves[i])) {
       $('dlg-promo').close();
@@ -668,6 +697,7 @@
     const r = room;
     over = true;
     sending = false;
+    if (spectating) { endWatching(r); return; }
     paintStatus();
     $('dlg-resign').close();
     const mine = side(r), outcome = r.result === 'draw' ? 'draw' : (r.result === 'white') === (mine === 'w') ? 'win' : 'loss';
@@ -676,6 +706,33 @@
     if (room !== r || $('game').hidden) return;
     const delta = mine === 'w' ? r.white_crown_delta : r.black_crown_delta;
     finish(outcome, r.result_reason, r.mode === 'ranked' ? { delta } : { note: 'Nur zum Spaß: Deine Kronen bleiben gleich.' });
+  }
+
+  // Zuschauer: Ergebnis ohne Kronen, nur wer gewonnen hat
+  function endWatching(r) {
+    const who = players(), winner = r.result === 'white' ? who.w.name : r.result === 'black' ? who.b.name : null;
+    const reason = r.result_reason === 'aborted' ? REASONS.aborted : REASONS[r.result_reason] || '';
+    result = r.result_reason === 'aborted' ? 'Abgebrochen' : `${winner ? `${winner} gewinnt` : 'Remis'}${reason ? `: ${reason}` : ''}`;
+    select(-1);
+    paintAll();
+    tone(440, .14);
+    $('end-title').textContent = r.result_reason === 'aborted' ? 'Abgebrochen' : winner ? `${winner} gewinnt` : 'Remis';
+    $('end-reason').textContent = reason;
+    $('end-crowns').textContent = $('end-rank').textContent = '';
+    $('end-again').hidden = true;
+    setTimeout(() => { if (over && spectating && !$('game').hidden && !$('dlg-end').open) $('dlg-end').showModal(); }, 700);
+  }
+
+  // Zuschauen lassen: Code zeigen und teilen
+  function paintWatch() {
+    if (!$('dlg-watch').open || !room) return;
+    $('watch-code').textContent = room.id;
+    $('watch-count').innerHTML = watchers ? `${$('watchers').querySelector('svg').outerHTML}${watchers === 1 ? 'Einer schaut gerade zu' : `${watchers} schauen gerade zu`}` : '';
+  }
+  function shareCode(text) {
+    const copied = () => toast('Code kopiert.');
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else navigator.clipboard?.writeText(room.id).then(copied).catch(() => {});
   }
 
   async function sendMove(uci, count) {
@@ -759,16 +816,24 @@
     const code = $('join-code').value.trim().toUpperCase();
     if (code.length !== 6) { onlineError('Der Raumcode hat 6 Zeichen.'); return; }
     $('join-code').blur(); // Tastatur weg
-    friendRoom('/api/chess/rooms/join', { code });
+    joinCode(code);
   });
   on('open-board', openList);
   on('wait-cancel', cancelWait);
   $('dlg-wait').addEventListener('cancel', e => { e.preventDefault(); cancelWait(); });
-  on('wait-code', () => {
-    const copied = () => toast('Code kopiert.');
-    if (navigator.share) navigator.share({ text: `Spiel Easy Chess mit mir in der Game-Box. Raumcode: ${room.id}` }).catch(() => {});
-    else navigator.clipboard?.writeText(room.id).then(copied).catch(() => {});
-  });
+  on('wait-code', () => shareCode(`Spiel Easy Chess mit mir in der Game-Box. Raumcode: ${room.id}`));
+  on('act-code', () => { $('dlg-watch').showModal(); paintWatch(); });
+  const watchText = () => `Schau mir in Easy Chess zu. Öffne in der Game-Box Easy Chess, Online, und gib diesen Raumcode ein: ${room.id}`;
+  on('watch-code', () => shareCode(watchText()));
+  on('watch-share', () => shareCode(watchText()));
+  // In der Game-Box: unten links schließen, statt des schwebenden Knopfs der Box
+  let boxed = false;
+  try { boxed = window.frameElement?.id === 'game-frame'; } catch {} // fremde Seite drumherum: kein Knopf
+  if (boxed) {
+    document.body.classList.add('boxed');
+    $('quit').hidden = false;
+    on('quit', () => window.parent.postMessage({ gamebox: 'schliessen' }, location.origin));
+  }
   on('act-flip', () => { flipped = !flipped; buildBoard(); paintAll(); });
   on('act-draw', () => roomAction('draw', { action: 'offer' }, 'Remis angeboten.'));
   on('offer-yes', () => roomAction('draw', { action: 'accept' }));

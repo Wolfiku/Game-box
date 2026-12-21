@@ -1106,6 +1106,10 @@ body {
 .game-menu-btn[data-look="tal"] svg { display: none; }
 .game-menu-btn[data-look="tal"]::before { content: ''; width: 32px; height: 32px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23ffd25e' d='M12 1.5999999999999996l4.33 2.5v5L12 11.6l-4.33-2.500v-5z'/><path fill='%238cc453' d='M6.8 10.8l4.33 2.5v5L6.8 20.8l-4.33-2.500v-5z'/><path fill='%2368cdc6' d='M17.2 10.8l4.33 2.5v5L17.2 20.8l-4.33-2.500v-5z'/></svg>") center / contain no-repeat; }
 
+/* Spiele mit eigenem Schließen-Knopf (Easy Chess): kein schwebender Knopf.
+   Er bleibt unsichtbar im Layout, damit Controller und Fernbedienung das Menü weiter daran aufklappen können */
+.game-menu-btn[data-look="eigen"] { visibility: hidden; pointer-events: none; }
+
 /* Monolith: oben links, rund, dunkelgrau auf Schwarz */
 .game-menu-btn[data-look="monolith"] {
   top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); bottom: auto;
