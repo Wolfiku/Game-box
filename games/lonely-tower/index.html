@@ -1179,13 +1179,25 @@ function spawnParts(x,y,col,n=6){
   }
 }
 
-function spawnProjectile(x, y, tx, ty, dmg, crit, scrit, type, bounces) {
-  const dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy) || 1;
+// Dragon-Kugeln verfolgen ihr Ziel (Homing): sie treffen immer, auch wenn der Gegner weiterläuft
+function spawnProjectile(x, y, target, dmg, crit, scrit, type, bounces) {
+  const dx = target.x - x, dy = target.y - y, dist = Math.hypot(dx, dy) || 1;
   const speed = 8 + (save.shop.c_atkspd2||0) * 0.5;
   state.projectiles.push({
-      x, y, vx: (dx/dist)*speed, vy: (dy/dist)*speed,
-      dmg, crit, scrit, type, bounces: bounces || 0
+      x, y, vx: (dx/dist)*speed, vy: (dy/dist)*speed, speed, target,
+      dmg, crit, scrit, type, bounces: bounces || 0, hits: [], trail: []
   });
+}
+const alive = e => e && !e.dead && e.hp > 0;
+// Nächster lebender Gegner, der von dieser Kugel noch nicht getroffen wurde
+function nearestEnemy(x, y, exclude) {
+  let best = null, bd = Infinity;
+  for (const e of state.enemies) {
+    if (!alive(e) || (exclude && exclude.includes(e))) continue;
+    const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
 }
 
 function applyDamage(tgt, baseDmg, crit, scrit, allowSplash) {
@@ -1341,7 +1353,7 @@ function update(){
       for(let i=0; i<shots; i++){
         const rTgt = i===0 ? tgt : s.enemies[Math.floor(Math.random()*s.enemies.length)];
         const mPos = getMuzzlePos(t.x, t.y, 18, t.type, t.angle);
-        if(t.type==='dragon') spawnProjectile(mPos.x, mPos.y, rTgt.x, rTgt.y, dmg, crit, scrit, 'dragon', (s.pierceLv||0) + Math.floor(getShipPermLv('pierce')*0.34) + (save.shop.c_pierce||0));
+        if(t.type==='dragon') spawnProjectile(mPos.x, mPos.y, rTgt, dmg, crit, scrit, 'dragon', (s.pierceLv||0) + Math.floor(getShipPermLv('pierce')*0.34) + (save.shop.c_pierce||0));
         else {
           s.effects.push({x1:mPos.x, y1:mPos.y, x2:rTgt.x, y2:rTgt.y, timer:10, crit, scrit});
           applyDamage(rTgt, dmg, crit, scrit, true);
@@ -1373,7 +1385,7 @@ function update(){
         let dmg = t.dmg*m.dmgMult, crit=false;
         if(Math.random()<s.tower.critChance) crit=true;
         if(t.type==='dragon'){
-          spawnProjectile(m.x, m.y-8, tgt.x, tgt.y, dmg, crit, false, 'dragon', (s.pierceLv||0) + (save.shop.c_pierce||0));
+          spawnProjectile(m.x, m.y-8, tgt, dmg, crit, false, 'dragon', (s.pierceLv||0) + (save.shop.c_pierce||0));
         } else {
           s.effects.push({x1:m.x,y1:m.y,x2:tgt.x,y2:tgt.y,timer:8,crit,scrit:false,mini:true});
           applyDamage(tgt, dmg, crit, false, false);
@@ -1394,27 +1406,37 @@ function update(){
     }
   }
 
-  // Projectiles (Dragon Kugeln)
+  // Projectiles (Dragon Kugeln): fliegen auf das Ziel zu und lenken jeden Frame nach
   for(let i=s.projectiles.length-1; i>=0; i--){
     const p = s.projectiles[i];
-    p.x += p.vx * gs; p.y += p.vy * gs;
-    let hit = null;
-    for(const e of s.enemies){
-      if(!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < e.sz/2 + 8) { hit = e; break; }
+    if(!alive(p.target)) p.target = nearestEnemy(p.x, p.y, p.hits);
+    p.trail.push({x:p.x, y:p.y}); if(p.trail.length > 7) p.trail.shift();
+    const tg = p.target;
+    if(!tg){
+      // Kein Gegner mehr da: geradeaus weiter und verblassen
+      p.x += p.vx * gs; p.y += p.vy * gs;
+      if(p.x < -100 || p.x > canvas.width + 100 || p.y < -100 || p.y > canvas.height + 100) s.projectiles.splice(i, 1);
+      continue;
     }
-    if(hit){
-      applyDamage(hit, p.dmg, p.crit, p.scrit, true);
+    // Immer schneller als das Ziel, damit sie es sicher einholt
+    const speed = Math.max(p.speed, tg.spd * 2 + 2);
+    const dx = tg.x - p.x, dy = tg.y - p.y, dist = Math.hypot(dx, dy) || 1;
+    const step = speed * gs;
+    if(dist <= step + tg.sz/2){
+      p.x = tg.x; p.y = tg.y;
+      applyDamage(tg, p.dmg, p.crit, p.scrit, true);
+      spawnParts(tg.x, tg.y, p.scrit ? '#ff4444' : p.crit ? '#ffcc00' : '#ff8a1e', 5);
+      p.hits.push(tg);
       if(p.bounces > 0){
         p.bounces--;
-        const rTgt = s.enemies[Math.floor(Math.random()*s.enemies.length)];
-        if(rTgt && !rTgt.dead){
-          const dist = Math.hypot(rTgt.x - hit.x, rTgt.y - hit.y) || 1, speed = Math.hypot(p.vx, p.vy);
-          p.vx = ((rTgt.x - hit.x)/dist)*speed; p.vy = ((rTgt.y - hit.y)/dist)*speed;
-        }
-      } else { s.projectiles.splice(i, 1); continue; }
-    } else if(p.x < -100 || p.x > canvas.width + 100 || p.y < -100 || p.y > canvas.height + 100){
+        p.target = nearestEnemy(p.x, p.y, p.hits);
+        if(p.target){ p.trail.length = 0; continue; }
+      }
       s.projectiles.splice(i, 1);
+      continue;
     }
+    p.vx = (dx/dist) * speed; p.vy = (dy/dist) * speed;
+    p.x += p.vx * gs; p.y += p.vy * gs;
   }
 
   // Effects + parts + popups + rings
@@ -1531,12 +1553,6 @@ function draw(){
     }
   }
 
-  // Draw Projectiles
-  for(const p of s.projectiles) {
-    ctx.beginPath(); ctx.arc(p.x, p.y, 4 + (p.scrit?2:p.crit?1:0), 0, Math.PI*2);
-    ctx.fillStyle = p.scrit ? '#ff4444' : p.crit ? '#ffcc00' : '#ff7700'; ctx.fill();
-    ctx.fillStyle = 'rgba(255, 100, 0, 0.4)'; ctx.beginPath(); ctx.arc(p.x - p.vx*2, p.y - p.vy*2, 3, 0, Math.PI*2); ctx.fill();
-  }
 
   ctx.save();
   for(const p of s.particles){ ctx.globalAlpha=p.life/p.maxLife; ctx.fillStyle=p.col; ctx.fillRect(p.x-p.sz/2,p.y-p.sz/2,p.sz,p.sz); }
@@ -1555,6 +1571,29 @@ function draw(){
     ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(e.x-bw/2-1,e.y-e.sz/2-9,bw+2,6);
     ctx.fillStyle=hr>.5?'#4ade80':hr>.25?'#facc15':'#ef4444'; ctx.fillRect(e.x-bw/2,e.y-e.sz/2-8,bw*hr,4);
   }
+
+  // Dragon-Kugeln: Feuerball mit Glühen und Schweif, über den Gegnern
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for(const p of s.projectiles) {
+    const r = 4 + (p.scrit?2:p.crit?1:0);
+    const [core, mid, glow] = p.scrit ? ['#ffe0e0','#ff4444','255,60,60'] : p.crit ? ['#fffbe0','#ffcc00','255,200,40'] : ['#fff2d0','#ff8a1e','255,120,20'];
+    // Durchgehender Schweif: wird zum Ende hin dünner und blasser
+    ctx.lineCap = 'butt';
+    const pts = [...p.trail, {x:p.x, y:p.y}];
+    for(let k=1; k<pts.length; k++){
+      const f = k/(pts.length-1);
+      ctx.strokeStyle = `rgba(${glow},${0.5*f})`;
+      ctx.lineWidth = r*2*(0.2+0.8*f);
+      ctx.beginPath(); ctx.moveTo(pts[k-1].x, pts[k-1].y); ctx.lineTo(pts[k].x, pts[k].y); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r*2.6);
+    g.addColorStop(0, `rgba(${glow},0.55)`); g.addColorStop(1, `rgba(${glow},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r*2.6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = mid; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(p.x, p.y, r*0.5, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
 
   for(const m of miniInGame){
     if(m.type==='miniMoney'){
@@ -1952,7 +1991,8 @@ function saveActiveRun(){
   try{
     const cleanState = {
       ...state,
-      tower: { ...state.tower, laserTarget: null }
+      tower: { ...state.tower, laserTarget: null },
+      projectiles: []
     };
     const cleanMini = (miniInGame || []).map(m => ({ ...m, laserTarget: null }));
     localStorage.setItem(ACTIVE_RUN_KEY, JSON.stringify({
@@ -2011,6 +2051,7 @@ function mmResumeGame(){
   const saved = loadActiveRun();
   if(!saved){ mmStartGame(); return; }
   state = saved.state;
+  state.projectiles = []; // alte Kugeln ohne Ziel nicht mitnehmen
   miniInGame = saved.miniInGame || [];
   goldMult = saved.goldMult ?? 1; goldMultLv = saved.goldMultLv ?? 0; goldMultCost = saved.goldMultCost ?? 10;
   regenLv = saved.regenLv ?? 0; regenCost = saved.regenCost ?? 250; regenRate = saved.regenRate ?? 0.1;
