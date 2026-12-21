@@ -67,7 +67,7 @@
         <p class="note" id="online-note"></p>
         <h3>Mit einem Freund</h3>
         <form id="join-form" class="join">
-          <input id="join-code" type="text" maxlength="6" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
+          <input id="join-code" type="text" maxlength="6" placeholder="Raumcode" title="Raumcode zum Mitspielen oder Zuschauen" aria-label="Raumcode" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
           <button class="btn" type="submit">Beitreten</button>
         </form>
         <button id="create-room" class="btn" type="button">Eigenen Raum öffnen</button>
@@ -90,7 +90,8 @@
       <time hidden></time>
     </div>
     <div class="info">
-      <p class="status" id="status" role="status"></p>
+      <p class="spec-tag" id="spec-tag" hidden>Du schaust zu</p>
+      <p class="status" role="status"><span id="status"></span><span class="watchers" id="watchers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg><b></b></span></p>
       <div class="offer" id="offer" hidden>
         <span>Dein Gegner bietet Remis an.</span>
         <button class="btn go" id="offer-yes" type="button">Annehmen</button>
@@ -101,12 +102,15 @@
     <div class="actions">
       <button type="button" id="act-flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 4 3.500 7.500M7 4l3.500 3.500M17 20V4M17 20l3.500-3.500M17 20l-3.500-3.500" /></svg>Drehen</button>
       <button type="button" id="act-draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14" /></svg>Remis</button>
+      <button type="button" id="act-code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Zuschauen</button>
       <button type="button" id="act-resign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h12l-3 4.500L18 13H6" /></svg>Aufgeben</button>
       <button type="button" id="act-again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500" /></svg>Nochmal</button>
       <button type="button" id="act-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6.500 9.500V20h11V9.500" /></svg>Menü</button>
     </div>
   </main>
   <div id="ghost" class="ghost" aria-hidden="true" hidden></div>
+  <!-- Nur in der Game-Box: schließt das Spiel -->
+  <button id="quit" class="quit" type="button" aria-label="Spiel schließen" title="Spiel schließen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.500A1.500 1.500 0 0 0 4 5.500v13A1.500 1.500 0 0 0 5.500 20H10M15 8l4 4-4 4M19 12H9" /></svg></button>
 
   <!-- ── Dialoge ─────────────────────────────────────────────────────────── -->
   <dialog id="dlg-wait" aria-labelledby="wait-title">
@@ -114,6 +118,17 @@
     <p id="wait-text"></p>
     <button id="wait-code" class="code" type="button" hidden></button>
     <div class="dlg-row"><button id="wait-cancel" class="btn" type="button">Abbrechen</button></div>
+  </dialog>
+
+ <dialog id="dlg-watch" aria-labelledby="watch-title">
+    <h2 id="watch-title">Zuschauen lassen</h2>
+    <p>Wer diesen Code in Easy Chess unter <b>Online → Mit einem Freund</b> eingibt, kann die Partie live mitverfolgen.</p>
+    <button id="watch-code" class="code" type="button" aria-label="Code teilen"></button>
+    <p class="watch-count" id="watch-count"></p>
+    <div class="dlg-row">
+      <button class="btn" type="button" data-close>Schließen</button>
+      <button id="watch-share" class="btn go" type="button">Code teilen</button>
+    </div>
   </dialog>
 
   <dialog id="dlg-promo" aria-labelledby="promo-title">

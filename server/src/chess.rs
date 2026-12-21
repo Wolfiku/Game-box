@@ -159,6 +159,9 @@ pub struct ChessRoom {
 }
 
 impl ChessRoom {
+    pub fn has(&self, account_id: i64) -> bool {
+        [&self.white, &self.black].into_iter().flatten().any(|p| p.account_id == account_id)
+    }
     pub fn opponent_of(&self, account_id: i64) -> Option<i64> {
         [&self.white, &self.black].into_iter().flatten().map(|p| p.account_id).find(|&id| id != account_id)
     }
@@ -592,11 +595,9 @@ pub fn room_join(c: &mut Connection, account_id: i64, code: &str, now: i64) -> s
     Ok(room)
 }
 
-pub fn room_get(c: &Connection, account_id: i64, code: &str, now: i64) -> std::result::Result<ChessRoom, ChessErr> {
+/// Jeder mit dem Code darf den Raum sehen: Mitspieler und Zuschauer. Ändern dürfen ihn nur die Mitspieler
+pub fn room_get(c: &Connection, code: &str, now: i64) -> std::result::Result<ChessRoom, ChessErr> {
     let Some(raw) = load_raw_room(c, code)? else { return Err(ChessErr::NotFound("Raum nicht gefunden.")) };
-    if !raw.has(account_id) {
-        return Err(ChessErr::Forbidden("Du spielst in diesem Raum nicht mit."));
-    }
     Ok(hydrate_room(c, raw, now)?)
 }
 
@@ -864,11 +865,13 @@ mod tests {
                 assert_eq!(room_move(&mut c, who, &id, m, 0, 14).unwrap().move_count, 1); // doppelt geschickt
             }
         }
-        let room = room_get(&c, a, &id, 15).unwrap();
+        let room = room_get(&c, &id, 15).unwrap();
         assert_eq!((room.result.as_deref(), room.result_reason.as_deref()), (Some("black"), Some("checkmate")));
         assert_eq!((profile(&mut c, a).crowns, profile(&mut c, b).crowns), (-1, 1));
+        // Zuschauer sehen den Raum, spielen aber nicht mit und dürfen nichts ändern
         let stranger = db::create_account(&c, "eve", "x", 0, 1).unwrap().unwrap().id;
-        assert!(matches!(room_get(&c, stranger, &id, 15), Err(ChessErr::Forbidden(_))));
+        assert!(room.has(a) && room.has(b) && !room.has(stranger));
+        assert!(matches!(room_resign(&mut c, stranger, &id, 16), Err(_)));
     }
 
     #[test]
