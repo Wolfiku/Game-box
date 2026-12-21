@@ -409,10 +409,65 @@ fn active_room(c: &Connection, account_id: i64) -> Result<Option<String>> {
     .optional()
 }
 
+/// So lange bleiben fertige Partien in der Historie, danach werden sie gelöscht
+pub const HISTORY_DAYS: i64 = 30;
+
+#[derive(Serialize)]
+pub struct HistoryEntry {
+    pub id: String,
+    pub mode: String,
+    /// "w" oder "b": die eigene Farbe
+    pub color: &'static str,
+    pub opponent: Option<RoomPlayer>,
+    /// "win", "loss", "draw" oder "aborted", aus eigener Sicht
+    pub outcome: &'static str,
+    pub result_reason: Option<String>,
+    pub move_count: i64,
+    pub crown_delta: i64,
+    pub finished_at: i64,
+}
+
+/// Die eigenen Online-Partien der letzten 30 Tage, neueste zuerst
+pub fn history(c: &Connection, account_id: i64, now: i64) -> Result<Vec<HistoryEntry>> {
+    let rows = c
+        .prepare_cached(
+            "SELECT id, mode, white_id, black_id, result, result_reason, move_count, white_crown_delta, black_crown_delta, updated_at
+             FROM chess_rooms
+             WHERE (white_id = ?1 OR black_id = ?1) AND status = 'finished' AND updated_at >= ?2
+             ORDER BY updated_at DESC LIMIT 100",
+        )?
+        .query_map(params![account_id, now - HISTORY_DAYS * DAY], |r| {
+            Ok((
+                r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, Option<i64>>(3)?,
+                r.get::<_, Option<String>>(4)?, r.get::<_, Option<String>>(5)?, r.get::<_, i64>(6)?,
+                r.get::<_, i64>(7)?, r.get::<_, i64>(8)?, r.get::<_, i64>(9)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, mode, white, black, result, reason, move_count, wd, bd, at)| {
+            let white_me = white == Some(account_id);
+            let mine = if white_me { "white" } else { "black" };
+            let outcome = match (result.as_deref(), reason.as_deref()) {
+                (_, Some("aborted")) => "aborted",
+                (Some("draw"), _) => "draw",
+                (Some(w), _) if w == mine => "win",
+                _ => "loss",
+            };
+            Ok(HistoryEntry {
+                opponent: load_room_player(c, if white_me { black } else { white })?,
+                color: if white_me { "w" } else { "b" },
+                crown_delta: if white_me { wd } else { bd },
+                id, mode, outcome, result_reason: reason, move_count, finished_at: at,
+            })
+        })
+        .collect()
+}
+
 fn insert_room(tx: &Transaction, mode: &str, status: &str, white: Option<i64>, black: Option<i64>, now: i64) -> Result<ChessRoom> {
-    // Alte Partien aufräumen
+    // Alte Partien aufräumen: fertige nach 30 Tagen (so weit reicht die Historie), offene Räume nach einem Tag
     tx.prepare_cached("DELETE FROM chess_rooms WHERE (status = 'finished' AND updated_at < ?1) OR (status = 'waiting' AND updated_at < ?2)")?
-        .execute([now - 7 * DAY, now - DAY])?;
+        .execute([now - HISTORY_DAYS * DAY, now - DAY])?;
     let code = generate_room_code(tx)?;
     tx.prepare_cached(
         "INSERT INTO chess_rooms(id, mode, status, white_id, black_id, fen, white_ms, black_ms, turn_at, created_at, updated_at)
@@ -868,6 +923,11 @@ mod tests {
         let room = room_get(&c, &id, 15).unwrap();
         assert_eq!((room.result.as_deref(), room.result_reason.as_deref()), (Some("black"), Some("checkmate")));
         assert_eq!((profile(&mut c, a).crowns, profile(&mut c, b).crowns), (-1, 1));
+        // Historie: beide sehen die Partie aus ihrer Sicht, nach 30 Tagen ist sie weg
+        let (ha, hb) = (history(&c, a, 16).unwrap(), history(&c, b, 16).unwrap());
+        assert_eq!((ha.len(), ha[0].outcome, ha[0].crown_delta, ha[0].color), (1, "loss", -1, "w"));
+        assert_eq!((hb[0].outcome, hb[0].opponent.as_ref().unwrap().account_id), ("win", a));
+        assert!(history(&c, a, 15 + HISTORY_DAYS * DAY + 1).unwrap().is_empty());
         // Zuschauer sehen den Raum, spielen aber nicht mit und dürfen nichts ändern
         let stranger = db::create_account(&c, "eve", "x", 0, 1).unwrap().unwrap().id;
         assert!(room.has(a) && room.has(b) && !room.has(stranger));

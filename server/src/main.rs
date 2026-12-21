@@ -478,6 +478,12 @@ async fn chess_profile(State(app): State<Shared>, user: User) -> Reply {
     Ok(Json(json!({ "profile": profile, "active": active })))
 }
 
+/// Eigene Online-Partien der letzten 30 Tage. Nachspielen geht über /api/chess/rooms/{id}
+async fn chess_history(State(app): State<Shared>, user: User) -> Reply {
+    let games = app.read(move |c| chess::history(c, user.account.id, now())).await?;
+    Ok(Json(json!({ "games": games, "days": chess::HISTORY_DAYS })))
+}
+
 #[derive(Deserialize)]
 struct BotStartBody {
     white: bool,
@@ -1014,6 +1020,7 @@ async fn main() {
         .route("/api/sync", post(sync))
         .route("/api/leaderboards/{game}", get(leaderboards))
         .route("/api/chess/profile", get(chess_profile))
+        .route("/api/chess/history", get(chess_history))
         .route("/api/chess/bot-start", post(chess_bot_start))
         .route("/api/chess/bot-result", post(chess_bot_result))
         .route("/api/chess/queue/join", post(chess_queue_join))

@@ -675,6 +675,37 @@
     return best[Math.floor(Math.random() * best.length)];
   }
 
+  // ── Analyse nach der Partie: der gespielte Zug gegen den besten Zug ─────────
+  // Beide Züge werden gleich tief gerechnet, sonst wäre der Vergleich unfair.
+  // Ergebnis aus Sicht dessen, der zieht: bestScore und playedScore in Centibauern (Matt = ±100000)
+  function analyzeMove(fen, played, ms = 400, maxDepth = 3) {
+    const game = new ChessGame(fen);
+    const moves = orderMoves(game, game.legalMoves());
+    const mine = moves.find(m => m.uci === played);
+    if (!mine) return null;
+    if (moves.length === 1) return { best: played, bestScore: 0, playedScore: 0, depth: 0, forced: true };
+    let order = [mine, ...moves.filter(m => m !== mine)], res = null;
+    try {
+      for (let d = 1; d <= maxDepth; d++) {
+        if (d === 2) deadline = Date.now() + ms; // Tiefe 1 rechnet immer fertig
+        let best = mine, top = -Infinity, playedScore = 0;
+        for (const m of order) {
+          const snap = game._pushRaw(m);
+          // Der gespielte Zug braucht seinen genauen Wert, die anderen nur, wenn sie besser sind
+          const s = -negamax(game, d - 1, -Infinity, m === mine ? Infinity : -top, true);
+          game._popRaw(snap);
+          if (m === mine) playedScore = s;
+          if (s > top) { top = s; best = m; }
+        }
+        res = { best: best.uci, bestScore: top, playedScore, depth: d };
+        order = [mine, ...(best === mine ? [] : [best]), ...order.filter(m => m !== mine && m !== best)];
+      }
+    } catch (e) {
+      if (e !== deadline) throw e;
+    } finally { deadline = Infinity; }
+    return res;
+  }
+
   // ── Rank & Crown Ladder (matches DESIGN.md Section 2.2) ─────────────────────
   const TIERS = [
     { name: 'Newbie',      min: -10, max: 9,        cuts: [3, 6] },
@@ -710,6 +741,7 @@
     START_FEN,
     ChessGame,
     chooseBotMove,
+    analyzeMove,
     getRankInfo,
     sqToAlg,
     algToSq,
@@ -717,8 +749,10 @@
     pieceColor
   };
 
-  // Als Worker geladen: Stellung rein, Zug raus
+  // Als Worker geladen: Stellung rein, Zug raus. Mit `review` kommt die Bewertung eines gespielten Zugs zurück
   if (typeof document === 'undefined') {
-    globalThis.onmessage = e => postMessage({ fen: e.data.fen, uci: chooseBotMove(new ChessGame(e.data.fen), e.data.diff)?.uci });
+    globalThis.onmessage = ({ data: d }) => postMessage(d.review
+      ? { review: d.review, result: analyzeMove(d.fen, d.uci, d.ms) }
+      : { fen: d.fen, uci: chooseBotMove(new ChessGame(d.fen), d.diff)?.uci });
   }
 })();

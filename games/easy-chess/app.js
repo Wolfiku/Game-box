@@ -1,7 +1,7 @@
 // Easy Chess: Oberfläche, Bot-Partien und Online-Partien.
 // Online entscheidet immer der Server. Das Brett hier zieht nur schon vor, damit es sich sofort anfühlt.
 (() => {
-  const { ChessGame, chooseBotMove, getRankInfo, isWhitePiece, pieceColor } = window.EasyChessEngine;
+  const { ChessGame, chooseBotMove, analyzeMove, getRankInfo, isWhitePiece, pieceColor, algToSq, sqToAlg } = window.EasyChessEngine;
 
   const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8787' : 'https://backend-5.scoodol.app';
   const COLORS = ['#5aa9ff', '#b79bff', '#8fe0a0', '#ffb35a', '#ff7d7d', '#ffd84d', '#6fe0d8', '#f5a3d0'];
@@ -199,6 +199,7 @@
   }
 
   function showMenu() {
+    if (review) { game = review.full; review = null; }
     stopOnline();
     stopBot();
     $('dlg-end').close();
@@ -229,10 +230,11 @@
 
   function paintBoard() {
     const last = game.history.at(-1), king = game.inCheck() ? game.findKing(game.turn) : -1;
+    const shown = view(), planned = new Set(plans.flatMap(p => [p.from, p.to]));
     squares.forEach((s, sq) => {
-      const p = game.board[sq];
+      const p = shown[sq];
       s.node.className = 'sq' + (s.dark ? ' dark' : '') + (last && (sq === last.from || sq === last.to) ? ' last' : '') + (sq === king ? ' check' : '')
-        + (sq === selected ? ' sel' : '') + (targets.has(sq) ? p ? ' to full' : ' to' : '') + (sq === cursor ? ' cursor' : '');
+        + (planned.has(sq) ? ' plan' : '') + (sq === selected ? ' sel' : '') + (targets.has(sq) ? p ? ' to full' : ' to' : '') + (sq === cursor ? ' cursor' : '');
       if (s.piece === p) return; // nur anfassen, was sich geändert hat
       s.art?.remove();
       s.art = null;
@@ -260,15 +262,87 @@
   const myTurn = () => !over && game.turn === myColor && !sending;
   function select(sq) {
     selected = sq;
-    targets = new Map(sq < 0 ? [] : game.legalMoves(sq).map(m => [m.to, m]));
+    targets = new Map(sq < 0 ? [] : planning() ? planTargets(sq) : game.legalMoves(sq).map(m => [m.to, m]));
     paintBoard();
   }
+
+  // ── Züge planen ───────────────────────────────────────────────────────────
+  // Während der Gegner überlegt, kann man schon Züge festlegen. Sie laufen der Reihe nach ab, sobald man dran ist.
+  // Geht einer nicht mehr (der Gegner hat etwas verändert), fällt der ganze Plan weg.
+  let plans = [];
+  const MAX_PLANS = 8;
+  const planning = () => !over && !review && game.turn !== myColor
+    && (mode === 'bot' || (mode === 'online' && !spectating && room?.status === 'playing'));
+
+  // Das Brett, wie es nach den geplanten Zügen aussähe. Was der Gegner zieht, weiß man ja noch nicht
+  function planBoard() {
+    const fen = game.toFEN().split(' ');
+    fen[1] = myColor;
+    fen[3] = '-';
+    const g = new ChessGame(fen.join(' '));
+    for (const p of plans) {
+      const piece = g.board[p.from];
+      g.board[p.to] = p.promo ? (myColor === 'w' ? p.promo.toUpperCase() : p.promo) : piece;
+      g.board[p.from] = null;
+      if (piece?.toLowerCase() === 'k' && Math.abs(p.to - p.from) === 2) { // Rochade: der Turm geht mit
+        const [rf, rt] = p.to > p.from ? [p.from + 3, p.from + 1] : [p.from - 4, p.from - 1];
+        g.board[rt] = g.board[rf];
+        g.board[rf] = null;
+      }
+      if (piece?.toLowerCase() === 'k') Object.assign(g.castling, myColor === 'w' ? { K: false, Q: false } : { k: false, q: false });
+    }
+    return g;
+  }
+  const view = () => plans.length && game.turn !== myColor && !review ? planBoard().board : game.board;
+
+  function planTargets(sq) {
+    const g = planBoard(), piece = g.board[sq];
+    if (pieceColor(piece) !== myColor) return [];
+    const list = g._pseudoMoves().filter(m => m.from === sq && (!m.promo || m.promo === 'q')); // umgewandelt wird geplant immer in eine Dame
+    if (piece.toLowerCase() === 'p') { // Schräg schlagen geht auch, falls der Gegner bis dahin dort hinzieht
+      const r = (sq >> 3) + (myColor === 'w' ? -1 : 1);
+      for (const dc of [-1, 1]) {
+        const c = (sq & 7) + dc, to = r * 8 + c;
+        if (c < 0 || c > 7 || r < 0 || r > 7 || list.some(m => m.to === to) || pieceColor(g.board[to]) === myColor) continue;
+        list.push({ from: sq, to, promo: r === 0 || r === 7 ? 'q' : undefined });
+      }
+    }
+    return list.map(m => [m.to, { ...m, uci: sqToAlg(m.from) + sqToAlg(m.to) + (m.promo || '') }]);
+  }
+
+  function addPlan(from, to) {
+    const m = targets.get(to);
+    if (!m || plans.length >= MAX_PLANS) { if (m) toast(`Mehr als ${MAX_PLANS} Züge kannst du nicht planen.`); select(-1); return; }
+    plans.push({ from, to, promo: m.promo });
+    tone(600, .05);
+    select(-1);
+    paintStatus();
+  }
+
+  function clearPlans(note) {
+    if (!plans.length) return;
+    plans = [];
+    if (note) toast(note);
+    select(-1);
+    paintStatus();
+  }
+
+  // Sobald man dran ist: den nächsten geplanten Zug ziehen, wenn er noch erlaubt ist
+  function runPlan() {
+    if (!plans.length || !myTurn() || review) return;
+    const p = plans.shift(), ok = game.legalMoves(p.from).find(m => m.to === p.to && (!m.promo || m.promo === (p.promo || 'q')));
+    if (!ok) { plans = []; toast('Dein geplanter Zug geht nicht mehr. Der Plan ist gelöscht.'); select(-1); paintStatus(); return; }
+    select(p.from);
+    userMove(p.from, p.to, true, ok.promo);
+  }
+  const soonPlan = () => { if (plans.length) setTimeout(runPlan, 120); };
 
   function paintAll() {
     paintBoard();
     paintBars();
     paintMoves();
     paintStatus();
+    paintReview();
   }
 
   function players() {
@@ -298,32 +372,52 @@
   }
 
   function paintMoves() {
-    const list = $('moves'), h = game.history;
+    const list = $('moves'), sans = review ? review.sans : game.history.map(m => m.san), now = game.history.length - 1;
     list.replaceChildren();
-    h.forEach((m, i) => {
+    list.classList.toggle('reviewing', !!review);
+    sans.forEach((san, i) => {
       if (i % 2 === 0) list.append(el('span', '', `${i / 2 + 1}.`));
-      // Deutsche Kürzel: Dame, Turm, Läufer, Springer
-      list.append(el('b', i === h.length - 1 ? 'now' : '', m.san.replace(/[QRBN]/g, c => ({ Q: 'D', R: 'T', B: 'L', N: 'S' })[c])));
+      const b = el('b', i === now ? 'now' : '', de(san)), p = review?.plies[i];
+      if (review) {
+        b.dataset.ply = i + 1;
+        if (p) b.append(el('i', `k-${p.kind}`, KINDS[p.kind].mark));
+      }
+      list.append(b);
     });
-    list.scrollTo(list.scrollWidth, list.scrollHeight);
+    const cur = list.querySelector('.now');
+    if (!review) list.scrollTo(list.scrollWidth, list.scrollHeight);
+    else if (cur) list.scrollTo(cur.offsetLeft - list.clientWidth / 2, cur.offsetTop - list.clientHeight / 2);
+    else list.scrollTo(0, 0);
   }
 
   function paintStatus() {
     const mine = game.turn === myColor;
-    $('status').textContent = over ? result
+    if (over) plans = [];
+    const planned = plans.length ? ` ${plans.length === 1 ? 'Ein Zug' : `${plans.length} Züge`} geplant.` : '';
+    $('status').textContent = review ? reviewText()
+      : planned && !over ? (game.inCheck() ? 'Schach! ' : '') + (mode === 'bot' ? 'Der Bot überlegt.' : 'Dein Gegner ist am Zug.') + planned
+      : !over && !mine && !spectating && mode === 'online' && !lost && !away && game.history.length < 3 ? 'Dein Gegner ist am Zug. Du kannst schon Züge planen.'
+      : over ? result
       : mode === 'online' && lost ? 'Verbindung weg. Ich versuche es weiter …'
       : spectating ? (game.inCheck() ? 'Schach! ' : '') + `${players()[game.turn].name} ist am Zug.`
       : mode === 'online' && away ? 'Dein Gegner ist gerade weg. Nach einer Minute gewinnst du.'
       : (game.inCheck() ? 'Schach! ' : '') + (mine ? 'Du bist am Zug.' : mode === 'bot' ? 'Der Bot überlegt.' : 'Dein Gegner ist am Zug.');
     const online = mode === 'online', playing = online && !spectating;
-    $('spec-tag').hidden = !spectating;
-    $('watchers').hidden = !online || !watchers;
+    $('spec-tag').hidden = !spectating || !!review;
+    $('watchers').hidden = !online || !watchers || !!review;
     $('watchers').querySelector('b').textContent = watchers;
     $('act-draw').hidden = over || !playing;
     $('act-code').hidden = over || !playing;
     $('act-resign').hidden = over || spectating;
-    $('act-again').hidden = !over || spectating;
-    $('act-menu').hidden = playing && !over;
+    $('act-review').hidden = !over || !!review || !game.history.length;
+    $('end-review').hidden = !!review || !game.history.length;
+    $('act-again').hidden = !over || spectating || !!review || past;
+    $('act-menu').hidden = playing && !over || !!review;
+    for (const id of ['act-first', 'act-prev', 'act-next', 'act-done']) $(id).hidden = !review;
+    if (review) {
+      $('act-first').disabled = $('act-prev').disabled = review.at === 0;
+      $('act-next').disabled = review.at === review.moves.length;
+    }
     $('offer').hidden = over || !playing || !room.draw_offer_by || room.draw_offer_by === myId();
     paintWatch();
   }
@@ -341,6 +435,7 @@
 
   // Zug des Spielers
   function userMove(from, to, animate, promo) {
+    if (planning()) { addPlan(from, to); return; }
     const uci = targets.get(to)?.uci;
     if (!uci) return;
     if (uci.length === 5 && !promo) { askPromotion(from, to, animate); return; }
@@ -371,11 +466,16 @@
     return flipped ? 63 - (row * 8 + c) : row * 8 + c;
   }
   board.addEventListener('pointerdown', e => {
-    if (e.button || drag || !myTurn()) return;
+    if (e.button || drag || !(myTurn() || planning())) return;
     const sq = squareAt(e.clientX, e.clientY);
     cursor = sq;
     if (targets.has(sq)) { userMove(selected, sq, true); return; }
-    if (pieceColor(game.board[sq]) !== myColor) { select(-1); return; }
+    if (pieceColor(view()[sq]) !== myColor) {
+      // Daneben getippt, ohne etwas gewählt zu haben: geplante Züge löschen
+      if (selected < 0 && planning()) clearPlans(plans.length ? 'Geplante Züge gelöscht.' : '');
+      select(-1);
+      return;
+    }
     drag = { id: e.pointerId, from: sq, x: e.clientX, y: e.clientY, again: sq === selected, touch: e.pointerType === 'touch', moved: false, over: -1 };
     board.setPointerCapture(e.pointerId);
     select(sq);
@@ -385,7 +485,7 @@
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (drag.touch ? 10 : 5)) return;
       drag.moved = true;
-      ghost.innerHTML = pieceSVG(game.board[drag.from]);
+      ghost.innerHTML = pieceSVG(view()[drag.from]);
       ghost.style.width = ghost.style.height = `${board.clientWidth / 8 * (drag.touch ? 1.5 : 1.1)}px`;
       ghost.hidden = false;
       squares[drag.from].node.classList.add('lifted');
@@ -404,15 +504,17 @@
     drag = null;
     ghost.hidden = true;
     const to = squareAt(e.clientX, e.clientY);
-    if (moved && !cancelled && myTurn() && targets.has(to)) userMove(from, to, false);
+    if (moved && !cancelled && (myTurn() || planning()) && targets.has(to)) userMove(from, to, false);
     else if (!moved && again) select(-1); // zweites Antippen wählt ab
     else paintBoard();
   }
+  board.addEventListener('contextmenu', e => { if (plans.length) { e.preventDefault(); clearPlans('Geplante Züge gelöscht.'); } });
   board.addEventListener('pointerup', e => drop(e));
   board.addEventListener('pointercancel', e => drop(e, true));
 
   // Tastatur und Fernbedienung
   board.addEventListener('keydown', e => {
+    if (review) return; // Pfeiltasten blättern in der Analyse
     const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
     if (d) {
       const dir = flipped ? -1 : 1, r = (cursor >> 3) + d[0] * dir, c = (cursor & 7) + d[1] * dir;
@@ -420,13 +522,18 @@
       cursor = r * 8 + c;
       paintBoard();
     } else if (e.key === 'Enter' || e.key === ' ') {
-      if (myTurn()) targets.has(cursor) ? userMove(selected, cursor, true) : select(cursor !== selected && pieceColor(game.board[cursor]) === myColor ? cursor : -1);
+      if (myTurn() || planning()) targets.has(cursor) ? userMove(selected, cursor, true) : select(cursor !== selected && pieceColor(view()[cursor]) === myColor ? cursor : -1);
+    } else if (e.key === 'Escape' && plans.length) {
+      clearPlans('Geplante Züge gelöscht.');
     } else return;
     e.preventDefault();
     e.stopPropagation();
   });
 
   function openGame(nextMode, color, moves) {
+    review = null;
+    plans = [];
+    past = false;
     mode = nextMode;
     myColor = color;
     flipped = color === 'b';
@@ -481,7 +588,7 @@
     const job = ++botJob;
     const [uci] = await Promise.all([askBot(game.toFEN()), sleep(500)]);
     if (job !== botJob || over || !uci) return;
-    if (playMove(uci)) afterBotMove();
+    if (playMove(uci)) { afterBotMove(); soonPlan(); }
   }
 
   const keepBotGame = () => save({ game: { moves: game.history.map(m => m.uci), diff: botDiff, color: myColor, counted: counted === true } });
@@ -557,6 +664,7 @@
   // ── Online ────────────────────────────────────────────────────────────────
   let room = null, roomAt = 0, away = false, lost = false, sending = false, watching = null, searching = false;
   let spectating = false, watchers = 0; // spectating: Partie anderer Leute, nur ansehen
+  let past = false; // eine alte Partie aus der Historie
   const myId = () => session()?.account?.id ?? profile?.account_id;
   const plays = r => [r.white, r.black].some(p => p && p.account_id === myId());
   const side = r => r.white?.account_id === myId() ? 'w' : 'b';
@@ -691,6 +799,7 @@
       paintAll();
     } else { paintStatus(); paintClocks(); }
     if (room.status === 'finished' && !over) endOnline();
+    else if (room.status === 'playing') soonPlan();
   }
 
   async function endOnline() {
@@ -775,6 +884,209 @@
   }
   setInterval(paintClocks, 250);
 
+  // ── Analyse nach der Partie ───────────────────────────────────────────────
+  // Die Engine rechnet jeden Zug nach: Wie viel schlechter war er als der beste Zug?
+  // Gemessen wird in Gewinnchance, damit ein Fehler in klarer Gewinnstellung nicht so schwer wiegt wie im Gleichstand
+  const KINDS = {
+    best:    { label: 'Bester Zug', mark: '★' },
+    great:   { label: 'Sehr gut', mark: '!' },
+    good:    { label: 'Gut', mark: '✓' },
+    forced:  { label: 'Einziger Zug', mark: '•' },
+    inacc:   { label: 'Ungenau', mark: '?!' },
+    mistake: { label: 'Fehler', mark: '?' },
+    blunder: { label: 'Patzer', mark: '??' }
+  };
+  const MATE = 50000;
+  const winChance = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-2000, Math.min(2000, cp))));
+  const de = san => san.replace(/[QRBN]/g, c => ({ Q: 'D', R: 'T', B: 'L', N: 'S' })[c]); // Dame, Turm, Läufer, Springer
+
+  function grade(a, uci) {
+    if (a.forced) return { kind: 'forced', acc: 100 };
+    const drop = Math.max(0, winChance(a.bestScore) - winChance(a.playedScore));
+    const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+    const kind = a.best === uci ? 'best' : drop <= 2 ? 'great' : drop <= 5 ? 'good' : drop <= 10 ? 'inacc' : drop <= 20 ? 'mistake' : 'blunder';
+    return { kind, acc };
+  }
+
+  let review = null, reviewWorker, reviewId = 0;
+  const reviews = new Map(); // fertige Analysen nach Zugfolge, falls man sie nochmal öffnet
+
+  function analyze(fen, uci) {
+    if (reviewWorker === undefined) { try { reviewWorker = new Worker('chess-engine.js'); } catch { reviewWorker = null; } }
+    const here = () => sleep(0).then(() => analyzeMove(fen, uci, 500, 4));
+    if (!reviewWorker) return here();
+    const id = ++reviewId;
+    return new Promise(done => {
+      reviewWorker.onmessage = e => { if (e.data.review === id) done(e.data.result); };
+      reviewWorker.onerror = () => { reviewWorker = null; done(here()); };
+      reviewWorker.postMessage({ review: id, fen, uci, ms: 500 });
+    });
+  }
+
+  function openReview() {
+    if (!over || review) return;
+    $('dlg-end').close();
+    const moves = game.history.map(m => m.uci), key = moves.join(' ');
+    const r = review = { key, moves, full: game, at: 0, fens: [], sans: [], plies: reviews.get(key) || [] };
+    reviews.set(key, r.plies);
+    const g = new ChessGame();
+    moves.forEach(u => { r.fens.push(g.toFEN()); r.sans.push(g.makeMove(u).san); });
+    select(-1);
+    showPly(0, false);
+    runReview(r);
+  }
+
+  async function runReview(r) {
+    while (review === r && r.plies.length < r.moves.length) {
+      const i = r.plies.length, a = await analyze(r.fens[i], r.moves[i]);
+      if (review !== r || r.plies.length !== i) return; // geschlossen oder schon von einem anderen Lauf erledigt
+      if (!a) { r.plies.push({ kind: 'forced', acc: 100, best: r.moves[i], bestSan: r.sans[i] }); continue; }
+      const g = new ChessGame(r.fens[i]);
+      r.plies.push({ ...a, ...grade(a, r.moves[i]), bestSan: g.makeMove(a.best)?.san || '' });
+      paintAll();
+    }
+  }
+
+  function closeReview() {
+    if (!review) return;
+    game = review.full;
+    review = null;
+    select(-1);
+    paintAll();
+  }
+
+  function showPly(n, animate = true) {
+    const r = review;
+    n = Math.max(0, Math.min(r.moves.length, n));
+    if (n === r.at + 1 && animate) {
+      const rec = game.makeMove(r.moves[r.at]);
+      r.at = n;
+      moveSound(rec);
+      paintAll();
+      slide(rec);
+      return;
+    }
+    game = new ChessGame();
+    r.moves.slice(0, n).forEach(m => game.makeMove(m));
+    r.at = n;
+    paintAll();
+  }
+
+  // Pfeil für den besten Zug und Zeichen am gespielten Zug
+  function paintReviewMarks() {
+    board.querySelector('.arrow')?.remove();
+    board.querySelector('.badge')?.remove();
+    const p = review && review.at > 0 && review.plies[review.at - 1];
+    if (!p) return;
+    const last = game.history.at(-1), badge = el('span', `badge k-${p.kind}`, KINDS[p.kind].mark);
+    squares[last.to].node.append(badge);
+    if (p.best === review.moves[review.at - 1] || p.kind === 'forced') return;
+    const xy = sq => { const c = sq & 7, r = sq >> 3; return flipped ? [7.5 - c, 7.5 - r] : [c + .5, r + .5]; };
+    const [x1, y1] = xy(algToSq(p.best.slice(0, 2))), [x2, y2] = xy(algToSq(p.best.slice(2, 4)));
+    const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'arrow');
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.innerHTML = `<line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${x2 - ux * .42}" y2="${y2 - uy * .42}" />`
+      + `<polygon points="${x2},${y2} ${x2 - ux * .5 - uy * .3},${y2 - uy * .5 + ux * .3} ${x2 - ux * .5 + uy * .3},${y2 - uy * .5 - ux * .3}" />`;
+    board.append(svg);
+  }
+
+  function reviewText() {
+    const r = review, i = r.at - 1;
+    if (i < 0) return r.plies.length ? 'Startstellung. Mit Weiter gehst du Zug für Zug durch die Partie.' : 'Die Partie wird analysiert …';
+    const p = r.plies[i], who = players()[i % 2 ? 'b' : 'w'].name, san = `${Math.floor(i / 2) + 1}.${i % 2 ? '..' : ''} ${de(r.sans[i])}`;
+    if (!p) return `${san}: wird noch analysiert …`;
+    const better = ` Besser war ${de(p.bestSan)}${p.bestScore > MATE ? ', das führt zum Matt' : ''}.`;
+    const why = p.playedScore < -MATE ? ' Danach kann der Gegner mattsetzen.' : '';
+    return {
+      best: `${san} von ${who} ist der beste Zug.`,
+      great: `${san} ist sehr gut, fast so stark wie der beste Zug.`,
+      good: `${san} ist ein guter Zug.${better}`,
+      forced: `${san} war der einzige erlaubte Zug.`,
+      inacc: `${san} ist ungenau.${better}`,
+      mistake: `${san} ist ein Fehler.${why}${better}`,
+      blunder: `${san} ist ein Patzer.${why}${better}`
+    }[p.kind];
+  }
+
+  function paintReview() {
+    $('review-sum').hidden = !review;
+    $('game').classList.toggle('reviewing', !!review);
+    if (!review) {
+      $('review-progress').hidden = true;
+      paintReviewMarks();
+      return;
+    }
+    const r = review, who = players(), sum = $('review-sum');
+    sum.replaceChildren();
+    for (const [color, start] of [['w', 0], ['b', 1]]) {
+      const mine = r.plies.filter((_, i) => i % 2 === start), row = el('div', 'sum-row');
+      const acc = mine.length ? Math.round(mine.reduce((s, p) => s + p.acc, 0) / mine.length) : null;
+      row.append(el('strong', '', who[color].name), el('b', 'acc', acc == null ? '…' : `${acc} %`));
+      for (const kind of ['blunder', 'mistake', 'inacc']) {
+        const n = mine.filter(p => p.kind === kind).length;
+        if (n) row.append(el('span', `chip k-${kind}`, `${n} ${KINDS[kind].label}`));
+      }
+      sum.append(row);
+    }
+    $('review-progress').hidden = r.plies.length >= r.moves.length;
+    $('review-progress').querySelector('i').style.width = `${r.plies.length / Math.max(1, r.moves.length) * 100}%`;
+    paintReviewMarks();
+  }
+
+  // ── Historie: eigene Online-Partien der letzten 30 Tage ──────────────────
+  const OUTCOMES = { win: 'Gewonnen', loss: 'Verloren', draw: 'Remis', aborted: 'Abgebrochen' };
+  function when(ms) {
+    const d = new Date(ms), today = new Date(), time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+    return days === 0 ? `Heute, ${time}` : days === 1 ? `Gestern, ${time}` : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) + `, ${time}`;
+  }
+
+  async function openHistory() {
+    const list = $('history');
+    $('dlg-history').showModal();
+    if (!session()) { list.replaceChildren(el('p', '', 'Melde dich in der Game-Box an, um deine Partien zu sehen.')); return; }
+    list.replaceChildren(el('p', '', 'Lädt …'));
+    try {
+      const r = await api('/api/chess/history');
+      $('history-note').textContent = `Deine Online-Partien der letzten ${r.days} Tage. Ältere werden gelöscht.`;
+      const rows = r.games.map(g => {
+        const row = el('button', `list-row game-row o-${g.outcome}`), avatar = el('span', 'avatar'), who = el('div', 'who');
+        row.type = 'button';
+        const name = g.opponent?.name || 'Gelöscht';
+        paintAvatar(avatar, name, g.opponent?.avatar || 0);
+        const reason = g.outcome === 'aborted' ? '' : REASONS[g.result_reason] ? `, ${REASONS[g.result_reason]}` : '';
+        who.append(el('strong', '', `gegen ${name}`), el('span', '', `${OUTCOMES[g.outcome]}${reason} · ${Math.ceil(g.move_count / 2)} Züge · ${when(g.finished_at)}`));
+        const side = el('b', `side ${g.mode}`, g.mode === 'ranked' ? (g.crown_delta > 0 ? `+${g.crown_delta}` : `${g.crown_delta}`) : 'Spaß');
+        if (g.mode === 'ranked') side.prepend(el('span', 'crown-mini', '♛'));
+        row.append(el('i', 'mark'), avatar, who, side);
+        row.onclick = () => openPast(g.id);
+        return row;
+      });
+      list.replaceChildren(...(rows.length ? rows : [el('p', '', 'Noch keine Online-Partie in den letzten 30 Tagen.')]));
+    } catch (e) { list.replaceChildren(el('p', '', e.message)); }
+  }
+
+  // Alte Partie öffnen: gleich in der Analyse, dort kann man Zug für Zug durchgehen
+  async function openPast(id) {
+    try {
+      const r = (await api(`/api/chess/rooms/${id}`)).room;
+      $('dlg-history').close();
+      stopOnline();
+      stopBot();
+      room = r;
+      roomAt = performance.now();
+      openGame('online', side(r), r.moves.map(m => m.uci));
+      past = over = true;
+      const mine = side(r), outcome = r.result_reason === 'aborted' ? 'aborted' : r.result === 'draw' ? 'draw' : (r.result === 'white') === (mine === 'w') ? 'win' : 'loss';
+      result = outcome === 'aborted' ? 'Abgebrochen' : `${OUTCOMES[outcome]}: ${REASONS[r.result_reason] || ''}`;
+      if (r.result_reason === 'abandoned' && outcome === 'loss') result = 'Verloren: Du warst zu lange weg';
+      paintAll();
+      if (game.history.length) openReview();
+    } catch (e) { toast(e.message); }
+  }
+
   // ── Bestenliste ───────────────────────────────────────────────────────────
   async function openList() {
     const list = $('list');
@@ -819,6 +1131,7 @@
     joinCode(code);
   });
   on('open-board', openList);
+  on('open-history', openHistory);
   on('wait-cancel', cancelWait);
   $('dlg-wait').addEventListener('cancel', e => { e.preventDefault(); cancelWait(); });
   on('wait-code', () => shareCode(`Spiel Easy Chess mit mir in der Game-Box. Raumcode: ${room.id}`));
@@ -851,6 +1164,20 @@
   on('act-menu', showMenu);
   on('end-again', again);
   on('end-menu', showMenu);
+  on('end-review', openReview);
+  on('act-review', openReview);
+  on('act-done', closeReview);
+  on('act-first', () => review && showPly(0));
+  on('act-prev', () => review && showPly(review.at - 1));
+  on('act-next', () => review && showPly(review.at + 1));
+  $('moves').addEventListener('click', e => { const b = e.target.closest('[data-ply]'); if (review && b) showPly(+b.dataset.ply); });
+  addEventListener('keydown', e => {
+    if (!review || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -Infinity, ArrowDown: Infinity }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    showPly(Number.isFinite(step) ? review.at + step : step < 0 ? 0 : review.moves.length);
+  });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   addEventListener('pagehide', () => { if (searching || room?.status === 'waiting') api('/api/chess/queue/leave', {}, { keepalive: true }).catch(() => {}); });
 

@@ -156,6 +156,40 @@ dialog .watch-count:empty { display: none; }
 .actions button:active { background: var(--raised); }
 .actions svg { display: block; width: 24px; height: 24px; margin: 0 auto 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
+/* Analyse nach der Partie */
+.k-best { --k: #81b64c; }
+.k-great { --k: #5fb0e6; }
+.k-good { --k: #a3c98a; }
+.k-forced { --k: #9b968d; }
+.k-inacc { --k: #f2c45a; }
+.k-mistake { --k: #ff9b42; }
+.k-blunder { --k: #e5534b; }
+/* Hochformat: Brett etwas kleiner, damit Zusammenfassung, Kommentar und Züge Platz haben */
+@media (max-aspect-ratio: 6/5) {
+  .game.reviewing { --board: min(100vw, calc(100dvh - 330px - var(--top) - var(--bottom))); grid-template-rows: 0 auto var(--board) auto minmax(0, 1fr) auto; }
+}
+.game.reviewing .info { overflow: hidden; }
+.review-sum { display: grid; gap: 3px; margin-bottom: 6px; font-size: .8rem; }
+.sum-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sum-row strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.sum-row .acc { min-width: 3.4em; font-size: .95rem; text-align: right; font-variant-numeric: tabular-nums; }
+.chip { flex: none; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--k) 22%, transparent); color: var(--k); font-weight: 700; white-space: nowrap; }
+.review-progress { height: 4px; margin-bottom: 6px; border-radius: 2px; background: #15140f; overflow: hidden; }
+.review-progress i { display: block; height: 100%; width: 0; background: var(--green); transition: width .2s; }
+.moves { position: relative; }
+.moves.reviewing b { cursor: pointer; padding: 1px 4px; border-radius: 6px; }
+.moves.reviewing b.now { background: var(--raised); color: #fff; }
+.moves b i { margin-left: 2px; color: var(--k); font-style: normal; font-weight: 800; font-size: .8em; }
+.moves b i.k-good, .moves b i.k-forced { display: none; }
+.badge { position: absolute; z-index: 3; top: -6%; right: -6%; display: grid; place-items: center; width: 42%; height: 42%; border-radius: 50%; background: var(--k); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); font: 800 clamp(9px, calc(var(--board) / 34), 16px)/1 system-ui, sans-serif; pointer-events: none; }
+.sq:nth-child(8n) .badge { right: 2%; }
+.sq:nth-child(-n+8) .badge { top: 2%; }
+.arrow { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+.arrow line { stroke: rgba(129, 182, 76, .85); stroke-width: .17; stroke-linecap: round; }
+.arrow polygon { fill: rgba(129, 182, 76, .85); }
+.actions button:disabled { opacity: .35; }
+dialog .review-btn { width: 100%; margin-top: 10px; }
+
 /* ── Partie, Querformat: Brett füllt die Höhe, alles andere daneben ── */
 @media (min-aspect-ratio: 6/5) {
   .game {
@@ -225,6 +259,33 @@ dialog.tall { height: 88dvh; text-align: left; }
 .list-row .who span { font-size: .84rem; color: var(--soft); }
 .list-row > b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .list-row.me-row strong, .list-row.me-row > b, .list-row.me-row .pos { color: var(--gold); }
+
+/* Historie */
+#history-note { margin: 0 0 8px; text-align: left; }
+.game-row { width: 100%; padding: 6px 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .3); background: none; text-align: left; }
+.game-row:first-child { border-top: 0; }
+.game-row:active { background: var(--raised); }
+.game-row .mark { flex: none; align-self: stretch; width: 4px; margin: 4px 0; border-radius: 2px; background: var(--soft); }
+.o-win .mark { background: var(--green); }
+.o-loss .mark { background: var(--red); }
+.o-draw .mark { background: var(--gold); }
+.game-row .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-row .side { display: flex; align-items: center; gap: 4px; font-size: 1rem; color: var(--soft); }
+.o-win .side.ranked { color: var(--green); }
+.o-loss .side.ranked { color: #ff9a94; }
+.crown-mini { color: var(--gold); }
+.menu-head .btn.plain + .btn.plain { margin-left: -4px; }
+.menu-head h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) {
+  .menu-head { gap: 8px; }
+  .menu-head img { width: 36px; height: 36px; }
+  .menu-head h1 { font-size: 1.25rem; }
+  .menu-head .btn.plain { font-size: .88rem; }
+}
+
+/* Geplante Züge */
+.sq.plan { background: #a9c7e8; }
+.sq.dark.plan { background: #6f9bc8; }
 
 @media (min-width: 600px) {
   dialog { width: 420px; margin: auto; padding: 28px; border-radius: 22px; }

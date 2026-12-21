@@ -13,6 +13,7 @@
     <header class="menu-head">
       <img src="icon.svg" alt="" width="44" height="44" />
       <h1>Easy Chess</h1>
+      <button id="open-history" class="btn plain" type="button">Historie</button>
       <button id="open-board" class="btn plain" type="button">Bestenliste</button>
     </header>
 
@@ -91,6 +92,8 @@
     </div>
     <div class="info">
       <p class="spec-tag" id="spec-tag" hidden>Du schaust zu</p>
+      <div class="review-sum" id="review-sum" hidden></div>
+      <div class="review-progress" id="review-progress" hidden><i></i></div>
       <p class="status" role="status"><span id="status"></span><span class="watchers" id="watchers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg><b></b></span></p>
       <div class="offer" id="offer" hidden>
         <span>Dein Gegner bietet Remis an.</span>
@@ -104,6 +107,11 @@
       <button type="button" id="act-draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14" /></svg>Remis</button>
       <button type="button" id="act-code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Zuschauen</button>
       <button type="button" id="act-resign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h12l-3 4.500L18 13H6" /></svg>Aufgeben</button>
+      <button type="button" id="act-review" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" /><path d="m15.500 15.500 5 5M7.500 11l2 2 3.500-4" /></svg>Analyse</button>
+      <button type="button" id="act-first" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6" /></svg>Anfang</button>
+      <button type="button" id="act-prev" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Zurück</button>
+      <button type="button" id="act-next" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>Weiter</button>
+      <button type="button" id="act-done" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>Fertig</button>
       <button type="button" id="act-again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500" /></svg>Nochmal</button>
       <button type="button" id="act-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6.500 9.500V20h11V9.500" /></svg>Menü</button>
     </div>
@@ -154,7 +162,14 @@
       <button id="end-menu" class="btn" type="button">Menü</button>
       <button id="end-again" class="btn go" type="button">Nochmal</button>
     </div>
+    <button id="end-review" class="btn review-btn" type="button">Partie analysieren</button>
     <button class="btn plain" type="button" data-close>Brett ansehen</button>
+  </dialog>
+
+  <dialog id="dlg-history" class="tall" aria-labelledby="history-title">
+    <div class="dlg-head"><h2 id="history-title">Historie</h2><button class="btn plain" type="button" data-close>Schließen</button></div>
+    <p class="note" id="history-note">Deine Online-Partien der letzten 30 Tage. Ältere werden gelöscht.</p>
+    <div id="history" class="list"></div>
   </dialog>
 
   <dialog id="dlg-board" class="tall" aria-labelledby="list-title">
