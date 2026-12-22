@@ -1,8 +1,9 @@
 // ── Kesselwerk: Balancing ────────────────────────────────────────────────────
 // Ein Bot spielt das echte Spiel: Er baut Bänder, Rohre, Arme und Maschinen auf dem Raster, forscht,
 // beliefert die Stadt und die Große Maschine. Jeder Handgriff kostet ihn Zeit wie einen Menschen.
-//   node games/kesselwerk/tests/balance.mjs [--ende] [--patente N] [--still]
-// Ohne Schalter: bis zum ersten sinnvollen Patent. --ende: bis die Große Maschine läuft.
+//   node games/kesselwerk/tests/balance.mjs [--ende] [--patent] [--start N] [--still]
+// Ohne Schalter: bis zum ersten sinnvollen Patent. --ende: weiter, bis die Große Maschine läuft.
+// --patent: danach Neustart mit Patenten. --start: anderer Zufall.
 import { Sim, newGame, MISSING, RUN, FULL, uncell } from '../sim.js';
 import * as D from '../data.js';
 
@@ -15,16 +16,19 @@ const num = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' Mrd' : n >= 1e6 ? (n / 1e6)
 // Lager und Zuführungen je Bereich. Um jedes Lager passen vier Maschinen, je mit einem Arm hin und einem zurück
 const PLAN = {
   alt: { lager: [[9, 6], [16, 3], [13, 12]], miner: [[3, 3], [3, 5], [3, 9], [3, 11]], ore: ['kohle', 'kohle', 'kupfererz', 'kupfererz'], belts: [[[5, 3], [5, 7], [8, 7]], [[5, 12], [5, 7]]] },
-  mine: { lager: [[-11, 6], [-2, 4], [-11, 10], [-2, 11]], big: true, miner: [[-17, 4], [-14, 4], [-17, 1], [-14, 1], [-17, 8], [-14, 8], [-9, 1], [-6, 1], [-9, 6], [-6, 6], [-9, 11], [-5, 11]], ore: ['kohle', 'kohle', 'kohle', 'kohle', 'eisenerz', 'eisenerz', 'zinkerz', 'zinkerz', 'kupfererz', 'kupfererz', 'quarzsand', 'golderz'],
+  mine: { lager: [[-11, 6], [-2, 4], [-11, 10], [-2, 10]], big: true, miner: [[-17, 4], [-14, 4], [-17, 1], [-14, 1], [-17, 8], [-14, 8], [-9, 1], [-6, 1], [-9, 6], [-6, 6], [-9, 11], [-5, 11]], ore: ['kohle', 'kohle', 'kohle', 'kohle', 'eisenerz', 'eisenerz', 'zinkerz', 'zinkerz', 'kupfererz', 'kupfererz', 'quarzsand', 'golderz'],
     small: [[-17, 5], [-15, 5], [-13, 5], [-17, 9], [-15, 9], [-13, 9], [-9, 2], [-7, 2], [-5, 2], [-9, 6], [-7, 6], [-5, 6], [-9, 11]], smallOre: ['kohle', 'kohle', 'kohle', 'eisenerz', 'eisenerz', 'eisenerz', 'zinkerz', 'zinkerz', 'zinkerz', 'kupfererz', 'kupfererz', 'kupfererz', 'quarzsand'],
-    belts: [[[-17, 7], [-12, 7]], [[-17, 11], [-12, 11]], [[-17, 0], [-11, 0], [-11, 5]], [[-9, 4], [-3, 4]], [[-9, 5], [-3, 5]], [[-9, 10], [-3, 10], [-3, 11], [-2, 11]]] },
+    belts: [[[-17, 7], [-12, 7]], [[-17, 11], [-12, 11]], [[-17, 0], [-11, 0], [-11, 5]], [[-9, 4], [-3, 4]], [[-9, 5], [-3, 5]], [[-9, 10], [-2, 10]]] },
   guss: { lager: [[24, 3], [34, 3], [24, 11], [34, 11]] },
   uhr: { lager: [[4, 19], [14, 19], [4, 25], [14, 25]] },
   werft: { lager: [[24, 19], [34, 19], [24, 27], [38, 27]] }
 };
 
+// Plätze für die großen Maschinen, damit dort nichts Kleines landet: [x, z, Größe]
+const BIG = [[37, 11, 3], [20, 27, 3], [27, 27, 3], [37, 19, 3], [30, 19, 3], [32, 27, 5]];
+
 export class Bot {
-  constructor(sim, log = () => {}) { this.sim = sim; this.log = log; this.marks = []; this.lastBuy = 0; this.gaps = []; this.stat = new Map(); this.wait = 0; this.reserve = 0; }
+  constructor(sim, log = () => {}) { this.sim = sim; this.log = log; this.marks = []; this.lastBuy = sim.s.playTime; this.gaps = []; this.stat = new Map(); this.wait = 0; this.reserve = 0; }
   get t() { return this.sim.s.playTime; }
   mark(text) { this.marks.push([this.t, text]); this.log(`${hm(this.t)}  ${text.padEnd(46)} ${num(this.sim.s.money).padStart(10)} Taler  ${num(this.sim.rate).padStart(9)} / s`); }
   // Zeit vergeht: nebenbei wird geschaufelt, eingesammelt und beobachtet, welche Maschine worauf wartet
@@ -45,10 +49,12 @@ export class Bot {
   build(t, x, z, d = 0, opt = {}) {
     if (this.sim.s.money < this.sim.cost(t)) return null;
     const r = this.sim.build(t, x, z, d, opt);
+    if (r.b && t === 'lager') r.b.keep = false;
     if (r.b) { this.spend(t === 'band' ? 1 : 4); this.bought(); }
     return r.b || null;
   }
   belt(path) {
+    const end = path[path.length - 1]; if (Object.values(PLAN).some(p => p.lager.some(([x, z]) => x === end[0] && z === end[1])) && this.sim.at(...end)?.t !== 'lager') return false;
     const cells = [];
     path.forEach(([x, z], i) => { if (!i) return cells.push([x, z]); let [a, b] = path[i - 1]; while (a !== x || b !== z) { a += Math.sign(x - a); b += Math.sign(z - b); cells.push([a, b]); } });
     const r = this.sim.applyBelt(this.sim.planBelt(cells));
@@ -61,9 +67,10 @@ export class Bot {
     let best = null;
     for (const n of nets) for (const p of [...n.pipes.map(uncell), ...[...n.boilers, ...n.pumps].map(q => [q.x - 1, q.z, q])]) { const d = Math.abs(p[0] - b.x + 1) + Math.abs(p[1] - b.z); if (!best || d < best[0]) best = [d, p]; }
     if (!best) return;
-    let [x, z] = [b.x - 1, b.z]; const path = [[x, z]], [tx, tz] = best[1];
+    const open = (x, z) => { const a = D.areaAt(x, z); return a && S.s.areas.includes(a.id); };
+    let [x, z] = open(b.x - 1, b.z) ? [b.x - 1, b.z] : [b.x + b.size, b.z]; const path = [[x, z]], [tx, tz] = best[1];
     while (x !== tx) { x += Math.sign(tx - x); path.push([x, z]); } while (z !== tz) { z += Math.sign(tz - z); path.push([x, z]); }
-    const plan = S.planPipe(path); if (plan.error && b.x > 0) return;
+    const plan = S.planPipe(path); if (plan.error) return;
     if (S.applyPipe(plan).ok !== false) this.spend(3);
   }
   // Freier Platz an einem Lager für eine Maschine dieser Größe
@@ -72,7 +79,7 @@ export class Bot {
     for (const a of only ? [only] : S.s.areas) for (const [lx, lz] of PLAN[a].lager) {
       const L = S.at(lx, lz), spots = [[lx + 3, lz, 1], [lx - 1 - size, lz, 3], [lx, lz + 3, 2], [lx, lz - 1 - size, 0]];
       for (const [x, z, d] of spots) {
-        let free = true; for (let i = 0; i < size && free; i++) for (let k = 0; k < size && free; k++) { const q = D.areaAt(x + i, z + k); if (!q || !S.s.areas.includes(q.id) || S.at(x + i, z + k) || D.depositAt(x + i, z + k) || this.taken(x + i, z + k)) free = false; }
+        let free = true; for (let i = 0; i < size && free; i++) for (let k = 0; k < size && free; k++) { const q = D.areaAt(x + i, z + k); if (!q || !S.s.areas.includes(q.id) || S.at(x + i, z + k) || D.depositAt(x + i, z + k) || BIG.some(([p, q, n]) => size < n && x + i >= p && x + i < p + n && z + k >= q && z + k < q + n) || this.taken(x + i, z + k)) free = false; }
         const arms = d === 1 ? [[lx + 2, lz], [lx + 2, lz + 1]] : d === 3 ? [[lx - 1, lz], [lx - 1, lz + 1]] : d === 2 ? [[lx, lz + 2], [lx + 1, lz + 2]] : [[lx, lz - 1], [lx + 1, lz - 1]];
         if (!free || arms.some(([p, q]) => S.at(p, q) || this.taken(p, q))) continue;
         return { x, z, d, arms, lager: L, at: [lx, lz] };
@@ -150,7 +157,7 @@ export class Bot {
     if (!list.length) {
       if (GOODS[g].t === 'roh' && !['holz', 'flachs'].includes(g)) return this.mineFor(g);
       const t = this.typeFor(g); if (!t) return null;
-      return this.room(t[0]) ? { cost: S.cost(t[0]) + 200, go: () => this.place(...t), what: 'Neu: ' + MACHINES[t[0]].name + ' (' + GOODS[g].name + ')', key: 'n' + t[0] } : this.makeRoom(t);
+      return this.room(t[0]) ? { cost: S.cost(t[0]) + 200, go: () => this.place(...t), what: 'Neu: ' + MACHINES[t[0]].name + ' (' + GOODS[g].name + ')', key: 'n' + t[0] } : this.switchTo(t) || this.makeRoom(t);
     }
     // Woran hängt es?
     const miss = {}; let dry = 0, run = 0; for (const b of list) { const q = this.stat.get(b.id); if (!q) continue; dry += q.dry; run += q.run; for (const k in q.miss) miss[k] = (miss[k] || 0) + q.miss[k]; }
@@ -188,6 +195,12 @@ export class Bot {
     return null;
   }
   // Kein Platz mehr: die wertloseste doppelte Maschine weicht
+  switchTo(t) { // kein Platz: eine gleiche Maschine stellt auf das neue Rezept um
+    const S = this.sim, w = this.wants(), k = t[1]; const out = r => RECIPES[r]?.out || r;
+    const b = S.machines.filter(q => q.t === t[0] && q.r !== k).sort((p, q) => (S.s.depot[out(q.r)] || 0) / ((w[q.r] || 1) + 50) - (S.s.depot[out(p.r)] || 0) / ((w[p.r] || 1) + 50))[0];
+    if (!b || this.t - (this.lastSwitch || -999) < 240) return null;
+    return { cost: 0, what: `${b.def.name}: ${GOODS[b.r].name} zu ${GOODS[k].name}`, key: 's' + t[0], go: () => { this.lastSwitch = this.t; S.setRecipe(b.id, k); this.stat.delete(b.id); this.spend(3); return true; } };
+  }
   makeRoom(t) {
     const S = this.sim, def = MACHINES[t[0]]; if (this.t - (this.lastRoom || -999) < 120) return null;
     const weak = S.machines.filter(b => b.def.kind === 'maker' && b.size >= def.size && this.makers(b.rec?.out).length > 1).map(b => [b, (this.stat.get(b.id)?.run || 0) * D.LEVEL_SPEED[b.l] / Math.max(...this.makers(b.rec.out).map(q => D.LEVEL_SPEED[q.l]))]).sort((a, b) => a[1] - b[1])[0];
@@ -217,7 +230,7 @@ export class Bot {
     // Forschung: günstige sofort, Freischaltungen zuerst
     const res = D.RESEARCH_IDS.filter(id => S.researchState(id) === 'ready').sort((p, q) => S.researchCost(p) / (RESEARCH[p].fx.unlock ? 4 : 1) - S.researchCost(q) / (RESEARCH[q].fx.unlock ? 4 : 1));
     if (res.length) { this.tryResearch(res[0]); return; }
-    if (PLAN.mine.belts && s.areas.includes('mine')) for (const p of PLAN.mine.lager.slice(0, 3)) if (!S.at(...p) && s.money > S.cost('lager') * 2) this.build('lager', ...p);
+    if (PLAN.mine.belts && s.areas.includes('mine')) for (const p of PLAN.mine.lager) if (!S.at(...p) && s.money > S.cost('lager') * 2) this.build('lager', ...p);
     // Die günstigste offene Forschung vormerken, damit ihre Waren liegen bleiben
     const pin = D.RESEARCH_IDS.filter(id => S.researchState(id) === 'open' && S.researchCost(id) < Math.max(s.money, S.rate * 900) && Object.keys(RESEARCH[id].g).every(g => this.makers(g).length)).sort((p, q) => S.researchCost(p) / (RESEARCH[p].fx.unlock ? 4 : 1) - S.researchCost(q) / (RESEARCH[q].fx.unlock ? 4 : 1))[0];
     if (pin && s.pin !== pin) S.pin(pin);
@@ -229,18 +242,30 @@ export class Bot {
       const o = this.improve(g); if (!o || tried.has(o.key)) continue; tried.add(o.key);
       if (s.money < o.cost) continue;
       if (saving && o.cost > S.rate * 40) continue;
-      if (idle && s.money - o.cost < idle && o.cost > S.rate * 60 && (idle - s.money) / Math.max(1, S.rate) < 240) continue;
+      if (idle && s.money - o.cost < idle && o.cost > S.rate * 60 && o.cost > s.money * 0.02 && (idle - s.money) / Math.max(1, S.rate) < 240) continue;
       if (o.go()) { this.log2?.(hm(this.t), o.what); done++; if (done >= 2) break; }
     }
     if (!done) this.spend(4);
   }
-  run(until, max = 12 * 3600) { if (!this.sim.has('f3')) this.start(); let last = 0; while (this.t < max && !until(this)) { this.step(); this.spend(2); if (this.t - last > 1800) { last = this.t; this.mark('Zwischenstand, ' + this.sim.machines.length + ' Maschinen'); } } }
+  run(until, max = 12 * 3600) { if (!this.sim.has('f3')) this.start(); let last = 0; while (this.t < max && !until(this)) { this.step(); this.spend(2); if (this.t - last > 1800) { last = this.t; this.mark(`Zwischenstand, ${this.sim.machines.length} Maschinen, Umsatz ${num(this.sim.s.earned)}`); } } }
 }
 
-if (process.argv[1]?.endsWith("balance.mjs")) {
-  const sim = newGame(7), bot = new Bot(sim, still ? undefined : console.log); if (argv.includes('--viel')) bot.log2 = (...a) => console.log('   ', ...a);
-  const max = argv.includes('--max') ? Number(argv[argv.indexOf('--max') + 1]) * 3600 : 8 * 3600;
-  bot.run(b => argv.includes('--ende') ? sim.s.grand.stage >= 6 : sim.patentGain() >= 5, max);
-  bot.mark(`Ende: ${sim.patentGain()} Patente möglich`);
-  console.log('Lange Pausen ohne Kauf:', bot.gaps.sort((a, b) => b[0] - a[0]).slice(0, 12).map(([g, t]) => `${g}s vor ${t}`).join(', '));
+if (process.argv[1]?.endsWith('balance.mjs')) {
+  const zahl = (n, d) => argv.includes(n) ? Number(argv[argv.indexOf(n) + 1]) : d;
+  const sim = newGame(zahl('--start', 7)), bot = new Bot(sim, still ? undefined : console.log); if (argv.includes('--viel')) bot.log2 = (...a) => console.log('   ', ...a);
+  const max = zahl('--max', argv.includes('--ende') ? 12 : 8) * 3600, ende = argv.includes('--ende'), enough = 5; let fail = 0;
+  const check = (ok, text) => { console.log(ok ? 'ok     ' : 'FEHLER ', text); if (!ok) fail = 1; };
+  bot.run(() => sim.patentGain() >= enough, max); const first = bot.t, gaps = [...bot.gaps].sort((a, b) => b[0] - a[0]);
+  bot.mark(`${sim.patentGain()} Patente möglich`);
+  console.log('Längste Pausen ohne Kauf:', gaps.slice(0, 8).map(([g, t]) => `${g} s vor ${t}`).join(', '));
+  check(bot.marks[0][0] < 60, `erste Aufwertung nach ${bot.marks[0][0]} s`);
+  check(sim.patentGain() >= enough && first > 3 * 3600 && first < 6 * 3600, `erstes sinnvolles Patent nach ${hm(first)}, ohne eine Sekunde Leerlauf gespielt`);
+  check(gaps[0][0] < 600, `längste Durststrecke ${gaps[0][0]} s`);
+  if (argv.includes('--patent')) { // Neustart mit Patenten: Der zweite Anlauf muss deutlich schneller sein
+    const earned = sim.s.earned; sim.prestige(); for (const k of ['kapital', 'marke', 'norm']) sim.buyPatent(k);
+    const again = new Bot(sim, still ? undefined : console.log), t0 = sim.s.playTime; again.run(() => sim.s.earned >= earned, t0 + max); const dt = sim.s.playTime - t0;
+    check(sim.s.earned >= earned && dt < first * 0.85, `zweiter Anlauf bis zum selben Umsatz: ${hm(dt)} statt ${hm(first)}`);
+  }
+  if (ende) { bot.run(() => sim.s.grand.stage >= 6, max); check(sim.s.grand.stage >= 6, `Große Maschine läuft nach ${hm(bot.t)}, ohne ein einziges Patent`); }
+  process.exit(fail);
 }

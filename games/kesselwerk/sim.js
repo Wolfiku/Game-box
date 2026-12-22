@@ -209,6 +209,7 @@ export class Sim {
     b.ports = [];
     for (let d = 0; d < 4; d++) for (let i = 0; i < b.size; i++) {
       const x = b.x + (d === 1 ? b.size : d === 3 ? -1 : i), z = b.z + (d === 2 ? b.size : d === 0 ? -1 : i), n = this.at(x, z);
+      if (n && (n.t === 'lager' || n.t === 'rampe')) { if (!b.ports.some(p => p[0] === n)) b.ports.push([n, d]); continue; } // direkt daneben geht es ohne Band
       if (!n || !isBeltLike(n.t) || (n.t === 'band' && n.d === (d + 2) % 4) || (n.t === 'kreuzung')) continue;
       let c = n, k = 0;
       while (c && c.t === 'band' && k++ < 300) c = c.next;
@@ -326,7 +327,7 @@ export class Sim {
       }
       case 'weiche': { const last = b.items[b.items.length - 1]; return b.items.length < 2 && (!last || last.p >= 0.45) && !(b.d === (md + 2) % 4); }
       case 'kreuzung': { let n = 0, min = 1; for (const i of b.items) if (i.f === md) { n++; min = Math.min(min, i.p); } return n < SLOTS && min >= GAP; }
-      case 'lager': return (this.s.depot[good] || 0) < this.cap || b.keep;
+      case 'lager': return b.keep || from !== 'arm' || (this.s.depot[good] || 0) < this.cap; // Bänder liefern immer, Arme warten auf Wunsch
       case 'rampe': return true;
       default:
         if (!isMachine(b.t)) return false;
@@ -452,7 +453,7 @@ export class Sim {
     } else if (b.prog < 0.5) b.prog = Math.min(0.5, b.prog + step);
     else {
       const good = GOOD_IDS[b.c];
-      while (b.n > 0 && dst && dst.t !== 'arm' && this.can(dst, good, b.d)) {
+      while (b.n > 0 && dst && dst.t !== 'arm' && this.can(dst, good, b.d, dst.t === 'lager' ? 'arm' : undefined)) {
         if (dst.t === 'rampe' && src?.t === 'lager') this.sell(good, 1, true, dst); else this.give(dst, good, b.d, dst.t === 'band' ? 0.3 : 0);
         if (dst.t === 'band') this.sortLast(dst);
         b.n--;
@@ -489,6 +490,7 @@ export class Sim {
       const tries = Math.min(b.ports.length, 4);
       for (let i = 0; i < tries && b.out >= 1; i++) {
         const [n, d] = b.ports[(b.turn + i) % b.ports.length];
+        if (n.t === 'lager' || n.t === 'rampe') { while (b.out >= 1 && this.can(n, b.og, d, 'arm')) { this.give(n, b.og, d); b.out--; } continue; }
         if (this.can(n, b.og, d)) { this.give(n, b.og, d); b.out--; b.turn = (b.turn + i + 1) % b.ports.length; if (!i) break; }
       }
     }

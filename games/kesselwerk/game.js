@@ -218,6 +218,7 @@ class Game {
       case 'ausbauen': if (b && !S.upgrade(b.id)) snd.play('nein'); break;
       case 'kurbeln': if (b && S.crank(b.id)) { snd.play('kurbel'); b.vp += 0.12; this.buzz(8); } break;
       case 'schalten': if (b) { S.toggle(b.id); snd.play('klick'); } break;
+      case 'merke': S.pin(arg[0]); snd.play('klick'); break;
       case 'zurueck': if (b) { b.keep = !b.keep; snd.play('klick'); } break;
       case 'verschieben': if (b) this.moveStart(b); break;
       case 'drehen1': if (b) { S.rotate(b.id); snd.play('kurbel'); } break;

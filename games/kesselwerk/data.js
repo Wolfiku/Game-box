@@ -14,9 +14,9 @@ export const AREAS = [
     text: 'Der Stollen führt tief in den Berg. Kohle, Eisen, Zink und Quarzsand, wenn man ihn wieder abstützt.' },
   { id: 'guss', name: 'Gießerei', x: 20, z: 0, w: 20, h: 16, cost: 60000,
     text: 'Messing, Stahl und Glas. Die Tiegel sind kalt, aber noch ganz.' },
-  { id: 'uhr', name: 'Uhrmacherei', x: 0, z: 16, w: 20, h: 14, cost: 900000,
+  { id: 'uhr', name: 'Uhrmacherei', x: 0, z: 16, w: 20, h: 14, cost: 700000,
     text: 'Unter den Laken stehen Werkbänke, an denen einmal die besten Uhren des Landes entstanden.' },
-  { id: 'werft', name: 'Luftschiffwerft', x: 20, z: 16, w: 24, h: 20, cost: 14e6,
+  { id: 'werft', name: 'Luftschiffwerft', x: 20, z: 16, w: 24, h: 20, cost: 5e6,
     text: 'Das größte Tor der Stadt. Dahinter war einmal Platz für zwei Luftschiffe nebeneinander.' }
 ];
 export const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
@@ -178,7 +178,7 @@ export const LOGISTICS = {
   weiche:  { name: 'Weiche', cat: 'logistik', size: 1, cost: 40, need: 'f1', text: 'Verteilt Waren reihum. Mit Filter geht eine Ware geradeaus, der Rest zur Seite.' },
   kreuzung: { name: 'Kreuzung', cat: 'logistik', size: 1, cost: 8, text: 'Zwei Bänder kreuzen sich. Entsteht von selbst, wenn du ein Band quer über ein anderes ziehst.' },
   arm:     { name: 'Greifarm', cat: 'logistik', size: 1, cost: 60, grow: 1.02, need: 'f2', text: 'Hebt Waren von hinten nach vorne. Greift mehr auf einmal, je besser die Maschine daneben ausgebaut ist.' },
-  lager:   { name: 'Lager', cat: 'logistik', size: 2, cost: 600, grow: 1.35, need: 'f3', text: 'Lagert Waren ein. Alle Lager teilen sich per Rohrpost einen Bestand.' },
+  lager:   { name: 'Lager', cat: 'logistik', size: 2, cost: 600, grow: 1.35, need: 'f3', text: 'Alle Lager teilen sich per Rohrpost einen Bestand. Maschinen direkt daneben liefern ohne Band und Arm hinein.' },
   rampe:   { name: 'Laderampe', cat: 'logistik', size: 2, cost: 250, grow: 1.6, text: 'Verkauft, was ankommt, sofort an die Stadt. Jedes dritte Stück wandert in den Lagerbestand, bis dort 60 liegen.' }
 };
 // Feste Arbeitsplätze in der Alten Halle
@@ -205,7 +205,7 @@ export const BASE_CAP = 100;            // Platz je Ware ohne ein einziges Lager
 
 export const RAMP = { every: 3, upTo: 60 }; // die Laderampe legt jedes dritte Stück zurück, bis so viel da ist
 
-export const BELT_SPEED = [1.6, 2.8, 4.5];   // Felder pro Sekunde
+export const BELT_SPEED = [1.8, 3.6, 6];   // Felder pro Sekunde
 export const ARM_TIME = 1.5;            // Sekunden für einen Hub
 export const ARM_STACK = [4, 2, 3, 5, 8, 12]; // so viel greift ein Arm auf einmal: ohne Maschine, dann je Stufe der Maschine daneben
 export const IN_CAP = 3;                // so viele Rezepte im Voraus nimmt eine Maschine an
@@ -283,7 +283,7 @@ export const RESEARCH = {
 
   f1: n('Weiche', 'Teilt Bänder auf und filtert Waren.', 150, { kohle: 40 }, { unlock: 'weiche' }),
   f2: n('Greifarm', 'Hebt Waren von einer Maschine zur nächsten.', 700, { kupferblech: 15 }, { unlock: 'arm' }),
-  f3: n('Lager mit Rohrpost', 'Alle Lager teilen sich einen Bestand.', 1800, { kupfer: 20, kupferblech: 20 }, { unlock: 'lager' }),
+  f3: n('Lager mit Rohrpost', 'Alle Lager teilen sich einen Bestand.', 1200, { kupfer: 10, kupferblech: 15 }, { unlock: 'lager' }),
   f4: n('Gummierte Bänder', 'Förderbänder laufen deutlich schneller.', 15000, { bretter: 40, draht: 60 }, { belt: 1 }, { a: 'mine' }),
   f5: n('Handelskontor', 'Alle Waren bringen 15 % mehr.', 38000, { blech: 60, bretter: 50 }, { sell: 1.15 }, { a: 'mine' }),
   f6: n('Flinke Arme', 'Greifarme arbeiten doppelt so schnell.', 160000, { laterne: 20, bolzen: 100 }, { arm: 2 }, { a: 'guss' }),
@@ -341,7 +341,7 @@ export const FAME_TITLES = ['Ruine', 'Bastelbude', 'Kleine Werkstatt', 'Rauchend
 export const FAME_BONUS = 0.05;         // Verkaufspreis je Rang
 
 // ── Neues Patent ─────────────────────────────────────────────────────────────
-export const PATENT = { base: 40e6, pow: 0.42, bonus: 0.03, min: 1 };
+export const PATENT = { base: 8e6, pow: 0.5, bonus: 0.03, min: 1 };
 export const patentsFor = earned => Math.floor(Math.max(0, earned / PATENT.base) ** PATENT.pow);
 export const PATENTS = {
   marke:     { name: 'Markenrecht', text: 'Alle Waren bringen dauerhaft 20 % mehr.', max: 10, cost: l => 1 + l, fx: { sell: 0.2 } },
@@ -363,8 +363,8 @@ export const GRAND_STAGES = [
   { name: 'Das Herz', text: 'Vier Kessel, ein Druck. Beim ersten Anheizen fallen in der ganzen Straße die Tassen vom Regal.', g: { rohr: 200, ventil: 80, stahl: 200 } },
   { name: 'Räderwerk', text: 'Achthundert Zähne greifen ineinander. Elise Federspiel zählt jeden einzelnen nach.', g: { zahnrad: 500, feder: 200, messing: 400 } },
   { name: 'Das Gedächtnis', text: 'Uhrwerke, die sich merken, wie ein guter Tag geht. Sie irren sich nur dienstags.', g: { uhrwerk: 100, manometer: 60, zifferblatt: 150 } },
-  { name: 'Die Arme', text: 'Automaten nehmen ihren Platz ein. Einer winkt.', g: { automat: 25, motor: 50, draht: 800 } },
-  { name: 'Die Krone', text: 'Ein Luftschiff hebt die Laterne auf die Spitze. Danach fehlt nur noch dein Hebel.', g: { luftschiff: 4, laterne: 300, taschenuhr: 60, fernrohr: 60, gold: 150 } }
+  { name: 'Die Arme', text: 'Automaten nehmen ihren Platz ein. Einer winkt.', g: { automat: 40, motor: 80, draht: 2000 } },
+  { name: 'Die Krone', text: 'Ein Luftschiff hebt die Laterne auf die Spitze. Danach fehlt nur noch dein Hebel.', g: { luftschiff: 12, laterne: 400, taschenuhr: 150, fernrohr: 120, gold: 400 } }
 ];
 // Danach endlos: jeder weitere Überdruck bringt mehr Verkaufspreis
 export const OVERDRIVE = { bonus: 0.1, goods: { automat: 10, taschenuhr: 20, luftschiff: 2 }, grow: 1.35 };

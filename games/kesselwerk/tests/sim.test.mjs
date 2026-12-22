@@ -53,7 +53,7 @@ test('Schaufelwerk, Band und Rampe verdienen Geld', () => {
   const before = s.s.money;
   s.run(60);
   assert.ok(s.s.money > before + 15, String(s.s.money - before));
-  assert.ok(s.rate > 0.3);
+  assert.ok(s.rate > 0.2); // jedes dritte Stück wandert erst in den Bestand
 });
 test('Gleicher Start, gleiche Befehle, gleiches Ergebnis', () => {
   const play = () => { const s = newGame(42); s.s.money = 5000; s.build('schaufel', 3, 5); s.build('schaufel', 3, 9); s.build('ofen', 8, 7); lay(s, line(5, 6, 7, 7)); lay(s, line(5, 10, 7, 8)); lay(s, line(10, 7, 15, 7)); s.run(300); return JSON.stringify(s.save()); };
