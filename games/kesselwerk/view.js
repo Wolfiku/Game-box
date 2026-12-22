@@ -33,7 +33,7 @@ void main(){ vU = position.xy; vC = iC; vK = iB.y; float c = cos(iB.x), s = sin(
   vec4 p = viewMatrix * vec4(iA.xyz, 1.); p.xy += q; p.z += iB.w; gl_Position = projectionMatrix * p; }`;
 const PART_F = `precision highp float; varying vec2 vU; varying vec4 vC; varying float vK; varying vec3 vW; uniform float uExposure; uniform vec3 uSky, uHorizon, uFog, uCenter; uniform vec2 uFogRange; uniform sampler2D uAtlas, uNoise;
 void main(){ float d = length(vU); vec4 c = vC; float a;
-  if (vK < .5) { a = smoothstep(1., .15, d) * (.55 + .7 * texture2D(uNoise, vU * .16 + vC.xy * 3.).r); vec3 l = uHorizon * .9 + uSky * .6 + .02; c.rgb *= l * (1.05 + .35 * vU.y); a *= vC.a; }
+  if (vK < .5) { a = smoothstep(1., .15, d) * (.55 + .7 * texture2D(uNoise, vU * .16 + vC.xy * 3.).r); vec3 l = uHorizon * .9 + uSky * .6 + .02; l = mix(l, dot(l, vec3(.35, .45, .2)) * vec3(1.06, 1.01, .95), .75); c.rgb *= l * (1.05 + .35 * vU.y); a *= vC.a; }
   else if (vK < 1.5) { a = pow(max(0., 1. - d), 2.2) * vC.a; }
   else { discard; }
   if (a < .004) discard;
@@ -300,9 +300,10 @@ export class View {
   drawGhost() {
     const g = this.ghost, M = this.marks, S = this.sim; for (const n in this.G) this.G[n].begin(); M.begin(); this.grid.begin();
     if (this.building) this.grid.add(13, 18, 64, 40, this.cam.x, this.cam.z, clamp(this.cam.dist * 0.9, 9, 40), 1);
-    const good = [0.35, 0.95, 0.6], bad = [1, 0.28, 0.2], put = (t, x, z, d, ok, l = 1) => { const n = defOf(t).size, c = ok ? good : bad, name = t === 'band' ? 'band' : t; this.ghostBatch(name).add(x + n / 2, 0.04 + Math.sin(this.t * 4) * 0.015, z + n / 2, -d * H + (t === 'rampe' ? PI : 0), 0, l, 0, 0, ...c, 0.62); M.add(x + n / 2, z + n / 2, n, n, ...c, 0.4); };
+    const good = [0.35, 0.95, 0.6], bad = [1, 0.28, 0.2], put = (t, x, z, d, ok, l = 1, w = 0) => { const n = defOf(t).size, base = ok ? good : bad, c = w ? [base[0] + (1.5 - base[0]) * w, base[1] + (1.25 - base[1]) * w * ok, base[2] + (0.5 - base[2]) * w * ok] : base, name = t === 'band' ? 'band' : t; this.ghostBatch(name).add(x + n / 2, 0.04 + Math.sin(this.t * 4) * 0.015, z + n / 2, -d * H + (t === 'rampe' ? PI : 0), 0, l, 0, 0, ...c, 0.62); M.add(x + n / 2, z + n / 2, n, n, ...c, 0.4); };
     if (g?.kind === 'build') { put(g.t, g.x, g.z, g.d, g.ok, g.l || 1); if (g.t === 'arm' || g.t === 'weiche') { const c = g.ok ? good : bad; M.add(g.x + 0.5 + DX[g.d], g.z + 0.5 + DZ[g.d], 0.8, 0.8, ...c, 0.5); if (g.t === 'arm') M.add(g.x + 0.5 - DX[g.d], g.z + 0.5 - DZ[g.d], 0.8, 0.8, 1, 0.75, 0.3, 0.5); } }
-    if (g?.kind === 'belt') for (const o of g.plan.list) put(o.t, o.x, o.z, o.d, g.ok);
+    // Eine Lichtwelle läuft in Bandrichtung über die Vorschau
+    if (g?.kind === 'belt') g.plan.list.forEach((o, i) => put(o.t, o.x, o.z, o.d, g.ok, 1, Math.max(0, Math.sin(i * 1.25 - this.t * 9)) ** 2));
     if (g?.kind === 'pipe') for (const o of g.plan.list) { const c = g.ok ? good : bad; this.ghostBatch('rohr_mitte').add(o.x + 0.5, 0.03, o.z + 0.5, 0, 0, 1, 0, 0, ...c, 0.7); M.add(o.x + 0.5, o.z + 0.5, 1, 1, ...c, 0.4); }
     if (g?.kind === 'erase') for (const [x, z] of g.cells) M.add(x + 0.5, z + 0.5, 1, 1, ...bad, 0.55);
     if (g?.kind === 'area') M.add((g.x0 + g.x1 + 1) / 2, (g.z0 + g.z1 + 1) / 2, Math.abs(g.x1 - g.x0) + 1, Math.abs(g.z1 - g.z0) + 1, 0.95, 0.75, 0.3, 0.4);
@@ -346,6 +347,10 @@ export class View {
   measure(ms) {
     if (!this.auto) return; const f = this.frames; f.push(ms); if (f.length < 90) return;
     const s = f.slice().sort((a, b) => a - b), med = s[45], bad = s[78]; f.length = 0; const i = LADDER.indexOf(this.tier);
+    // Manche Handys begrenzen im Stromsparmodus fest auf 30 Bilder. Weniger Grafik hilft dort nicht: nach drei Versuchen ohne Wirkung zurück
+    const flat = med > 31.5 && med < 35 && s[9] > 29.5 && s[80] < 38; if (this.capped && med < 38) return; this.capped = false;
+    this.flat = flat ? { tier: this.flat?.tier || this.tier, n: (this.flat?.n || 0) + 1 } : null;
+    if (this.flat?.n > 3) { this.capped = true; this.scale = 1; this.setTier(this.flat.tier); this.flat = null; return; }
     if (med > 24 || bad > 38) { this.calmFor = 0; if ((this.scale || 1) > 0.8) { this.scale = 0.75; this.resize(true); } else if (i > 1) { this.scale = 1; this.up = 99; this.setTier(LADDER[i - 1]); } else if (this.scale > 0.6) { this.scale = 0.55; this.resize(true); } } else if (med < 13 && bad < 19) { if ((this.calmFor = (this.calmFor || 0) + 1) > 5 && this.up < 1 && i < 3) { this.up++; this.scale = 1; this.calmFor = 0; this.setTier(LADDER[i + 1]); } else if ((this.scale || 1) < 1 && this.calmFor > 3) { this.scale = 1; this.calmFor = 0; this.resize(true); } }
   }
 }

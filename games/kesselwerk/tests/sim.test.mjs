@@ -260,3 +260,30 @@ test('Bänder finden den Weg um Hindernisse', () => {
   assert.ok(way.every(([x, z]) => s.at(x, z) !== m)); lay(s, way);
   const into = s.route([3, 12], [6, 8]); assert.equal(s.at(...into.at(-1)), m); assert.equal(s.route([3, 8], [30, 8]), null);
 });
+
+test('Gemischtes Band verstopft nicht, falsche Ware wird erkannt', () => {
+  const s = newGame(4); s.s.money = 1e5;
+  const o = s.build('ofen', 9, 6).b; s.build('rampe', 11, 6); lay(s, line(4, 6, 8, 6));
+  for (let i = 0; i < 400; i++) { const b = s.at(4, 6); if (s.can(b, i % 3 ? 'kohle' : 'kupfererz', 1)) s.give(b, i % 3 ? 'kohle' : 'kupfererz', 1); s.run(1); }
+  assert.ok(s.s.made.kupfer >= 20, 'nur ' + s.s.made.kupfer);
+  assert.equal(s.wrong(o), null);
+  s.give(s.at(4, 6), 'holz', 1); s.run(30);
+  assert.equal(s.wrong(o), 'holz');
+});
+test('Maschine neben dem Lager liefert ohne Arm, vorgemerkte Ware bleibt liegen', () => {
+  const s = newGame(4); s.s.money = 1e6; s.s.research = ['f1', 'f2', 'f3', 'd1']; s.changed();
+  s.build('schaufel', 3, 3); s.build('lager', 5, 3); s.run(20);
+  assert.ok(s.s.depot.kohle > 5);
+  s.s.depot.kupfer = 30; s.build('arm', 7, 3, 1); s.build('presse', 8, 3); s.pin('f3'); s.s.research = ['f1', 'f2']; s.run(120);
+  assert.ok(s.s.depot.kupfer >= D.RESEARCH.f3.g.kupfer, 'noch ' + s.s.depot.kupfer);
+});
+
+test('Schräg gezogene Bänder werden zu einem Winkel, Versatz und Umwege bleiben', () => {
+  const s = newGame(4), turns = p => { let n = 0; for (let i = 2; i < p.length; i++) if ((p[i][0] === p[i - 1][0]) !== (p[i - 1][0] === p[i - 2][0])) n++; return n; };
+  const stairs = [[6, 6]]; for (let i = 0; i < 4; i++) { const [x, z] = stairs.at(-1); stairs.push([x + 1, z], [x + 1, z + 1]); }
+  const p = s.smooth(stairs); assert.equal(turns(p), 1); assert.equal(p.length, stairs.length); assert.deepEqual([p[0], p.at(-1)], [stairs[0], stairs.at(-1)]);
+  const jog = [[6, 6], [7, 6], [7, 7], [8, 7]]; assert.deepEqual(s.smooth(jog), jog);
+  const back = [[6, 6], [7, 6], [8, 6], [8, 7], [7, 7], [6, 7]]; assert.deepEqual(s.smooth(back), back);
+  s.s.money = 1e5; s.build('ofen', 9, 6); s.build('ofen', 6, 9);
+  const q = s.smooth(stairs); for (const [x, z] of q.slice(1, -1)) assert.ok(!s.at(x, z), 'durch eine Maschine');
+});

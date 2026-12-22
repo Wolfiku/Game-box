@@ -54,7 +54,7 @@ svg.ic { width:24px; height:24px; flex:none; display:block; } svg.gi { width:32p
 .tab { min-height:48px; padding:0 15px; border-radius:24px; background:var(--bg2); box-shadow:inset 0 0 0 1.5px rgba(138,106,51,.55); white-space:nowrap; font-weight:650; font-size:14.5px; flex:none; position:relative; } .tab.on { background:linear-gradient(180deg,#efbe5e,#c98a30); color:var(--ink); box-shadow:inset 0 1px 0 #ffe9b4; } .tab .dot { top:-3px; right:-2px; }
 @media (min-width:900px),(orientation:landscape) and (max-height:560px) {
   #sheet { left:auto; right:0; top:0; width:min(430px,56vw); max-height:none; border-radius:18px 0 0 18px; border-top:0; border-left:2px solid var(--brass2); box-shadow:-10px 0 40px rgba(2,8,10,.55); padding:var(--t) var(--r) 0 0; } #sheet.small { max-height:none; } #sheet.on { animation:side .22s cubic-bezier(.2,.9,.3,1); } @keyframes side { from { transform:translateX(40%); opacity:.3; } }
-  .open #tools { display:none; } .open #dock { left:calc((100vw - min(430px,56vw)) / 2); width:min(400px,calc(44vw - 16px)); }
+  .open #tools { display:none; } .open #toasts { left:calc((100vw - min(430px,56vw)) / 2); width:min(420px,calc(44vw - 20px)); } .open #dock { left:calc((100vw - min(430px,56vw)) / 2); width:min(400px,calc(44vw - 16px)); }
 }
 @media (orientation:landscape) and (max-height:560px) { #dock { left:calc(var(--l) + 8px); transform:none; width:330px; } .busy #dock { transform:translateY(140%); } #dock button { height:52px; } .open #dock { display:none; } #tools { bottom:calc(var(--b) + 8px); flex-direction:row; } .goal small { display:none; } .goal { width:260px; } .cash b { font-size:18px; } }
 
@@ -109,3 +109,7 @@ input.txt { font:600 16px system-ui; color:var(--text); background:#0a181b; bord
 @media (orientation:portrait) and (max-width:899px) { .open .goal { display:none; } }
 /* Seitliches Fenster: oben rechts sitzt der Knopf der Game-Box, das Kreuz rückt daneben */
 @media (orientation:landscape), (min-width:900px) { #sheet .head { padding-right:76px; } }
+
+.bub.wrong::after { content:''; position:absolute; left:4px; right:4px; top:50%; height:3px; margin-top:-1.5px; border-radius:2px; background:#d9463b; transform:rotate(-45deg); }
+.bub.wrong.dotty::after { display:none; }
+@media (orientation:landscape) and (max-height:560px) { #toasts { left:calc(50% + 122px); width:min(370px,calc(100vw - 460px)); } .open #toasts { top:auto; bottom:calc(var(--b) + 12px); width:min(420px,calc(44vw - 20px)); } }

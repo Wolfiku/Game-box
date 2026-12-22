@@ -178,7 +178,7 @@ class Game {
   }
   drawPlan() {
     const S = this.sim, v = this.view, p = this.path, t = this.mode.type, finger = p.at(-1);
-    if (t === 'belt') { const plan = S.planBelt(p); v.ghost = { kind: 'belt', plan, ok: S.s.money >= plan.cost, finger }; } else if (t === 'pipe') { const plan = S.planPipe(p); v.ghost = { kind: 'pipe', plan, ok: S.s.money >= plan.cost, finger }; } else if (t === 'erase') { v.ghost = { kind: 'erase', cells: p, finger }; v.erase = new Set(p.map(([x, z]) => S.at(x, z)?.id).filter(Boolean)); } else if (t === 'copy') { const [a, b] = [p[0], p[1] || p[0]]; v.ghost = { kind: 'area', x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) }; }
+    if (t === 'belt') { const plan = S.planBelt(S.smooth(p)); v.ghost = { kind: 'belt', plan, ok: S.s.money >= plan.cost, finger }; } else if (t === 'pipe') { const plan = S.planPipe(S.smooth(p)); v.ghost = { kind: 'pipe', plan, ok: S.s.money >= plan.cost, finger }; } else if (t === 'erase') { v.ghost = { kind: 'erase', cells: p, finger }; v.erase = new Set(p.map(([x, z]) => S.at(x, z)?.id).filter(Boolean)); } else if (t === 'copy') { const [a, b] = [p[0], p[1] || p[0]]; v.ghost = { kind: 'area', x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) }; }
     this.ui.drawBar();
   }
   drawEnd(cancel) {

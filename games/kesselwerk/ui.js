@@ -125,6 +125,7 @@ export class UI {
   status(b) {
     const S = this.s, g = b.miss && GOODS[b.miss].name;
     if (b.off) return ['stop', icon('aus'), 'Ausgeschaltet'];
+    const w = b.state !== RUN && S.wrong(b); if (w) return ['stop', goodSvg(w), `${GOODS[w].name} blockiert das Band. Hier wird das nicht gebraucht`];
     if (b.def.kind === 'boiler') return b.state === MISSING ? ['stop', goodSvg('kohle'), 'Kein Feuer. Der Kessel braucht Kohle'] : b.state === NO_WATER ? ['stop', icon('wasser'), 'Kein Wasser. Schließ eine Pumpe an'] : ['run', icon('dampf'), `Liefert ${N1.format(b.steamOut * b.net.water)} Dampf${b.net.water < 0.99 ? `, Wasser reicht nur für ${Math.round(b.net.water * 100)} %` : ''}`];
     if (b.def.kind === 'pump') return ['run', icon('wasser'), `Pumpt ${N1.format(b.waterOut)} Wasser`];
     if (b.state === MISSING) return ['stop', goodSvg(b.miss), `Wartet auf ${g}`];
@@ -172,7 +173,7 @@ export class UI {
   }
   dampf() {
     const nets = this.s.nets.filter(n => n.boilers.length || n.pumps.length || n.users.length);
-    return { small: true, title: '<h2>Dampfnetz</h2><small>Reicht der Dampf nicht, laufen alle langsamer. Kaputt geht nichts.</small>', body: `<div class="list">${nets.map((n, i) => `<div class="card"><div class="flex"><b class="grow">Netz ${i + 1}</b><span class="num ${n.P < 0.95 && n.demand ? 'badc' : 'ok'}">${Math.round(Math.min(1, n.P) * 100)} % Druck</span></div>${meter(Math.min(1, n.P), n.P >= 0.95 ? 'ok' : '')}<div class="stat"><span>Dampf</span><b class="num">${N1.format(n.supply)} von ${N1.format(n.demand)} gebraucht</b></div><div class="stat"><span>Wasser</span><b class="num">${Math.round(n.water * 100)} %</b></div><div class="stat"><span>Angeschlossen</span><b>${n.boilers.length} Kessel, ${n.pumps.length} ${n.pumps.length === 1 ? 'Pumpe' : 'Pumpen'}, ${n.users.length} ${n.users.length === 1 ? 'Maschine' : 'Maschinen'}</b></div></div>`).join('') || '<p class="dim">Noch kein Kessel gebaut.</p>'}</div>` };
+    return { small: true, title: '<h2>Dampfnetz</h2><small>Reicht der Dampf nicht, laufen alle langsamer. Kaputt geht nichts.</small>', body: `<div class="list">${nets.map((n, i) => `<div class="card"><div class="flex"><b class="grow">Netz ${i + 1}</b><span class="num ${n.P < 0.95 && n.demand ? 'badc' : 'ok'}">${Math.round(Math.min(1, n.P) * 100)} % Druck</span></div>${meter(Math.min(1, n.P), n.P >= 0.95 ? 'ok' : '')}<div class="stat"><span>Dampf erzeugt</span><b class="num">${N1.format(n.supply)}</b></div><div class="stat"><span>Dampf gebraucht</span><b class="num ${n.demand > n.supply + 0.05 ? 'badc' : ''}">${N1.format(n.demand)}</b></div><div class="stat"><span>Wasser</span><b class="num">${Math.round(n.water * 100)} %</b></div><div class="stat"><span>Angeschlossen</span><b>${n.boilers.length} Kessel, ${n.pumps.length} ${n.pumps.length === 1 ? 'Pumpe' : 'Pumpen'}, ${n.users.length} ${n.users.length === 1 ? 'Maschine' : 'Maschinen'}</b></div></div>`).join('') || '<p class="dim">Noch kein Kessel gebaut.</p>'}</div>` };
   }
 
   // ── Forschung ──────────────────────────────────────────────────────────────
@@ -250,8 +251,8 @@ export class UI {
     if (!busy) for (const b of v.seen) {
       const bad = b.off || b.state === RUN ? 0 : b.state === MISSING || b.state === NO_STEAM || b.state === NO_WATER || b.state === FULL ? 1 : 0; b.badT = bad ? (b.badT || 0) + dt : 0; if (b.badT < 2 || n >= max) continue;
       const q = v.project(b.x + b.size / 2, (HEIGHT[b.t] || 1.5) + 0.1, b.z + b.size / 2); if (!q.ok) continue;
-      const el = this.bubs[n] ||= (() => { const d = document.createElement('div'); this.world.appendChild(d); return d; })(), key = b.state + (b.miss || '') + far; n++;
-      if (el._k !== key) { el._k = key; el.className = `bub${b.state === FULL ? ' full' : ''}${far ? ' dotty' : ''}`; el.innerHTML = b.state === MISSING ? goodSvg(b.miss) : icon(b.state === NO_STEAM ? 'dampf' : b.state === NO_WATER ? 'wasser' : 'voll'); }
+      const el = this.bubs[n] ||= (() => { const d = document.createElement('div'); this.world.appendChild(d); return d; })(), wrong = b.state === MISSING && S.wrong(b), key = b.state + (b.miss || '') + far + wrong; n++;
+      if (el._k !== key) { el._k = key; el.className = `bub${b.state === FULL ? ' full' : ''}${wrong ? ' wrong' : ''}${far ? ' dotty' : ''}`; el.innerHTML = b.state === MISSING ? goodSvg(wrong || b.miss) : icon(b.state === NO_STEAM ? 'dampf' : b.state === NO_WATER ? 'wasser' : 'voll'); }
       el.style.display = ''; el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`;
     }
     for (let i = n; i < this.bubs.length; i++) if (this.bubs[i].style.display !== 'none') { this.bubs[i].style.display = 'none'; this.bubs[i]._k = null; }

@@ -336,6 +336,16 @@ export class Sim {
         return b.def.kind === 'maker' && b.rec && good in b.rec.in && ((b.inv[good] || 0) < this.inCap(b, good) || (from !== 'arm' && b.state === MISSING && b.miss !== good));
     }
   }
+  // Steht vor dieser Maschine eine Ware auf dem Band, mit der sie nichts anfangen kann?
+  wrong(b) {
+    if (b.def.kind !== 'maker' && b.def.kind !== 'boiler') return null;
+    for (let d = 0; d < 4; d++) for (let i = 0; i < b.size; i++) {
+      const n = this.at(b.x + (d === 1 ? b.size : d === 3 ? -1 : i), b.z + (d === 2 ? b.size : d === 0 ? -1 : i));
+      if (n?.t !== 'band' || n.d !== (d + 2) % 4 || !n.items[0] || n.items[0].p < 1) continue;
+      const g = GOOD_IDS[n.items[0].k]; if (b.def.kind === 'boiler' ? g !== 'kohle' : !(b.rec && g in b.rec.in)) return g;
+    }
+    return null;
+  }
   inCap(b, good) { return b.rec.in[good] * Math.max(D.IN_CAP, Math.ceil(b.spd / b.rec.t * 2) + 1); }
   give(b, good, md, p = 0) {
     switch (b.t) {
@@ -850,6 +860,30 @@ export class Sim {
       for (let e = 0; e < 4; e++) { const nx = x + DX[e], nz = z + DZ[e]; if (nx < x0 || nx > x1 || nz < z0 || nz > z1) continue; const o = this.at(nx, nz); if (!free(nx, nz) && !(hit && o === hit)) continue; open.push([g + 1 + (d >= 0 && e !== d ? 0.6 : 0) + (o && isBeltLike(o.t) ? 2.5 : 0) + guess(nx, nz), nx, nz, e, cur]); }
     }
     return null;
+  }
+  // Schräg gezogene Treppen werden zu einem sauberen Winkel, wenn der Platz frei ist. Ein einzelner Versatz bleibt, wie er gezeichnet wurde
+  smooth(path) {
+    const p = path.slice(), step = i => [p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]];
+    for (let i = 0; i < p.length - 1; i++) {
+      let sx = 0, sz = 0, j = i, turns = 0, was = null;
+      for (; j < p.length - 1; j++) {
+        const [a, b] = step(j);
+        if ((a && sx && a !== sx) || (b && sz && b !== sz)) break;
+        if (was !== null && was !== !!a) turns++;
+        was = !!a; sx ||= a; sz ||= b;
+      }
+      if (turns < 3) continue;
+      const [x0, z0] = p[i], [x1, z1] = p[j], first = !!step(i)[0], had = new Set(p.map(q => cell(...q)));
+      const free = ([x, z]) => { const a = D.areaAt(x, z); return !this.at(x, z) && a && this.s.areas.includes(a.id) && (!had.has(cell(x, z)) || p.findIndex(q => q[0] === x && q[1] === z) >= i); };
+      for (const alongX of [first, !first]) {
+        const way = [[x0, z0]]; let x = x0, z = z0;
+        const goX = () => { while (x !== x1) way.push([x += sx, z]); }, goZ = () => { while (z !== z1) way.push([x, z += sz]); };
+        if (alongX) { goX(); goZ(); } else { goZ(); goX(); }
+        if (way.slice(1, -1).every(free)) { p.splice(i, j - i + 1, ...way); break; }
+      }
+      i = j - 1;
+    }
+    return p;
   }
   planPipe(path) {
     const list = [];
