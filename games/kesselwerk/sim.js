@@ -200,6 +200,7 @@ export class Sim {
     }
     for (const b of this.machines) this.setup(b);
     this.auras();
+    this.needs = new Set(this.machines.flatMap(b => b.def.kind === 'boiler' ? ['kohle'] : Object.keys(b.rec?.in || {})));
     this.buildNets();
     this.version = (this.version || 0) + 1;
   }
@@ -478,12 +479,29 @@ export class Sim {
   // Vorgemerkte Forschung: Ihre Waren bleiben im Bestand liegen
   reserve(g) { return this.s.pin && D.RESEARCH[this.s.pin]?.g[g] || 0; }
   pin(id) { this.s.pin = this.s.pin === id || this.has(id) ? null : id; }
+  // Was der Bestand behalten soll: Zutaten laufender Rezepte, offene Aufträge, Geschichten, Große Maschine, Vorgemerktes
+  spare(g) {
+    const s = this.s; let keep = this.reserve(g);
+    if (this.needs.has(g)) keep = Math.max(keep, this.cap * 0.4);
+    let due = 0; for (const o of s.orders) if (o.g === g) due += o.n - o.have;
+    for (const w of PERSON_IDS) { const q = this.storyOf(w); if (q?.open && q.part.g[g]) due += q.part.g[g] - (q.have[g] || 0); }
+    if (s.areas.includes('guss') && s.grand.stage < 6) due += Math.max(0, (this.grandWant()[g] || 0) - (s.grand.have[g] || 0));
+    return Math.min(this.cap * 0.9, Math.max(keep, due));
+  }
+  // Der wertvollste Überschuss im Bestand
+  surplus() {
+    let best = null, top = 0;
+    for (const g of GOOD_IDS) { const n = this.s.depot[g] || 0; if (n < 1) continue; const v = this.price(g); if (v > top && n >= 1 + this.spare(g)) { best = g; top = v; } }
+    return best;
+  }
   sortLast(b) { b.items.sort((p, q) => q.p - p.p); }
   armPick(b, src, dst, only = null) {
     if (!src || !dst || dst.t === 'arm' || src.t === 'arm') return null;
     const ok = good => (!only || only === good) && (!b.flt || b.flt === good) && this.can(dst, good, b.d, 'arm');
     if (src.t === 'lager') {
-      // Aus dem Lager nur, was gebraucht wird. Für Bänder und Rampen muss ein Filter sagen, was
+      // Zur Rampe ohne Filter: der wertvollste Überschuss
+      if (!b.flt && dst.t === 'rampe') { const g = only ? ((this.s.depot[only] || 0) >= 1 + this.spare(only) ? only : null) : this.surplus(); if (!g || !ok(g)) return null; this.s.depot[g]--; this.flowNow[g] = (this.flowNow[g] || 0) - 1; return g; }
+      // Aus dem Lager nur, was gebraucht wird. Für Bänder muss ein Filter sagen, was
       let list = b.flt ? [b.flt] : [];
       if (!b.flt && isMachine(dst.t)) list = dst.def.kind === 'boiler' ? ['kohle'] : dst.rec ? Object.keys(dst.rec.in).sort((p, q) => (dst.inv[p] || 0) / dst.rec.in[p] - (dst.inv[q] || 0) / dst.rec.in[q]) : [];
       for (const g of list) if ((this.s.depot[g] || 0) >= 1 + this.reserve(g) && ok(g)) { this.s.depot[g]--; this.flowNow[g] = (this.flowNow[g] || 0) - 1; return g; }
@@ -572,6 +590,12 @@ export class Sim {
   second() {
     const s = this.s;
     s.playTime++;
+    // Auslastung der letzten halben Minute und der letzte Grund für Stillstand
+    for (const b of this.machines) {
+      const run = b.state === RUN ? (b.use ? Math.min(1, b.f || 0) : 1) : 0;
+      b.load = (b.load ?? 1) + (run - (b.load ?? 1)) * 0.05;
+      if (run < 0.95) { b.why = b.state === RUN ? NO_STEAM : b.state; b.whyG = b.state === MISSING ? this.wrong(b) || b.miss : null; b.whyW = b.state === MISSING && !!this.wrong(b); }
+    }
     if (s.demand && s.tick >= s.demand.until) { s.demand = null; }
     if (!s.demand && s.tick >= s.nextDemand) {
       const list = Object.keys(s.made).filter(g => GOODS[g].t !== 'roh');
@@ -939,6 +963,27 @@ export class Sim {
     const max = isMachine(b.t) ? D.MAX_LEVEL : D.LOGI_LEVELS[b.t] || 1;
     if (b.l >= max) return null;
     return { money: Math.round(b.def.cost * D.LEVEL_COST[b.l + 1]), gears: isMachine(b.t) ? D.LEVEL_GEARS[b.l + 1] : 0 };
+  }
+  // Rundgang: gleiche Maschinen mit gleichem Problem zusammengefasst, das Schlimmste zuerst
+  troubles() {
+    const out = new Map();
+    for (const b of this.machines) {
+      if (b.off || b.why === undefined || (b.load ?? 1) > 0.7 || (b.why === FULL && b.def.kind === 'miner')) continue;
+      const k = [b.t, b.why, b.whyG || '', b.whyW ? 1 : 0].join('.'), o = out.get(k) || { k, t: b.t, why: b.why, good: b.whyG, wrong: b.whyW, list: [], load: 0 };
+      o.list.push(b.id); o.load += b.load; out.set(k, o);
+    }
+    return [...out.values()].map(o => ({ ...o, load: o.load / o.list.length })).sort((p, q) => q.list.length * (1 - q.load) - p.list.length * (1 - p.load));
+  }
+  busyness() { const l = this.machines.filter(b => !b.off && b.def.kind !== 'pump' && b.def.kind !== 'boiler'); return l.length ? l.reduce((n, b) => n + (b.load ?? 1), 0) / l.length : 1; }
+  // Alle Maschinen einer Art, die auf der niedrigsten Stufe stehen, gemeinsam ausbauen
+  upgradeRow(t) {
+    const all = this.machines.filter(b => b.t === t), l = Math.min(...all.map(b => b.l)), list = all.filter(b => b.l === l), c = list.length && this.upgradeCost(list[0]);
+    return c ? { list, level: l + 1, money: c.money * list.length, gears: c.gears * list.length } : null;
+  }
+  upgradeAll(t) {
+    const r = this.upgradeRow(t);
+    if (!r || this.s.money < r.money || this.s.gears < r.gears) return 0;
+    return r.list.filter(b => this.upgrade(b.id)).length;
   }
   upgrade(id) {
     const b = this.get(id), c = b && this.upgradeCost(b);

@@ -216,6 +216,8 @@ class Game {
       case 'hand': if (b) this.hand(b); break;
       case 'handauf': if (b && ok(S.upgradeHand(b.t))) { snd.play('hoch'); this.view.sparks(b.x + 1, 1.2, b.z + 1, 22, [1, 0.8, 0.35], 2.6); } break;
       case 'ausbauen': if (b && !S.upgrade(b.id)) snd.play('nein'); break;
+      case 'allehoch': { const n = b && S.upgradeAll(b.t); if (n) U.toast(`${n} Maschinen ausgebaut`, icon('hoch')); else snd.play('nein'); break; }
+      case 'zeig': { const o = S.troubles().find(o => o.k === arg[0]); if (!o) break; const at = this.tour = { k: o.k, i: this.tour?.k === o.k ? (this.tour.i + 1) % o.list.length : 0 }, m = S.get(o.list[at.i]); this.view.focus(m.x + m.size / 2, m.z + m.size / 2, 13); this.view.pops.set(m.id, this.view.t); snd.play('klick'); break; }
       case 'kurbeln': if (b && S.crank(b.id)) { snd.play('kurbel'); b.vp += 0.12; this.buzz(8); } break;
       case 'schalten': if (b) { S.toggle(b.id); snd.play('klick'); } break;
       case 'merke': S.pin(arg[0]); snd.play('klick'); break;
@@ -235,7 +237,7 @@ class Game {
       case 'oeffne': S.openArea(arg[0]); break;
       case 'gehe': { const q = arg[0] === 'grand' ? { x: D.GRAND.x, z: D.GRAND.z - 3, w: 12, h: 12 } : D.AREA[arg[0]]; U.close(); this.view.focus(q.x + q.w / 2, q.z + q.h / 2, arg[0] === 'grand' ? 36 : 26); break; }
       case 'grandliefern': { const r = S.deliverGrand(); if (r?.moved) snd.play('bauen'); break; }
-      case 'patentfrage': { const n = S.patentGain(); if (n) U.ask(`<h1>Patent anmelden?</h1><p>Du bekommst <b class="gold">${n} ${n === 1 ? 'Patent' : 'Patente'}</b> und dauerhaft ${n * 3} % höhere Preise. Das Werk beginnt danach von vorn. Helfer, Geschichten, Baupläne und die Große Maschine bleiben.</p><div class="flex mt"><button class="btn grow" data-do="tafelzu"><span>Noch nicht</span></button><button class="btn go grow" data-do="patentja"><span>Anmelden</span></button></div>`); break; }
+      case 'patentfrage': { const n = S.patentGain(); if (n) U.ask(`<h1>Patent anmelden?</h1><p>Du bekommst <b class="gold">${n} ${n === 1 ? 'Patent' : 'Patente'}</b> und dauerhaft ${Math.round(n * D.PATENT.bonus * 100)} % höhere Preise. Das Werk beginnt danach von vorn. Helfer, Geschichten, Baupläne und die Große Maschine bleiben.</p><div class="flex mt"><button class="btn grow" data-do="tafelzu"><span>Noch nicht</span></button><button class="btn go grow" data-do="patentja"><span>Anmelden</span></button></div>`); break; }
       case 'patentja': U.shut(); this.view.sel = null; S.prestige(); this.save(); break;
       case 'patentkauf': if (ok(S.buyPatent(arg[0]))) snd.play('hoch'); break;
       case 'woche': { const n = S.claimWeekly(Number(arg[0])); if (n) { snd.play('kasse'); U.toast(`+${n} seltene Zahnräder`, icon('rad')); } break; }

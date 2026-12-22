@@ -352,19 +352,19 @@ export const FAME_TITLES = ['Ruine', 'Bastelbude', 'Kleine Werkstatt', 'Rauchend
 export const FAME_BONUS = 0.05;         // Verkaufspreis je Rang
 
 // ── Neues Patent ─────────────────────────────────────────────────────────────
-export const PATENT = { base: 8e6, pow: 0.5, bonus: 0.03, min: 1 };
+export const PATENT = { base: 8e6, pow: 0.5, bonus: 0.05, min: 1 };
 export const patentsFor = earned => Math.floor(Math.max(0, earned / PATENT.base) ** PATENT.pow);
 export const PATENTS = {
-  marke:     { name: 'Markenrecht', text: 'Alle Waren bringen dauerhaft 20 % mehr.', max: 10, cost: l => 1 + l, fx: { sell: 0.2 } },
-  norm:      { name: 'Normteile', text: 'Alle Maschinen arbeiten 12 % schneller.', max: 10, cost: l => 1 + l, fx: { speed: 0.12 } },
-  kapital:   { name: 'Startkapital', text: 'Du beginnst mit mehr Talern: 1.000, dann jeweils das Achtfache.', max: 6, cost: l => 1 + l, fx: { start: 1 } },
+  marke:     { name: 'Markenrecht', text: 'Alle Waren bringen dauerhaft 25 % mehr.', max: 10, cost: l => 1 + l, fx: { sell: 0.25 } },
+  norm:      { name: 'Normteile', text: 'Alle Maschinen arbeiten 15 % schneller.', max: 10, cost: l => 1 + l, fx: { speed: 0.15 } },
+  kapital:   { name: 'Startkapital', text: 'Du beginnst mit mehr Talern: 3.000, dann jeweils das Achtfache.', max: 6, cost: l => 1 + l, fx: { start: 1 } },
   kesselp:   { name: 'Kesselpatent', text: 'Kessel liefern 25 % mehr Dampf.', max: 5, cost: l => 1 + l, fx: { steam: 0.25 } },
   wissen:    { name: 'Vorwissen', text: 'Forschung kostet 10 % weniger.', max: 7, cost: l => 1 + l, fx: { research: 0.1 } },
   grundbuch: { name: 'Grundbuch', text: 'Bereiche kosten 12 % weniger.', max: 6, cost: l => 1 + l, fx: { area: 0.12 } },
   nacht:     { name: 'Nachtwächter', text: 'Das Werk leistet 5 % mehr, wenn du weg bist.', max: 5, cost: () => 1, fx: { offline: 0.05 } },
   spuer:     { name: 'Spürnase', text: 'Seltene Zahnräder tauchen 25 % öfter auf.', max: 4, cost: l => 1 + l, fx: { gears: 0.25 } }
 };
-export const startMoney = level => level ? 1000 * 8 ** (level - 1) : 0;
+export const startMoney = level => level ? 3000 * 8 ** (level - 1) : 0;
 
 export const OFFLINE = { hours: 8, eff: 0.5, min: 60 };
 

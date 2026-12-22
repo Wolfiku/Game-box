@@ -203,7 +203,7 @@ test('Neues Patent: Reset, Boni bleiben', () => {
   assert.deepEqual(s.s.areas, ['alt']); assert.equal(s.s.research.length, 0); assert.equal(s.s.money, 0); assert.equal(s.s.patents, n);
   assert.equal(s.s.helpers.hund, 2); assert.equal(s.s.grand.stage, 2); assert.equal(s.count('rampe'), 1);
   const sell = s.m.sell;
-  assert.ok(s.buyPatent('marke')); assert.ok(s.m.sell > sell); assert.ok(s.buyPatent('kapital')); assert.equal(s.s.money, 1000);
+  assert.ok(s.buyPatent('marke')); assert.ok(s.m.sell > sell); assert.ok(s.buyPatent('kapital')); assert.equal(s.s.money, D.startMoney(1));
   assert.equal(new Sim(freshState()).prestige(), 0);
 });
 test('Aufträge, Geschichten, Große Maschine', () => {
@@ -294,4 +294,21 @@ test('Bauvorschau kennt Vorkommen, Rohranschluss und die Enden des Greifarms', (
   assert.equal(s.site('presse', 9, 9, 0).steam, false);
   s.applyPipe(s.planPipe([[8, 9]])); assert.equal(s.site('presse', 9, 9, 0).steam, true); assert.equal(s.site('presse', 9, 10, 0).steam, false);
   const o = s.build('ofen', 9, 9).b, a = s.site('arm', 11, 9, 1); assert.equal(a.from, o); assert.equal(a.to, null);
+});
+
+test('Rundgang findet Engpässe, gleiche Maschinen lassen sich gemeinsam ausbauen', () => {
+  const s = newGame(4); s.s.money = 1e6; s.s.gears = 50;
+  s.build('ofen', 9, 9); s.build('ofen', 12, 9); s.build('schaufel', 3, 3); s.run(60);
+  const o = s.troubles(); assert.equal(o[0].t, 'ofen'); assert.equal(o[0].list.length, 2); assert.ok(o[0].load < 0.3); assert.ok(!o.some(q => q.t === 'schaufel'));
+  const r = s.upgradeRow('ofen'), m = s.s.money; assert.equal(r.list.length, 2); assert.equal(s.upgradeAll('ofen'), 2); assert.equal(s.s.money, m - r.money);
+  assert.ok(s.machines.filter(b => b.t === 'ofen').every(b => b.l === 2)); s.s.money = 0; assert.equal(s.upgradeAll('ofen'), 0);
+});
+
+test('Verkaufsarm nimmt den wertvollsten Überschuss und lässt Benötigtes liegen', () => {
+  const s = newGame(4); s.s.money = 1e6; s.s.research = ['f1', 'f2', 'f3']; s.s.orders = []; s.changed();
+  s.build('lager', 9, 9); s.build('arm', 11, 9, 1); s.build('rampe', 12, 9); assert.ok(s.build('presse', 9, 12).b);
+  s.s.depot = { kohle: 100, kupfer: 100, kupferblech: 50 }; assert.equal(s.surplus(), 'kupferblech');
+  for (let i = 0; i < 40; i++) { s.s.orders = []; s.run(10); } assert.equal(Math.floor(s.s.depot.kupferblech), 0); assert.equal(Math.floor(s.s.depot.kohle), s.spare('kohle')); assert.ok(s.spare('kohle') < 100);
+  assert.ok(s.s.depot.kupfer >= Math.min(100, s.cap * 0.4), 'Zutat verkauft'); assert.ok(s.s.earned > 1000);
+  s.s.depot.kupferblech = 30; s.s.orders = [{ id: 1, who: 'konrad', g: 'kupferblech', n: 30, have: 0, say: 0, money: 1, fame: 1, gears: 0, until: 1e9 }]; s.run(30); assert.equal(s.s.depot.kupferblech, 30);
 });

@@ -115,8 +115,8 @@ export class Bot {
     cash(S.cost('ofen')); S.erase([[9, 8], [10, 8]]); this.build('ofen', 9, 8); this.mark('Schmelzofen steht');
     cash(60); this.tryResearch('a1');
     for (const [k, l] of [['schaufel', 2], ['ofen', 2], ['schaufel', 2]]) { const b = [...S.b.values()].find(q => q.t === k && q.l < l && (k !== 'schaufel' || q.r === 'kupfererz')); if (b) { cash(S.upgradeCost(b).money); S.upgrade(b.id); this.spend(2); this.bought(); this.mark(`${b.def.name} auf Stufe ${b.l}`); } }
-    const want = ['a2', 'f1', 'f2', 'd1', 'f3'];
-    for (const id of want) { const r = RESEARCH[id]; until(() => S.researchState(id) === 'ready', () => { const nb = r.g.kupferblech || 0; if ((S.s.depot.kupferblech || 0) < nb && (S.s.depot.kupfer || 0) >= 1 + (r.g.kupfer || 0)) S.stamp(); if ((S.s.depot.kupferblech || 0) > nb + 6) S.sellDepot('kupferblech', S.s.depot.kupferblech - nb); this.cheapUp(id); }); this.tryResearch(id); }
+    const want = ['a1', 'a2', 'f1', 'f2', 'd1', 'f3'];
+    for (const id of want) { if (S.has(id)) continue; const r = RESEARCH[id]; until(() => S.researchState(id) === 'ready', () => { const nb = r.g.kupferblech || 0; if ((S.s.depot.kupferblech || 0) < nb && (S.s.depot.kupfer || 0) >= 1 + (r.g.kupfer || 0)) S.stamp(); if ((S.s.depot.kupferblech || 0) > nb + 6) S.sellDepot('kupferblech', S.s.depot.kupferblech - nb); this.cheapUp(id); }); this.tryResearch(id); }
     // Mit dem Lager wird umgebaut. Abriss gibt alles zurück
     cash(S.cost('lager') + 300); S.erase([...S.b.values()].filter(b => b.t === 'band' || b.t === 'ofen' || b.t === 'schaufel').map(b => [b.x, b.z])); this.spend(20);
     this.build('lager', 9, 6); for (const p of PLAN.alt.belts) this.belt(p);
@@ -132,12 +132,11 @@ export class Bot {
     P.miner.forEach(([x, z], i) => { const t = P.big ? 'foerderturm' : 'schaufel'; if (!S.at(x, z) && S.available(t) && this.wantOre(P.ore[i])) { const b = this.build(t, x, z); if (b && MACHINES[t].steam) this.pipeTo(b); } });
   }
   wantOre(g) { return g !== 'golderz' || this.sim.has('c9'); }
-  shop() { // Arme vom Lager auf die Rampe, mit Filter auf die beste Ware
+  shop() { // Arme vom Lager auf die Rampe. Ohne Filter verkaufen sie den wertvollsten Überschuss
     const S = this.sim; for (const [x, z] of [[16, 5], [17, 5]]) if (S.at(16, 3)?.t === 'lager' || this.build('lager', 16, 3)) if (!S.at(x, z)) this.build('arm', x, z, 2);
   }
   filters() {
     const S = this.sim, keep = this.wants(), l = Object.keys(S.s.depot).filter(g => (S.s.depot[g] || 0) > Math.min(S.cap * 0.55, (keep[g] || 0) + 25)).sort((a, b) => GOODS[b].v - GOODS[a].v);
-    let i = 0; for (const [x, z] of [[16, 5], [17, 5]]) { const a = S.at(x, z); if (a) S.setFilter(a.id, l[i++] || 'luftschiff'); }
     if (l[0] && this.t % 60 < 10) for (const g of l) if ((S.s.depot[g] || 0) > S.cap * 0.8) S.sellDepot(g, S.s.depot[g] - S.cap * 0.55);
   }
 
@@ -262,9 +261,9 @@ if (process.argv[1]?.endsWith('balance.mjs')) {
   check(sim.patentGain() >= enough && first > 3 * 3600 && first < 6 * 3600, `erstes sinnvolles Patent nach ${hm(first)}, ohne eine Sekunde Leerlauf gespielt`);
   check(gaps[0][0] < 600, `längste Durststrecke ${gaps[0][0]} s`);
   if (argv.includes('--patent')) { // Neustart mit Patenten: Der zweite Anlauf muss deutlich schneller sein
-    const earned = sim.s.earned; sim.prestige(); for (const k of ['kapital', 'marke', 'norm']) sim.buyPatent(k);
+    const earned = sim.s.earned, took = sim.s.playTime; sim.prestige(); for (const k of ['kapital', 'norm', 'marke', 'norm']) sim.buyPatent(k);
     const again = new Bot(sim, still ? undefined : console.log), t0 = sim.s.playTime; again.run(() => sim.s.earned >= earned, t0 + max); const dt = sim.s.playTime - t0;
-    check(sim.s.earned >= earned && dt < first * 0.85, `zweiter Anlauf bis zum selben Umsatz: ${hm(dt)} statt ${hm(first)}`);
+    check(sim.s.earned >= earned && dt < took * 0.8, `zweiter Anlauf bis zum selben Umsatz: ${hm(dt)} statt ${hm(took)}`);
   }
   if (ende) { bot.run(() => sim.s.grand.stage >= 6, max); check(sim.s.grand.stage >= 6, `Große Maschine läuft nach ${hm(bot.t)}, ohne ein einziges Patent`); }
   process.exit(fail);

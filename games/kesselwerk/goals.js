@@ -3,6 +3,7 @@
 // at: worauf der Zeiger zeigt, prog: [Stand, Ziel], open: Fenster, das beim Antippen aufgeht
 
 import * as D from './data.js';
+import { DX, DZ } from './sim.js';
 
 const st = (s, k) => s.s.stats[k] || 0, made = (s, g) => s.s.made[g] || 0, count = (s, t) => s.count(t);
 const lvl = s => s.machines.reduce((m, b) => Math.max(m, b.l), 0);
@@ -27,6 +28,7 @@ const near = [
   ['Forsche: Greifarm', s => [s.has('f2') ? 1 : 0, 1], 'forschung', 'Arme heben Waren direkt von Maschine zu Maschine.'],
   ['Forsche: Lager mit Rohrpost', s => [s.has('f3') ? 1 : 0, 1], 'forschung', 'Mit Lager und Greifarmen versorgst du jede Maschine aus dem Bestand.'],
   ['Baue ein Lager', s => [count(s, 'lager'), 1], 'build', 'Alle Lager teilen sich denselben Bestand.'],
+  ['Lass einen Greifarm vom Lager zur Laderampe verkaufen', s => [s.arms.some(b => s.at(b.x - DX[b.d], b.z - DZ[b.d])?.t === 'lager' && s.at(b.x + DX[b.d], b.z + DZ[b.d])?.t === 'rampe') ? 1 : 0, 1], 'build', 'Er verkauft von allein den wertvollsten Überschuss. Den Rest behält das Lager.'],
   ['Sammle 3 Fundstücke ein', s => [st(s, 'finds'), 3], null, 'Goldene Zahnräder und blaue Rollen liegen irgendwo im Werk.'],
   ['Baue Kupferrohre auf der Ziehbank', s => [made(s, 'rohr'), 20], null, 'Die Ziehbank braucht Kupferblech und Kupferbarren.'],
   ['Öffne die Kohlemine', s => [s.s.areas.includes('mine') ? 1 : 0, 1], 'bereiche', 'Eisen, Zink und Sand warten im Berg.'],
