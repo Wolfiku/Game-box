@@ -144,7 +144,7 @@ test('Alle 40 Waren entstehen in laufenden Produktionsketten', () => {
     if (m === 'dock') continue;
     const size = D.MACHINES[m].size, [x, z] = spots[lx++];
     assert.ok(s.build('lager', x, z).b); assert.ok(s.build('arm', x + 2, z, 1).b); assert.ok(s.build('arm', x + 2, z + 1, 3).b);
-    const { b, error } = s.build(m, x + 3, z, 0, { r }); assert.ok(b, `${m} ${error}`); assert.equal(b.r, r); b.l = 5;
+    const { b, error } = s.build(m, x + 3, z, 0, { r }); assert.ok(b, `${m} ${error}`); assert.equal(b.r, r);
     assert.equal(b.size, size);
   }
   const [x, z] = spots[lx++];
@@ -153,9 +153,9 @@ test('Alle 40 Waren entstehen in laufenden Produktionsketten', () => {
   const [x2, z2] = spots[lx++];
   s.build('lager', x2, z2); s.build('kran', x2 + 3, z2, 0, { r: 'flachs' }); s.build('arm', x2 + 2, z2, 3);
   // Dampf und Greifarme sind hier nicht das Thema: ohne Verbrauch, flinke Arme, kleine Lager
-  const refresh = s.refresh.bind(s); s.refresh = () => { refresh(); s.m.arm = 14; s.cap = 400; };
-  const setup = s.setup.bind(s); s.setup = b => { setup(b); b.use = 0; if (b.def.kind === 'maker' || b.def.kind === 'miner') b.base *= 5; }; s.changed();
-  for (let i = 0; i < 60 && s.kinds.size < 40; i++) s.run(60);
+  const refresh = s.refresh.bind(s); s.refresh = () => { refresh(); s.m.arm = 14; s.cap = 150; };
+  const setup = s.setup.bind(s); s.setup = b => { setup(b); b.use = 0; if (b.def.kind !== 'maker' || b.def.cat === 'huette') b.base *= 6; }; s.changed();
+  for (let i = 0; i < 200 && s.kinds.size < 40; i++) s.run(60);
   assert.deepEqual(D.GOOD_IDS.filter(g => !s.kinds.has(g)), []);
 });
 test('Bauen, Rückgängig, Abriss mit voller Erstattung', () => {

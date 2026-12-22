@@ -437,10 +437,10 @@ export class Sim {
     const src = this.at(b.x - DX[b.d], b.z - DZ[b.d]), dst = this.at(b.x + DX[b.d], b.z + DZ[b.d]);
     b.state = RUN;
     if (b.c < 0) {
-      if (b.prog > 0) { b.prog += step; if (b.prog < 1) return; b.prog = 0; }
+      if (b.prog > 0) { b.prog += step; if (b.prog >= 1) b.prog = 0; return; }
       const good = this.armPick(b, src, dst);
       if (!good) { b.state = IDLE; return; }
-      b.c = GOOD_INDEX[good]; b.prog = step;
+      b.c = GOOD_INDEX[good]; b.prog = step; b.got = this.s.tick;
     } else if (b.prog < 0.5) b.prog = Math.min(0.5, b.prog + step);
     else {
       const good = GOOD_IDS[b.c];
@@ -519,7 +519,11 @@ export class Sim {
     s.tick++;
     this.tickNets();
     for (const b of this.belts) this.tickBelt(b);
-    for (const b of this.arms) this.tickArm(b);
+    // Erst abliefern, dann greifen: Wer am längsten nichts bekommen hat, darf bei knapper Ware zuerst
+    const idle = [];
+    for (const b of this.arms) if (b.c < 0 && b.prog <= 0) idle.push(b); else this.tickArm(b);
+    idle.sort((p, q) => (p.got || 0) - (q.got || 0) || p.id - q.id);
+    for (const b of idle) this.tickArm(b);
     for (const b of this.machines) this.tickMachine(b);
     if (s.tick % (5 * TICK) === 0) this.measure();
     if (s.tick % TICK === 0) this.second();
