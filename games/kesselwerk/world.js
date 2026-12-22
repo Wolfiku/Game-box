@@ -283,6 +283,10 @@ export class World {
     let i = 0; while (TIMES[i + 1].t < day) i++;
     const A = TIMES[i], B = TIMES[i + 1], f = smooth((day - A.t) / (B.t - A.t)), u = uniforms, gray = 0.25 * this.rain;
     u.uSky.value.lerpColors(A.sky, B.sky, f); u.uHorizon.value.lerpColors(A.hor, B.hor, f); u.uGround.value.lerpColors(A.gnd, B.gnd, f); u.uSunCol.value.lerpColors(A.sun, B.sun, f).multiplyScalar(1 - 0.62 * this.rain); u.uFog.value.lerpColors(A.fog, B.fog, f);
+    // Wetterleuchten über den Bergen, der Donner kommt später
+    if (this.rain > 0.62 && !this.calm && !this.frozen) { this.storm = (this.storm ?? 14) - dt; if (this.storm < 0) { this.storm = 22 + Math.random() * 50; this.bolt = 0; this.power = 0.5 + Math.random() * 0.5; const wait = 1 + Math.random() * 2.5; this.roll = [wait, this.power]; } }
+    if (this.bolt !== undefined && this.bolt < 1.2) { this.bolt += dt; const b = this.bolt, l = this.power * 0.68 * (Math.min(1, b * 14) * Math.exp(-b * 5) + (b > 0.26 ? Math.min(1, (b - 0.26) * 14) * Math.exp(-(b - 0.26) * 6) * 0.7 : 0)); for (const [n, k] of [['uSky', 0.75], ['uHorizon', 0.6], ['uFog', 0.38]]) { const q = u[n].value; q.r += l * k * 0.72; q.g += l * k * 0.86; q.b += l * k; } }
+    if (this.roll && (this.roll[0] -= dt) < 0) { this.thunder?.(this.roll[1]); this.roll = null; }
     u.uLamp.value = A.lamp + (B.lamp - A.lamp) * f + gray * 0.5; u.uNight.value = this.night = A.night + (B.night - A.night) * f; u.uExposure.value = A.exp + (B.exp - A.exp) * f;
     u.uWet.value = clamp(0.25 + this.rain * 0.9); u.uCity.value = clamp(0.35 + this.sim.rank() * 0.045 + end * 0.4);
     skyMat.uniforms.uClear.value = this.clear;

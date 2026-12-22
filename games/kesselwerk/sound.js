@@ -46,6 +46,7 @@ export class Sound {
       case 'hoch': [62, 69, 74, 77].forEach((m, i) => this.metal(t + i * 0.07, midi(m), 0.12, 0.5)); this.hiss(t, { f: 4000, d: 0.4, v: 0.1 }); break; case 'fund': [81, 86, 89].forEach((m, i) => this.metal(t + i * 0.06, midi(m), 0.09, 0.5)); break;
       case 'forschung': [62, 65, 69, 74, 77, 81].forEach((m, i) => this.metal(t + i * 0.08, midi(m), 0.11, 0.8, this.mus)); break; case 'ziel': [74, 81].forEach((m, i) => this.metal(t + i * 0.1, midi(m), 0.12, 0.6)); break;
       case 'gross': [38, 50, 57, 62, 65, 69].forEach((m, i) => this.tone(midi(m), t + i * 0.05, { type: 'sawtooth', a: 0.06, d: 1.7, v: 0.07 })); this.tone(60, t, { d: 0.6, v: 0.6, slide: 32 }); this.hiss(t, { f: 2500, d: 1.4, v: 0.2, slide: 600 }); break;
+      case 'donner': for (let i = 0; i < 5; i++) this.hiss(t + i * (0.18 + Math.random() * 0.22), { type: 'lowpass', f: 260 - i * 30, slide: 60, q: 0.3, a: 0.12, d: 1.6 + i * 0.4, v: (0.5 - i * 0.07) * (o.v || 1) }); this.tone(46, t, { a: 0.2, d: 2.4, v: 0.22 * (o.v || 1), slide: 30 }); break;
       case 'glocke': this.metal(t, 660, 0.12, 0.9); this.metal(t + 0.18, 880, 0.1, 1); break;
     }
   }

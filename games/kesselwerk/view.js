@@ -180,7 +180,7 @@ export class View {
     if (this.version !== S.version || this.lite !== lite) { if (this.version !== S.version) { this.world.ores(); this.world.dirty = true; } this.version = S.version; this.lite = lite; this.statics(lite); }
     this.beltT += dt * S.beltSpeed; u.uBelt.value = this.beltT % 200;
     this.machines(dt, alpha); this.goods(alpha); this.hands(dt); this.extras(dt);
-    this.world.update(dt, cam, this.seesFn ||= (x, y, z, r) => this.sees(x, y, z, r)); this.particles(dt); this.drawGhost(); this.rainStep();
+    this.world.calm = this.calm; this.world.update(dt, cam, this.seesFn ||= (x, y, z, r) => this.sees(x, y, z, r)); this.particles(dt); this.drawGhost(); this.rainStep();
     if (this.world.dirty || (this.lightT = (this.lightT || 0) - dt) < 0 && this.fireKey !== this.lastFire) { this.lastFire = this.fireKey; this.lightT = 0.6; this.world.light(this.fires); }
     this.render();
   }

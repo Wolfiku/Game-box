@@ -76,6 +76,7 @@ class Game {
   }
   wireBox() {
     addEventListener('resize', () => this.view.resize()); addEventListener('orientationchange', () => setTimeout(() => this.view.resize(), 250));
+    this.view.world.thunder = v => { if (!this.live) this.sound.play('donner', { v }); };
     this.view.renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.save(); this.stop(); setTimeout(() => { this.wiped = true; location.reload(); }, 600); });
     if (this.live) { addEventListener('message', e => { if (e.origin !== location.origin) return; if (e.data?.gamebox === 'szene-ruhe') this.stop(); if (e.data?.gamebox === 'szene-los') this.play(); }); document.addEventListener('visibilitychange', () => document.hidden ? this.stop() : this.play()); return; }
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.away = Date.now(); this.stop(); this.sound.pause(); } else { if (this.away) { this.catchUp((Date.now() - this.away) / 1000); this.away = 0; } this.sim.setWeek(week()); this.sound.wake(); this.play(); } });
