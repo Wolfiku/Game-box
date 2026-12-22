@@ -156,7 +156,7 @@ export class View {
   project(x, y, z) { const v = this.projected.set(x, y, z).project(this.camera); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, ok: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; }
 
   // ── Instanzen ──────────────────────────────────────────────────────────────
-  batch(name, lite) { const k = name + (lite ? '-' : ''); let b = this.B[k]; if (!b) { b = this.B[k] = new Batch(model(name, lite), material('solid'), 8, { shadow: !name.startsWith('w_') || !lite }); this.group.add(b.mesh); } return b; }
+  batch(name, lite) { const k = name + (lite > 1 ? '=' : lite ? '-' : ''); let b = this.B[k]; if (!b) { b = this.B[k] = new Batch(model(name, lite), material('solid'), 8, { shadow: !name.startsWith('w_') || !lite }); this.group.add(b.mesh); } return b; }
   ghostBatch(name) { let b = this.G[name]; if (!b) { b = this.G[name] = new Batch(model(name), material('solid'), 4, { shadow: false }); this.group.add(b.mesh); } return b; }
   statics(lite) { // Bänder, Rohre, Rampen: nur neu, wenn sich etwas geändert hat
     const S = this.sim, names = ['band', 'band1', 'band2', 'weiche', 'kreuzung', 'endstueck', 'rohr_mitte', 'rohr_arm'];
@@ -176,7 +176,7 @@ export class View {
     const S = this.sim, u = uniforms; u.uTime.value = this.t % 3600;
     this.setCam(dt); const cam = this.cam;
     this.world.layout();
-    const lite = cam.dist > 26 || this.T.full < 20 && cam.dist > 14;
+    const full = this.T.full, tiny = this.tiny = cam.dist > (full > 60 ? 62 : full > 20 ? 48 : 36), lite = tiny ? 2 : cam.dist > 26 || full < 20 && cam.dist > 14;
     if (this.version !== S.version || this.lite !== lite) { if (this.version !== S.version) { this.world.ores(); this.world.dirty = true; } this.version = S.version; this.lite = lite; this.statics(lite); }
     this.beltT += dt * S.beltSpeed; u.uBelt.value = this.beltT % 200;
     this.machines(dt, alpha); this.goods(alpha); this.hands(dt); this.extras(dt);
@@ -187,7 +187,7 @@ export class View {
   machines(dt) {
     const S = this.sim, cam = this.cam, t = this.t, used = this.usedM ||= new Set(), near = [];
     for (const n of used) this.B[n]?.begin(); used.clear();
-    const put = (name, lite, ...a) => { const k = name + (lite ? '-' : ''); const b = this.batch(name, lite); if (!used.has(k)) { used.add(k); b.begin(); } b.add(...a); };
+    const put = (name, lite, ...a) => { if (lite && this.tiny && !name.startsWith('w_')) lite = 2; const k = name + (lite > 1 ? '=' : lite ? '-' : ''); const b = this.batch(name, lite); if (!used.has(k)) { used.add(k); b.begin(); } b.add(...a); };
     const px = this.camera.position.x, py = this.camera.position.y, pz = this.camera.position.z;
     this.fires = []; let key = 0;
     this.seen = [];

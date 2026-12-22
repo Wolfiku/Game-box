@@ -516,8 +516,17 @@ const ITEMS = {
 for (const g in ITEMS) MODELS['w_' + g] = ITEMS[g];
 
 const made = new Map();
+// Ganz weit weg: Flächenstücke, die kaum noch ein Bildpunkt groß wären, fallen heraus
+function far(g, min = 0.2) {
+  const P = g.attributes.position.array, I = g.index.array, up = Array.from({ length: P.length / 3 }, (_, i) => i), find = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, box = new Map(), out = [];
+  for (let t = 0; t < I.length; t += 3) { up[find(I[t])] = find(I[t + 2]); up[find(I[t + 1])] = find(I[t + 2]); }
+  for (const i of I) { const r = find(i); let b = box.get(r); if (!b) box.set(r, b = [9, 9, 9, -9, -9, -9]); for (let k = 0; k < 3; k++) { const v = P[i * 3 + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; } }
+  for (let t = 0; t < I.length; t += 3) { const b = box.get(find(I[t])); if (Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > min) out.push(I[t], I[t + 1], I[t + 2]); }
+  const c = g.clone(); c.setIndex(new g.index.constructor(new I.constructor(out), 1)); c.userData = { ...g.userData, tris: out.length / 3 }; return c;
+}
 export function model(name, lite = false) {
-  const key = name + (lite ? '-' : '+');
+  const key = name + (lite > 1 ? '=' : lite ? '-' : '+');
+  if (!made.has(key) && lite > 1) made.set(key, far(model(name, true)));
   if (!made.has(key)) {
     const k = new Kit({ lite });
     MODELS[name](k);

@@ -162,7 +162,7 @@ void main(){
   #endif
   vec3 c = lit(b, me, ro, vC.a, N, vec3(0.));
   #ifdef WATER
-    vec3 rv = reflect(normalize(vW - cameraPosition), N); c = c * .4 + min(envi(rv, .02), vec3(.5)) * vec3(.42, .6, .66) * (.16 + .84 * pow(1. - max(0., rv.y), 3.)) + min(texture2D(uLight, (vW.xz + N.xz * 14. - uLightMap.xy) * uLightMap.zw).rgb, vec3(.6)) * uLamp * .3 * smoothstep(48., 44., vW.z);
+    vec3 rv = reflect(normalize(vW - cameraPosition), N); c = c * .4 + min(envi(rv, .02), vec3(.5)) * vec3(.42, .6, .66) * (.16 + .84 * pow(1. - max(0., rv.y), 3.)) + max(vec3(0.), min(texture2D(uLight, (vW.xz + N.xz * 5. + vec2(0., -1.5) - uLightMap.xy) * uLightMap.zw).rgb, vec3(1.)) - .2) * vec3(1., .72, .42) * uLamp * .075 * (.75 + .5 * sin(vW.z * 9. + N.x * 40.)) * smoothstep(48., 42., vW.z);
   #endif
   #ifdef STREET
     c += envi(reflect(normalize(vW - cameraPosition), N), .05) * pud * .35;
