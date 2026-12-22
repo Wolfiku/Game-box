@@ -29,3 +29,8 @@ Jede Maschinenfamilie hat ihren Lack, damit man sie von Weitem erkennt: Förderu
 - Überschriften in einer kräftigen Serifenschrift des Geräts, Text in der Systemschrift ab 15 px.
 - Ein Akzent: Messing für die wichtigste Taste. Grün für fertig, Rot nur für echte Probleme.
 - Symbole sind eigene SVGs, zweifarbig, aus einem Guss.
+
+## Leben im Bild
+- **Leute:** gleiche Rundformen wie die Helfer, matte Stoffe in Petrol, Weinrot und Ocker, damit sie sich vom Messing abheben. Bei Regen tragen Passanten Schirme. Je mehr Maschinen, desto mehr Arbeiter.
+- **Tauben:** picken am Boden und fliegen auf, wenn jemand kommt oder gebaut wird.
+- **Wetterleuchten:** nur bei starkem Regen, weich ein- und ausgeblendet, Donner mit Verzögerung. Aus bei „Weniger Bewegung“.

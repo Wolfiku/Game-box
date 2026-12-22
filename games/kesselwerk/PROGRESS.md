@@ -15,3 +15,5 @@ Regeln: ab 21:07 keine neuen Features, spätestens 22:07 fertig und committet.
 | 19:33 | Robustheit | Zufallstest für die Simulation (`zufall.mjs`) und wilde Eingaben im Browser (`bedienung.mjs wild`). Zwei Fehler gefunden und behoben: Zurücknehmen konnte ins Minus führen, ein Bandzug über sich selbst stürzte ab. Arbeiter und Passanten beleben Werk und Straße |
 | 19:44 | Schlussprüfung | Rust frisch gebaut, 29 Tests, Clippy auch mit Testcode sauber. Alle Browser-Tests bestanden, übrige Spiele starten. Dabei gefunden und behoben: Ein Ruckler machte aus sofortigem Wischen ein langes Drücken |
 | 19:48 | Ausbauliste 4 | Großaufträge mit drei Waren, dazu Ambosskröte, Ofendachs und Messinglibelle. Balancing nachgeprüft: Große Maschine nach 4:54 und 5:15 Stunden |
+| 19:50 | Feinschliff | Wetterleuchten mit Donner, Code von Oberfläche und Darstellung lesbar umformatiert |
+| 19:57 | Fertig | Alle Tests nach dem Umformatieren wiederholt: Simulation 29, Bedienung in 7 Teilen, kompletter Durchlauf auf drei Geräten, übrige Spiele. Arbeitszeit seit 17:37: rund 2 Stunden 20 Minuten |
