@@ -89,7 +89,7 @@ class Game {
     const S = this.sim, v = this.view, U = this.ui, snd = this.sound, list = S.events.splice(0);
     for (const e of list) switch (e.type) {
       case 'sell': { const k = e.x + ',' + e.z, a = this.gain.get(k) || { x: e.x, z: e.z, n: 0, t: performance.now() }; a.n += e.gain; this.gain.set(k, a); snd.play('sell', { k: Math.floor(Math.random() * 4) }); break; }
-      case 'build': v.ring(e.x, e.z, e.t === 'band' || e.t === 'rohr' ? 4 : 14); if (!this.quietBuild) { snd.play(e.t === 'band' || e.t === 'rohr' ? 'band' : 'bauen'); if (e.t !== 'band' && e.t !== 'rohr') { v.shake = v.calm ? 0 : 0.05; this.buzz(18); const b = S.at(Math.floor(e.x), Math.floor(e.z)); if (b) v.pops.set(b.id, v.t || 0); } } break;
+      case 'build': v.crowd?.scare(e.x, e.z, 6); v.ring(e.x, e.z, e.t === 'band' || e.t === 'rohr' ? 4 : 14); if (!this.quietBuild) { snd.play(e.t === 'band' || e.t === 'rohr' ? 'band' : 'bauen'); if (e.t !== 'band' && e.t !== 'rohr') { v.shake = v.calm ? 0 : 0.05; this.buzz(18); const b = S.at(Math.floor(e.x), Math.floor(e.z)); if (b) v.pops.set(b.id, v.t || 0); } } break;
       case 'remove': v.ring(e.x, e.z, 8, [0.6, 0.55, 0.5]); snd.play('weg'); break;
       case 'upgrade': v.pops.set(e.id, v.t); v.sparks(e.x, 1.2, e.z, 26, [1, 0.8, 0.35], 3); v.ring(e.x, e.z, 14, [1, 0.85, 0.55]); snd.play('hoch'); this.buzz(25); break;
       case 'area': { const a = D.AREA[e.id]; v.focus(a.x + a.w / 2, a.z + a.h / 2, 30); v.shake = 0.2; snd.play('gross'); U.close(); U.toast(`<b>${a.name} ist offen</b>${a.text}`, icon('tor'), 6000); break; }

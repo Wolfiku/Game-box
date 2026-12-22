@@ -26,11 +26,12 @@ const cap = m => k => { k.at([0, 0.03, -0.01], () => k.sphere(0.098, m, { half: 
 const topHat = k => k.at([0, 0.05, 0], () => { k.cyl(0.14, 0.014, SOOT, { seg: 12 }); k.cyl(0.085, 0.15, SOOT, { seg: 12 }); k.at([0, 0.015, 0], () => k.cyl(0.088, 0.03, WINE, { seg: 12 })); });
 const bonnet = k => { k.at([0, 0.02, -0.02], () => k.sphere(0.1, WINE, { half: true, seg: 10, rings: 4 })); k.at([0, 0.03, 0], () => k.cyl(0.135, 0.012, OCHRE, { seg: 12 })); k.at([0, -0.02, -0.08], () => k.sphere(0.05, SOOT, { seg: 7, rings: 5 })); };
 const helm = k => { k.at([0, 0.02, 0], () => k.sphere(0.102, M.brass, { half: true, seg: 10, rings: 4 })); k.at([0, 0.02, 0], () => k.cyl(0.125, 0.014, M.brassDark, { seg: 12 })); k.at([0, 0.06, 0.09], [H, 0, 0], () => k.cyl(0.03, 0.03, M.lamp, { seg: 8 })); };
-export const FOLK = ['mensch_1', 'mensch_2', 'mensch_3', 'mensch_4', 'mensch_5'];
+export const FOLK = ['mensch_1', 'mensch_2', 'mensch_3', 'mensch_4', 'mensch_5', 'taube'];
+const DOVE = mat('#94a2ac', 0, 0.8), DOVE2 = mat('#5b6a74', 0, 0.8), NECK = mat('#3f7a6c', 0.4, 0.4);
 
 // Wer im Werk unterwegs ist. Läuft nur in der Darstellung, die Simulation weiß nichts davon
 export class Crowd {
-  constructor(sim) { this.sim = sim; this.list = []; this.street = []; for (let i = 0; i < 12; i++) this.street.push({ x: -16 + Math.random() * 76, z: [-4.6, -5.4, -6.1][i % 3] - Math.random() * 0.3, d: i % 2 ? 1 : -1, v: 0.55 + Math.random() * 0.35, k: [2, 3, 1, 4][i % 4], p: Math.random() * 6 }); }
+  constructor(sim) { this.sim = sim; this.birds = Array.from({ length: 9 }, (_, i) => ({ gone: i * 0.7, home: i < 5 })); this.list = []; this.street = []; for (let i = 0; i < 12; i++) this.street.push({ x: -16 + Math.random() * 76, z: [-4.6, -5.4, -6.1][i % 3] - Math.random() * 0.3, d: i % 2 ? 1 : -1, v: 0.55 + Math.random() * 0.35, k: [2, 3, 1, 4][i % 4], p: Math.random() * 6 }); }
   free(x, z) { const S = this.sim, a = S.areaOf(x, z); return a && !S.at(x, z); }
   spawn() { for (let i = 0; i < 30; i++) { const a = this.sim.openAreas(), q = a[Math.floor(Math.random() * a.length)], x = q.x + 1 + Math.floor(Math.random() * (q.w - 2)), z = q.z + 1 + Math.floor(Math.random() * (q.h - 2)); if (this.free(x, z)) return { x, z, tx: x, tz: z, e: 1, d: Math.floor(Math.random() * 4), r: 0, wait: Math.random() * 3, v: 0.75 + Math.random() * 0.3, k: q.id === 'mine' ? 4 : [0, 0, 4, 1][Math.floor(Math.random() * 4)], p: Math.random() * 6 }; } return null; }
   step(q, dt) {
@@ -42,7 +43,18 @@ export class Crowd {
     if (!can(d)) { q.wait = 1; q.e = 1; if (!this.free(q.x, q.z)) q.gone = true; return; }
     q.d = d; q.look = d; q.tx = q.x + D[d][0]; q.tz = q.z + D[d][1];
   }
+  // Tauben picken am Boden und fliegen auf, wenn jemand kommt oder gebaut wird
+  scare(x, z, r = 4) { for (const b of this.birds) if (!b.gone && !b.fly && Math.hypot(b.x - x, b.z - z) < r) { b.fly = 0.01; const a = Math.atan2(b.x - x, b.z - z) + Math.random() - 0.5; b.r = a; b.vx = Math.sin(a) * 2.6; b.vz = Math.cos(a) * 2.6; } }
+  dove(b, dt, put) {
+    if (b.gone) { b.gone -= dt; if (b.gone > 0) return; b.gone = 0; const q = b.home && this.spawn(); if (b.home && !q) { b.gone = 5; return; } b.x = q ? q.x + 0.5 : -8 + Math.random() * 54; b.z = q ? q.z + 0.5 : -6.6 + Math.random() * 2.4; b.fly = 0; b.r = Math.random() * 6; b.hop = Math.random() * 3; b.p = Math.random() * 6; }
+    if (b.fly) { b.fly += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (b.fly > 5) { b.gone = 8 + Math.random() * 25; return; } put(5, b.x, b.fly * 0.9 + b.fly * b.fly * 0.35, b.z, b.r, b.fly * 4.2, 2); return; }
+    b.p += dt; b.hop -= dt; if (b.hop < 0) { b.hop = 0.8 + Math.random() * 3; b.r += (Math.random() - 0.5) * 2.4; const x = b.x + Math.sin(b.r) * 0.22, z = b.z + Math.cos(b.r) * 0.22; if (!b.home || this.free(Math.floor(x), Math.floor(z))) { b.x = x; b.z = z; } }
+    if (b.home && !this.free(Math.floor(b.x), Math.floor(b.z))) this.scare(b.x + 0.1, b.z, 1);
+    for (const q of b.home ? this.list : this.street) { const X = q.e === undefined ? q.x : q.x + 0.5, Z = q.e === undefined ? q.z : q.z + 0.5; if (Math.abs(X - b.x) < 0.9 && Math.abs(Z - b.z) < 0.9) { this.scare(X, Z, 1.4); break; } }
+    put(5, b.x, 0, b.z, b.r, b.p, 1);
+  }
   update(dt, want, rain, put) {
+    for (const b of this.birds) this.dove(b, dt, put);
     while (this.list.length < want) { const q = this.spawn(); if (!q) break; this.list.push(q); } if (this.list.length > want) this.list.length = want;
     this.list = this.list.filter(q => !q.gone);
     for (const q of this.list) { this.step(q, dt); const to = Math.atan2([0, 1, 0, -1][q.look ?? q.d], [-1, 0, 1, 0][q.look ?? q.d]); let t = to - q.r; t = Math.atan2(Math.sin(t), Math.cos(t)); q.r += t * Math.min(1, dt * 7); const e = Math.min(1, q.e); put(q.k, q.x + 0.5 + (q.tx - q.x) * e, Math.abs(Math.sin(q.p * PI * 2)) * (q.wait > 0 ? 0 : 0.02), q.z + 0.5 + (q.tz - q.z) * e, q.r, q.wait > 0 ? 0 : q.p, 1); }
@@ -51,6 +63,13 @@ export class Crowd {
 }
 
 Object.assign(MODELS, {
+  taube(k) { k.at([0, 0, 0], [0, 0, 0], () => {
+    const body = () => { k.at([0, 0.075, 0], [H + 0.18, 0, 0], () => k.at([0, -0.09, 0], () => k.lathe([[0, 0], [0.034, 0.02], [0.054, 0.07], [0.05, 0.13], [0.026, 0.17], [0, 0.18]], DOVE, 9))); k.at([0, 0.075, 0], [0.18, 0, 0], () => { k.at([0, 0.012, -0.1], () => k.box(0.055, 0.014, 0.1, DOVE2, { b: 0.004 })); }); };
+    const head = () => { k.at([0, 0.045, 0.02], () => k.sphere(0.034, NECK, { seg: 7, rings: 5 })); k.at([0, 0.08, 0.035], () => { k.sphere(0.03, DOVE2, { seg: 7, rings: 5 }); k.at([0, -0.004, 0.036], () => k.box(0.01, 0.01, 0.026, M.brass, { b: 0.002 })); }); };
+    body();
+    k.level(1, 1, () => { both(s => { k.at([s * 0.022, 0, 0.01], () => k.box(0.01, 0.04, 0.012, M.red, { b: 0.002 })); k.at([s * 0.048, 0.05, -0.02], [0.18, 0, s * -0.12], () => k.box(0.014, 0.05, 0.13, DOVE2, { b: 0.005 })); }); k.at([0, 0.1, 0.055], () => k.swing('x', { speed: 0.55, amp: 0.7, offset: 0.2 }, head)); });
+    k.level(2, () => { k.at([0, 0.1, 0.055], head); both(s => k.at([s * 0.04, 0.1, 0], () => k.swing('z', { speed: 1, amp: 0.95, offset: s > 0 ? 0 : 0.5 }, () => k.at([s * 0.1, 0, 0], () => k.box(0.2, 0.012, 0.1, DOVE2, { b: 0.004 }))))); });
+  }, 1.3); },
   mensch_1(k) { person(k, { legs: SOOT, coat: COAT, skin: SKIN, apron: true, hat: cap(OCHRE) }); },
   mensch_2(k) { person(k, { legs: SOOT, coat: WINE, skin: SKIN2, skirt: true, apron: true, umbrella: WINE, hat: bonnet }); },
   mensch_3(k) { person(k, { legs: SOOT, coat: SOOT, skin: SKIN, umbrella: COAT, hat: topHat }); },
