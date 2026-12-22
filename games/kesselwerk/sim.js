@@ -710,6 +710,9 @@ export class Sim {
     return this.sell(good, n, false, null);
   }
 
+  openAreas() { return D.AREAS.filter(a => this.s.areas.includes(a.id)); }
+  areaOf(x, z) { const a = D.areaAt(x, z); return a && this.s.areas.includes(a.id) ? a : null; }
+
   // ── Bauen ──────────────────────────────────────────────────────────────────
   available(t) {
     const def = D.defOf(t);

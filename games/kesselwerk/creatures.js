@@ -11,7 +11,51 @@ const wing = (k, x, y, z, w, d, m, amp = 0.6, speed = 2) => both(s => k.at([s * 
 const quad = (k, body, o = {}) => { for (const [x, z, f] of [[-1, 1, 0], [1, 1, 0.5], [-1, -1, 0.5], [1, -1, 0]]) leg(k, x * (o.w || 0.12), z * (o.d || 0.17), o.h || 0.2, o.leg || M.brassDark, f, o.r); k.at([0, o.h || 0.2, 0], () => body()); };
 const barrel = (k, r, l, m, y = 0) => k.at([0, y, 0], [H, 0, 0], () => { k.lathe([[0, -l / 2], [r * 0.72, -l / 2 + 0.02], [r, -l * 0.28], [r, l * 0.28], [r * 0.72, l / 2 - 0.02], [0, l / 2]], m, 14); for (const q of [-0.26, 0.26]) k.at([0, q * l, 0], () => k.torus(r * 1.0, 0.014, M.brass, { seg: 14, tube: 4 })); });
 
+// Leute: ein Meter ist hier etwa ein halbes Feld. Stufe 2 spannt den Schirm auf
+const SKIN = mat('#d9a27c', 0, 0.8), SKIN2 = mat('#8d5b3e', 0, 0.8), COAT = mat('#24474d', 0, 0.85), WINE = mat('#6d2b30', 0, 0.85), OCHRE = mat('#b0792f', 0, 0.85), SOOT = mat('#2a2622', 0, 0.9), LINEN = mat('#cdbf9d', 0, 0.85);
+const limb = (k, x, y, len, r, m, off, amp = 0.5, tip = null) => k.at([x, y, 0], () => k.swing('x', { speed: 1, amp, offset: off }, () => k.at([0, -len, 0], () => { k.cyl(r, len, m, { seg: 6 }); if (tip) k.sphere(r * 1.15, tip, { seg: 6, rings: 4 }); else k.box(r * 2.2, 0.04, r * 3.6, SOOT, { b: 0.01 }); })));
+const person = (k, o) => {
+  both(s => limb(k, s * 0.055, 0.3, 0.3, 0.042, o.legs, s > 0 ? 0.5 : 0));
+  k.at([0, 0.27, 0], () => { k.lathe(o.skirt ? [[0.17, -0.2], [0.13, 0.02], [0.1, 0.14], [0.125, 0.28], [0.05, 0.35], [0, 0.35]] : [[0.115, -0.04], [0.12, 0.06], [0.105, 0.14], [0.135, 0.28], [0.05, 0.35], [0, 0.35]], o.coat, 10); if (o.apron) k.at([0, -0.02, 0.1], () => k.box(0.16, 0.26, 0.03, M.leather, { b: 0.01 })); k.at([0, 0.13, 0], () => k.cyl(0.112, 0.025, M.brassDark, { seg: 10 })); });
+  limb(k, -0.155, 0.57, 0.25, 0.033, o.coat, 0.5, 0.42, o.skin);
+  if (!o.umbrella) limb(k, 0.155, 0.57, 0.25, 0.033, o.coat, 0, 0.42, o.skin);
+  else { k.level(1, 1, () => limb(k, 0.155, 0.57, 0.25, 0.033, o.coat, 0, 0.42, o.skin)); k.level(2, () => { k.at([0.15, 0.55, 0.02], [-1.9, 0, 0], () => k.at([0, -0.2, 0], () => k.cyl(0.033, 0.2, o.coat, { seg: 6 }))); k.at([0.13, 0.62, 0.19], () => { k.cyl(0.01, 0.5, M.woodDark, { seg: 5 }); k.at([-0.05, 0.42, -0.08], () => { k.lathe([[0.36, 0], [0.3, 0.07], [0.16, 0.13], [0, 0.16]], o.umbrella, 8); k.at([0, 0.15, 0], () => k.cyl(0.012, 0.06, M.brass, { seg: 5 })); }); }); }); }
+  k.at([0, 0.7, 0], () => { k.sphere(0.085, o.skin, { seg: 10, rings: 7 }); o.hat(k); });
+};
+const cap = m => k => { k.at([0, 0.03, -0.01], () => k.sphere(0.098, m, { half: true, seg: 10, rings: 4, sy: 0.7 })); k.at([0, 0.035, 0.085], () => k.box(0.12, 0.016, 0.08, m, { b: 0.006 })); };
+const topHat = k => k.at([0, 0.05, 0], () => { k.cyl(0.14, 0.014, SOOT, { seg: 12 }); k.cyl(0.085, 0.15, SOOT, { seg: 12 }); k.at([0, 0.015, 0], () => k.cyl(0.088, 0.03, WINE, { seg: 12 })); });
+const bonnet = k => { k.at([0, 0.02, -0.02], () => k.sphere(0.1, WINE, { half: true, seg: 10, rings: 4 })); k.at([0, 0.03, 0], () => k.cyl(0.135, 0.012, OCHRE, { seg: 12 })); k.at([0, -0.02, -0.08], () => k.sphere(0.05, SOOT, { seg: 7, rings: 5 })); };
+const helm = k => { k.at([0, 0.02, 0], () => k.sphere(0.102, M.brass, { half: true, seg: 10, rings: 4 })); k.at([0, 0.02, 0], () => k.cyl(0.125, 0.014, M.brassDark, { seg: 12 })); k.at([0, 0.06, 0.09], [H, 0, 0], () => k.cyl(0.03, 0.03, M.lamp, { seg: 8 })); };
+export const FOLK = ['mensch_1', 'mensch_2', 'mensch_3', 'mensch_4', 'mensch_5'];
+
+// Wer im Werk unterwegs ist. Läuft nur in der Darstellung, die Simulation weiß nichts davon
+export class Crowd {
+  constructor(sim) { this.sim = sim; this.list = []; this.street = []; for (let i = 0; i < 12; i++) this.street.push({ x: -16 + Math.random() * 76, z: [-5.6, -7.2, -8.8][i % 3] - Math.random() * 0.8, d: i % 2 ? 1 : -1, v: 0.55 + Math.random() * 0.35, k: [2, 3, 1, 4][i % 4], p: Math.random() * 6 }); }
+  free(x, z) { const S = this.sim, a = S.areaOf(x, z); return a && !S.at(x, z); }
+  spawn() { for (let i = 0; i < 30; i++) { const a = this.sim.openAreas(), q = a[Math.floor(Math.random() * a.length)], x = q.x + 1 + Math.floor(Math.random() * (q.w - 2)), z = q.z + 1 + Math.floor(Math.random() * (q.h - 2)); if (this.free(x, z)) return { x, z, tx: x, tz: z, e: 1, d: Math.floor(Math.random() * 4), r: 0, wait: Math.random() * 3, v: 0.75 + Math.random() * 0.3, k: q.id === 'mine' ? 4 : [0, 0, 4, 1][Math.floor(Math.random() * 4)], p: Math.random() * 6 }; } return null; }
+  step(q, dt) {
+    if (q.wait > 0) { q.wait -= dt; return; }
+    q.e += dt * q.v; if (q.e < 1) { q.p += dt * q.v * 1.7; return; }
+    q.x = q.tx; q.z = q.tz; q.e = 0; const D = [[0, -1], [1, 0], [0, 1], [-1, 0]], can = d => this.free(q.x + D[d][0], q.z + D[d][1]);
+    if (Math.random() < 0.09) { const m = [0, 1, 2, 3].find(d => this.sim.at(q.x + D[d][0], q.z + D[d][1])); if (m !== undefined) q.look = m; q.wait = 2 + Math.random() * 4; q.e = 1; return; }
+    let d = q.d; if (!can(d) || Math.random() < 0.16) { const o = [(q.d + 1) % 4, (q.d + 3) % 4].filter(can); if (o.length) d = o[Math.floor(Math.random() * o.length)]; else if (!can(d)) d = (q.d + 2) % 4; }
+    if (!can(d)) { q.wait = 1; q.e = 1; if (!this.free(q.x, q.z)) q.gone = true; return; }
+    q.d = d; q.look = d; q.tx = q.x + D[d][0]; q.tz = q.z + D[d][1];
+  }
+  update(dt, want, rain, put) {
+    while (this.list.length < want) { const q = this.spawn(); if (!q) break; this.list.push(q); } if (this.list.length > want) this.list.length = want;
+    this.list = this.list.filter(q => !q.gone);
+    for (const q of this.list) { this.step(q, dt); const to = Math.atan2([0, 1, 0, -1][q.look ?? q.d], [-1, 0, 1, 0][q.look ?? q.d]); let t = to - q.r; t = Math.atan2(Math.sin(t), Math.cos(t)); q.r += t * Math.min(1, dt * 7); const e = Math.min(1, q.e); put(q.k, q.x + 0.5 + (q.tx - q.x) * e, Math.abs(Math.sin(q.p * PI * 2)) * (q.wait > 0 ? 0 : 0.02), q.z + 0.5 + (q.tz - q.z) * e, q.r, q.wait > 0 ? 0 : q.p, 1); }
+    for (const q of this.street) { q.x += q.d * q.v * dt; q.p += dt * q.v * 1.7; if (q.x > 62) q.x = -18; if (q.x < -18) q.x = 62; put(q.k, q.x, Math.abs(Math.sin(q.p * PI * 2)) * 0.02, q.z, q.d * H, q.p, rain > 0.3 && q.k !== 4 ? 2 : 1); }
+  }
+}
+
 Object.assign(MODELS, {
+  mensch_1(k) { person(k, { legs: SOOT, coat: COAT, skin: SKIN, apron: true, hat: cap(OCHRE) }); },
+  mensch_2(k) { person(k, { legs: SOOT, coat: WINE, skin: SKIN2, skirt: true, apron: true, umbrella: WINE, hat: bonnet }); },
+  mensch_3(k) { person(k, { legs: SOOT, coat: SOOT, skin: SKIN, umbrella: COAT, hat: topHat }); },
+  mensch_4(k) { person(k, { legs: COAT, coat: OCHRE, skin: SKIN, skirt: true, umbrella: OCHRE, hat: bonnet }); },
+  mensch_5(k) { person(k, { legs: COAT, coat: LINEN, skin: SKIN2, hat: helm }); },
   helfer_kaefer(k) { for (let i = 0; i < 3; i++) both(s => leg(k, s * 0.19, -0.14 + i * 0.14, 0.13, M.black, (i + (s > 0 ? 1 : 0)) % 2 * 0.5, 0.02)); k.at([0, 0.13, -0.03], () => { both(s => k.at([s * 0.012, 0, 0], () => k.at([0, 0, 0], [0, 0, 0], () => k.sphere(0.23, M.red, { half: true, seg: 14, rings: 5 }), [s * 0.96, 0.95, 1.25]))); k.box(0.016, 0.235, 0.5, M.brass, { b: 0 }); for (const z of [-0.09, 0.08]) both(s => k.at([s * 0.1, 0.17, z], () => k.stamp('y', { amp: 0.08, speed: 2, offset: z > 0 ? 0 : 0.5 }, () => k.cyl(0.035, 0.12, M.steel, { seg: 8 })))); }); k.at([0, 0.2, 0.28], () => k.sphere(0.12, M.black, { seg: 10, rings: 6 })); both(s => { eye(k, s * 0.055, 0.235, 0.375, 0.034); k.at([s * 0.05, 0.29, 0.32], [0.5, 0, -s * 0.4], () => k.cyl(0.01, 0.16, M.brass, { seg: 5 })); }); },
   helfer_oelkanne(k) { both(s => leg(k, s * 0.1, 0, 0.16, M.iron, s > 0 ? 0.5 : 0, 0.03)); k.at([0, 0.15, 0], () => { k.lathe([[0.17, 0], [0.22, 0.04], [0.22, 0.2], [0.17, 0.3], [0.06, 0.36], [0.055, 0.42], [0, 0.42]], M.copper, 16); k.at([0, 0.12, 0], () => k.torus(0.222, 0.014, M.brass, { seg: 16, tube: 4 })); k.pipe([[0, 0.38, 0.02], [0, 0.46, 0.12], [0, 0.44, 0.28], [0, 0.4, 0.38]], 0.024, M.brass, { seg: 6 }); k.at([0, 0.22, -0.22], () => k.at([0, 0, 0], [0, H, 0], () => k.torus(0.1, 0.02, M.brassDark, { seg: 12, tube: 5 }))); }); both(s => eye(k, s * 0.08, 0.37, 0.195, 0.045)); },
   helfer_spatz(k) { both(s => leg(k, s * 0.06, 0, 0.12, M.brass, s > 0 ? 0.5 : 0, 0.016)); k.at([0, 0.26, 0], [-0.25, 0, 0], () => k.sphere(0.16, M.ironDark, { seg: 12, rings: 7 }), [1, 0.95, 1.25]); k.at([0, 0.22, 0.09], () => k.sphere(0.11, mat('#8c8478', 0, 0.8), { seg: 10, rings: 5 })); k.at([0, 0.42, 0.14], () => k.sphere(0.11, M.ironDark, { seg: 12, rings: 7 })); k.at([0, 0.4, 0.24], [H, 0, 0], () => k.cyl(0.035, 0.1, M.brass, { r2: 0.004, seg: 6 })); both(s => eye(k, s * 0.06, 0.445, 0.225, 0.024)); wing(k, 0.13, 0.31, -0.02, 0.2, 0.24, M.iron, 0.5, 2.4); k.at([0, 0.26, -0.24], [0.35, 0, 0], () => k.box(0.12, 0.02, 0.2, M.iron, { b: 0.005 })); },
