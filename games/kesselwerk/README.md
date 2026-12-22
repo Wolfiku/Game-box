@@ -22,7 +22,8 @@ Dann `http://localhost:8000/?pwa=1` öffnen, anmelden und **Kesselwerk** wählen
 - 20 Maschinen mit je 5 sichtbaren Ausbaustufen, 40 Waren
 - Förderbänder, Weichen, Kreuzungen, Greifarme, Rohre, Lager, Laderampen
 - Dampf aus Kohle und Wasser. Zu wenig Druck bremst, zerstört aber nichts
-- 60 Forschungen, 15 mechanische Helfer, 60 Erfolge, Geschichten von 6 Stadtbewohnern
+- 60 Forschungen, 18 mechanische Helfer, 60 Erfolge, Geschichten von 6 Stadtbewohnern
+- Großaufträge: drei Waren auf einmal, dafür ein Bauplan
 - Baupläne: ganze Anlagen kopieren, drehen und wieder aufbauen
 - Rundgang: zeigt alle Engpässe und springt hin
 - Wochenziele, Fotomodus, Ertrag in Abwesenheit bis 8 Stunden

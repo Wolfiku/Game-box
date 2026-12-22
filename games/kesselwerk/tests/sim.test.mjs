@@ -13,7 +13,7 @@ const ALL = D.AREAS.map(a => a.id);
 
 test('Umfang der Spieldaten', () => {
   assert.equal(D.AREAS.length, 5); assert.equal(D.MACHINE_IDS.length, 20); assert.equal(D.GOOD_IDS.length, 40);
-  assert.equal(D.RESEARCH_IDS.length, 60); assert.equal(D.HELPER_IDS.length, 15); assert.equal(D.ACHIEVEMENTS.length, 60); assert.equal(Object.keys(PEOPLE).length, 6);
+  assert.equal(D.RESEARCH_IDS.length, 60); assert.equal(D.HELPER_IDS.length, 18); assert.equal(D.ACHIEVEMENTS.length, 60); assert.equal(Object.keys(PEOPLE).length, 6);
 });
 test('Jede Ware lässt sich herstellen, jedes Rezept lohnt sich', () => {
   const raw = new Set([...D.DEPOSITS.map(d => d.good), ...D.MACHINES.kran.picks]);
@@ -319,4 +319,12 @@ test('Zurücknehmen führt nie ins Minus, ein Bandzug darf sich selbst kreuzen',
   s.s.money = 1e5; const loop = [[2, 12], [3, 12], [4, 12], [5, 12], [6, 12], [6, 11], [6, 10], [5, 10], [4, 10], [4, 11], [4, 12], [4, 13], [4, 14]], p = s.planBelt(loop);
   assert.ok(s.applyBelt(p).ok); assert.equal(s.at(4, 12).t, 'kreuzung'); assert.equal(s.at(4, 14).d, 2);
   assert.ok(s.applyBelt(s.planBelt([[3, 11], [3, 12], [3, 13], [2, 13], [2, 12], [3, 12]])));
+});
+
+test('Großauftrag: drei Waren, Bauplan als Lohn, Überschussarm lässt sie liegen', () => {
+  const s = rich(['alt', 'mine']); s.s.made = { kupferblech: 100, draht: 100, rohr: 100, kohle: 500 }; s.rate = 50; s.newBig();
+  const o = s.s.big, g = Object.keys(o.g); assert.equal(g.length, 3); assert.ok(!g.includes('kohle')); assert.ok(g.every(k => o.g[k] >= 2 && o.g[k] <= s.cap));
+  s.s.depot = { [g[0]]: 1 }; assert.ok(s.spare(g[0]) >= o.g[g[0]]); assert.equal(s.deliverBig().moved, 1); assert.ok(s.s.big);
+  const t = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(t.s.big.have[g[0]], 1);
+  for (const k of g) s.s.depot[k] = 9999; const money = s.s.money, plans = Object.keys(s.s.plans).length, r = s.deliverBig(); assert.ok(r.done && r.reward.got); assert.ok(s.s.money > money); assert.ok(Object.keys(s.s.plans).length > plans); assert.equal(s.s.big, null); assert.ok(s.s.nextBig > s.s.tick);
 });

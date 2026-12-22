@@ -69,6 +69,16 @@ export const SMALL = {
   ruth: ['Ich lege morgen ab. {n} {w} an Bord.', 'Ladung für das Tal: {n} {w}.', '{n} {w}. Der Wind steht gut.', 'Gegenwind bis Freitag. Zeit genug für {n} {w}.', 'Mein Frachtraum ist halb leer. {n} {w} passen noch.', '{n} {w}, gut verzurrt. Letztes Mal ist etwas in einen See gefallen.']
 };
 
+// Großaufträge: drei Waren auf einmal
+export const BIG_TEXT = {
+  konrad: ['Der ganze Hafen bekommt neues Licht. Allein trage ich das nicht, aber du kannst es bauen.', 'Sturmwarnung für die Woche. Ich will jede Laterne doppelt haben.'],
+  balthasar: ['Hafenfest! Drei Tage, vierhundert Gäste und ein Kessel, der größer ist als mein Keller.', 'Ich baue an. Meine Frau sagt, ich bin verrückt. Bring trotzdem alles.'],
+  adelheid: ['Die Stadt feiert ihr Jubiläum, und der Festwagen steht noch auf Böcken. Der Rat zahlt gut.', 'Das neue Pumpwerk ist beschlossen. Jetzt muss es nur noch jemand liefern.'],
+  elise: ['Die Turmuhr wird überholt. Alles muss passen, und zwar beim ersten Mal.', 'Eine Ausstellung in der Hauptstadt. Ich zeige dort nichts, was nicht aus deinem Werk kommt.'],
+  ignaz: ['Der große Versuch! Diesmal mit Genehmigung. Fast.', 'Ich habe ausgerechnet, was ich brauche. Dann habe ich es verdoppelt, wegen letztem Mal.'],
+  ruth: ['Volle Ladung für die Bergdörfer. Der Pass schneit bald zu, danach kommt nur noch die Luft.', 'Ein Handelshaus im Süden will alles auf einmal. Wenn wir das schaffen, kennt uns dort jeder.']
+};
+
 export const INTRO = [
   'Das Kesselwerk gehört jetzt dir. Dein Onkel hat es dir vermacht, samt Schulden, Tauben und einem Haufen Kohle.',
   'Elf Jahre lang hat hier nichts mehr gestampft. Die Stadt hat sich daran gewöhnt, im Dunkeln zu sitzen.',

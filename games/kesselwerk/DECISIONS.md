@@ -16,8 +16,11 @@
 - **Maschinen neben Lager oder Rampe liefern direkt.** Das spart auf dem Handy viele Einzelteile.
 - **Der Arm vom Lager zur Rampe verkauft ohne Filter den wertvollsten Überschuss.** Der Testbot verdiente vorher nur gut, weil er den Filter ständig umstellte. Das soll niemand von Hand tun müssen.
 - **Forschung vormerken** hält die nötigen Waren zurück.
-- **Patente:** Wurzel aus Umsatz durch 8 Millionen, 5 % Preis je Patent. Ziel: erstes sinnvolles Patent (5 Stück) nach 4 bis 6 Stunden. Der Bot spielt pausenlos und braucht 3:17 bis 3:58 Stunden.
+- **Patente:** Wurzel aus Umsatz durch 8 Millionen, 5 % Preis je Patent. Ziel: erstes sinnvolles Patent (5 Stück) nach 4 bis 6 Stunden. Der Bot spielt pausenlos und braucht 3:07 bis 3:43 Stunden.
 - **Ranglisten:** Umsatz, Leistung, Patente, Große Maschine. Stände aus dem Debug-Modus schreiben keine Werte.
 - **Vorschaubilder der Maschinen** werden beim Start aus den 3D-Modellen gerendert, so passen sie immer zum Spiel.
 - **Leute laufen nur in der Darstellung.** Die Simulation weiß nichts von ihnen und bleibt deterministisch.
 - **Automatische Grafikstufe erkennt feste 30 Bilder** (Stromsparmodus) und nimmt dann keine Details weg, weil das nichts brächte.
+- **18 statt 15 Helfer.** Drei kamen über die Ausbauliste dazu, der Erfolg „Vollzählig“ zählt sie mit.
+- **Großaufträge meiden Waren, die Forschung oder Große Maschine gerade brauchen.** Im Testlauf verzögerten sie das Ende sonst um zwei Stunden.
+- **Bei 20 Maschinen bleibt es.** Eine weitere hätte neue Waren gebraucht und die geprüften Ketten verschoben.

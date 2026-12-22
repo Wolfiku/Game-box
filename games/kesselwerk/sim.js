@@ -3,7 +3,7 @@
 // ergeben immer dasselbe Ergebnis. Die Darstellung liest nur, verändert wird über die Methoden von Sim.
 
 import * as D from './data.js';
-import { PEOPLE, PERSON_IDS, SMALL } from './story.js';
+import { PEOPLE, PERSON_IDS, SMALL, BIG_TEXT } from './story.js';
 
 const { GOODS, GOOD_IDS, RECIPES, MACHINES, LOGISTICS, HAND, TICK } = D;
 export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0]; // 0 Norden, 1 Osten, 2 Süden, 3 Westen
@@ -27,7 +27,7 @@ export function freshState(seed = 1) {
     helpers: {}, plans: {}, gears: 0, finds: [], nextFind: 45 * TICK, findCount: 0,
     fame: 0, story: Object.fromEntries(PERSON_IDS.map(p => [p, 0])), orders: [], nextOrder: 240 * TICK,
     patents: 0, patentsAll: 0, patentLvl: {}, prestiges: 0,
-    grand: { stage: 0, have: {}, over: 0 }, demand: null, nextDemand: 600 * TICK,
+    grand: { stage: 0, have: {}, over: 0 }, big: null, nextBig: 0, demand: null, nextDemand: 600 * TICK,
     ach: [], stats: {}, made: {}, layouts: [], weekly: null, tut: 0, playTime: 0, flow: null
   };
 }
@@ -484,6 +484,7 @@ export class Sim {
     const s = this.s; let keep = this.reserve(g);
     if (this.needs.has(g)) keep = Math.max(keep, this.cap * 0.4);
     let due = 0; for (const o of s.orders) if (o.g === g) due += o.n - o.have;
+    if (s.big?.g[g]) due += s.big.g[g] - (s.big.have[g] || 0);
     for (const w of PERSON_IDS) { const q = this.storyOf(w); if (q?.open && q.part.g[g]) due += q.part.g[g] - (q.have[g] || 0); }
     if (s.areas.includes('guss') && s.grand.stage < 6) due += Math.max(0, (this.grandWant()[g] || 0) - (s.grand.have[g] || 0));
     return Math.min(this.cap * 0.9, Math.max(keep, due));
@@ -606,6 +607,7 @@ export class Sim {
       s.nextFind = s.tick + Math.round(this.between(D.FIND.gap) / this.m.gears) * TICK;
       if (s.finds.length < D.FIND.max) this.spawnFind();
     }
+    if (s.areas.length > 1 && !s.big) { if (!s.nextBig) s.nextBig = s.tick + D.BIG.first * TICK; else if (s.tick >= s.nextBig) this.newBig(); }
     if (s.tick >= s.nextOrder) {
       s.nextOrder = s.tick + this.between([50, 110]) * TICK;
       if (s.orders.length < 3) this.newOrder();
@@ -1124,6 +1126,34 @@ export class Sim {
     this.emit('orderDone', { who: o.who });
     return { moved: k, done: true, reward: o };
   }
+  // Großauftrag: drei verschiedene Waren, die das Werk schon herstellt
+  newBig() {
+    const s = this.s, B = D.BIG, list = Object.keys(s.made).filter(g => GOODS[g].t !== 'roh' && s.made[g] >= 15).sort((a, b) => GOODS[b].v - GOODS[a].v);
+    if (list.length < B.kinds) { s.nextBig = s.tick + 60 * TICK; return; }
+    // Möglichst nichts verlangen, was Forschung oder Große Maschine gerade brauchen
+    const busy = new Set(Object.keys(s.grand.stage < 6 ? this.grandWant() : {}));
+    for (const id of D.RESEARCH_IDS) if (['ready', 'open'].includes(this.researchState(id)) || id === s.pin) for (const k in D.RESEARCH[id].g) busy.add(k);
+    const free = list.filter(k => !busy.has(k)), pool = [...free, ...list.filter(k => busy.has(k))].slice(0, Math.max(B.kinds, Math.min(9, free.length))), g = {}, each = this.rate / Math.max(1, this.m.sell) * B.work / B.kinds; let worth = 0;
+    for (let i = 0; i < B.kinds; i++) {
+      const k = pool.splice(Math.floor(this.random() * pool.length), 1)[0];
+      g[k] = Math.max(2, Math.min(Math.round(Math.max(GOODS[k].v * 8, each) / GOODS[k].v), Math.floor(this.cap * 0.8), Math.ceil(s.made[k] * 0.12)));
+      worth += g[k] * GOODS[k].v;
+    }
+    const who = PERSON_IDS[Math.floor(this.random() * PERSON_IDS.length)];
+    s.big = { who, say: Math.floor(this.random() * BIG_TEXT[who].length), g, have: {}, money: Math.round(worth * this.m.sell * B.price), fame: B.fame * (2 + this.rank()), gears: this.between(B.gears), plan: 1 };
+    this.emit('order', { who, big: true });
+  }
+  deliverBig() {
+    const o = this.s.big;
+    if (!o) return null;
+    const moved = this.fill(o.g, o.have);
+    if (Object.keys(o.g).some(g => (o.have[g] || 0) < o.g[g])) return { moved };
+    this.s.big = null; this.s.nextBig = this.s.tick + this.between(D.BIG.gap) * TICK;
+    this.reward(o); this.stat('big');
+    this.emit('orderDone', { who: o.who });
+    return { moved, done: true, reward: o };
+  }
+  dismissBig() { this.s.big = null; this.s.nextBig = this.s.tick + D.BIG.first * TICK; }
   dismissOrder(id) { this.s.orders = this.s.orders.filter(o => o.id !== id); this.s.nextOrder = Math.min(this.s.nextOrder, this.s.tick + 40 * TICK); }
 
   // ── Erfolge und Wochenaufgaben ─────────────────────────────────────────────

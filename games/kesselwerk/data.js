@@ -327,12 +327,15 @@ export const HELPERS = {
   spatz:    { name: 'Rußspatz', r: 1, fx: { coal: 0.35 }, text: 'Pickt halb verbrannte Kohle aus der Asche.', only: ['kessel'] },
   maus:     { name: 'Schraubenmaus', r: 1, fx: { speed: 0.1, gears: 0.1 }, text: 'Findet jede verlorene Schraube, manchmal auch bessere Dinge.' },
   lurch:    { name: 'Lötlurch', r: 1, fx: { double: 0.07 }, text: 'Lötet aus Resten ab und zu ein zweites Stück.' },
+  kroete:   { name: 'Ambosskröte', r: 1, fx: { double: 0.05, steam: 0.2 }, text: 'Bewegt sich ungern. Was auf ihr geschmiedet wird, hält.' },
   hund:     { name: 'Messinghund', r: 2, fx: { speed: 0.4 }, text: 'Bringt alles, was herunterfällt, sofort zurück.' },
   igel:     { name: 'Dampfigel', r: 2, fx: { out: 0.35, steam: 0.4 }, text: 'Hält Kessel heiß und Dichtungen dicht.' },
   fink:     { name: 'Taktfink', r: 2, fx: { aura: 0.12, r: 3 }, text: 'Pfeift den Takt für die ganze Nachbarschaft.' },
   katze:    { name: 'Kupferkatze', r: 2, fx: { double: 0.14 }, text: 'Landet immer auf den Füßen und immer auf zwei Teilen.' },
   maulwurf: { name: 'Grubenmaulwurf', r: 2, fx: { speed: 0.8 }, text: 'Kennt jede Ader beim Vornamen.', only: ['schaufel', 'foerderturm'] },
+  dachs:    { name: 'Ofendachs', r: 2, fx: { speed: 0.6, double: 0.05 }, text: 'Gräbt sich in die Glut und schläft dort am besten.', only: ['ofen', 'koksofen', 'legierofen', 'glasofen'] },
   eule:     { name: 'Uhrwerkeule', r: 3, fx: { speed: 0.6, double: 0.1 }, text: 'Schläft nie, zählt aber mit.' },
+  libelle:  { name: 'Messinglibelle', r: 3, fx: { speed: 0.7, gears: 0.15 }, text: 'Steht still in der Luft und sieht jedes lose Rädchen.' },
   butler:   { name: 'Eiserner Butler', r: 3, fx: { aura: 0.22, r: 4 }, text: 'Räuspert sich, und alle arbeiten ordentlicher.' },
   krake:    { name: 'Destillierkrake', r: 3, fx: { out: 1, coal: 0.5 }, text: 'Acht Arme, acht Ventile, kein Tropfen daneben.', only: ['kessel'] },
   geselle:  { name: 'Goldener Geselle', r: 4, fx: { speed: 1.2, double: 0.2 }, text: 'Das Meisterstück, an dem alle anderen gemessen werden.' },
@@ -344,6 +347,8 @@ export const helperPower = level => 1 + 0.3 * (level - 1);
 
 // ── Fundstücke ───────────────────────────────────────────────────────────────
 export const FIND = { gap: [75, 140], max: 4, gears: [1, 2], planEvery: 6 }; // jedes sechste Fundstück ist ein Bauplan
+// Großauftrag: drei Waren auf einmal, dafür doppelter Preis und ein Bauplan. Ab dem zweiten Bereich, immer nur einer
+export const BIG = { gap: [800, 1200], first: 240, kinds: 3, work: 240, price: 2.6, fame: 3, gears: [3, 6] };
 export const DEMAND = { gap: [200, 360], time: 90, factor: 2 };
 
 // ── Ansehen: Aufträge heben den Ruf des Werks ────────────────────────────────
@@ -397,7 +402,7 @@ export const ACHIEVEMENTS = [
   ['Sortiment', 'Stelle 20 verschiedene Waren her.', 'kinds', 20, 4], ['Alles im Angebot', 'Stelle alle 40 Waren her.', 'kinds', 40, 15],
   ['Auf Bestellung', 'Erfülle 5 Aufträge.', 'orders', 5, 1], ['Verlässlich', 'Erfülle 30 Aufträge.', 'orders', 30, 4], ['Lieferant der Stadt', 'Erfülle 100 Aufträge.', 'orders', 100, 10], ['Gute Nachbarn', 'Bring alle 6 Geschichten zu Ende.', 'stories', 6, 15],
   ['Glitzernd', 'Sammle 10 Fundstücke ein.', 'finds', 10, 2], ['Schatzsucher', 'Sammle 100 Fundstücke ein.', 'finds', 100, 8],
-  ['Kleiner Helfer', 'Baue deinen ersten Helfer.', 'helpers', 1, 2], ['Belegschaft', 'Besitze 8 verschiedene Helfer.', 'helpers', 8, 6], ['Vollzählig', 'Besitze alle 15 Helfer.', 'helpers', 15, 20],
+  ['Kleiner Helfer', 'Baue deinen ersten Helfer.', 'helpers', 1, 2], ['Belegschaft', 'Besitze 8 verschiedene Helfer.', 'helpers', 8, 6], ['Vollzählig', 'Besitze alle 18 Helfer.', 'helpers', 18, 20],
   ['Neues Patent', 'Melde zum ersten Mal ein Patent an.', 'prestiges', 1, 10], ['Die Große Maschine', 'Setz die Große Maschine in Gang.', 'grand', 6, 30]
 ].map(([name, text, stat, goal, gears], i) => ({ id: 'e' + i, name, text, stat, goal, gears }));
 export const ACH_BONUS = 0.01;

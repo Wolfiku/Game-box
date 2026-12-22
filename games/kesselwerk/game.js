@@ -98,7 +98,7 @@ class Game {
       case 'gear': U.plus(e.x, 2, e.z, '+1 Zahnrad'); break;
       case 'helper': { const H = D.HELPERS[e.h]; snd.play('hoch'); U.toast(`<b>${H.name}, Stufe ${S.s.helpers[e.h]}</b>${H.text}`, icon('helfer')); break; }
       case 'achievement': snd.play('glocke'); U.toast(`<b>${e.a.name}</b>${e.a.text}`, icon('stern', 'gold')); break;
-      case 'order': if (S.s.tut >= 5) { snd.play('klick'); U.toast(`Neuer Auftrag von ${PEOPLE[e.who].name}`, icon('auftraege')); } break;
+      case 'order': if (S.s.tut >= 5) { snd.play('klick'); U.toast(`${e.big ? 'Großauftrag' : 'Neuer Auftrag'} von ${PEOPLE[e.who].name}`, icon('auftraege')); } break;
       case 'orderDone': case 'story': snd.play('kasse'); break;
       case 'rank': snd.play('gross'); U.toast(`<b>${D.FAME_TITLES[e.rank]}</b>So spricht die Stadt jetzt über dein Werk`, icon('ansehen', 'gold'), 5000); break;
       case 'demand': if (S.s.tut >= 5) U.toast(`${D.GOODS[e.good].name} ist gefragt: doppelter Preis`, goodSvg(e.good)); break;
@@ -231,6 +231,8 @@ class Game {
       case 'verkaufe': { const n = arg[1] === 'all' ? Infinity : Number(arg[1]), m = S.sellDepot(arg[0], n); if (m) { snd.play('kasse'); if (b) U.plus(b.x + 1, 2.4, b.z + 1, '+' + fmt(m), true); this.buzz(12); } break; }
       case 'forsche': S.doResearch(arg[0]); break;
       case 'liefere': { const r = S.deliverOrder(Number(arg[0])); if (r?.done) U.toast(`<b>Auftrag erfüllt</b>+${fmt(r.reward.money)} Taler`, icon('haken', 'ok')); else snd.play('klick'); break; }
+      case 'grossliefere': { const r = S.deliverBig(); if (r?.done) U.toast(`<b>Großauftrag erfüllt</b>+${fmt(r.reward.money)} Taler${r.reward.got ? `<br>Bauplan: ${D.HELPERS[r.reward.got].name}` : ''}`, icon('haken', 'ok')); else snd.play('klick'); break; }
+      case 'grossabsage': S.dismissBig(); snd.play('weg'); break;
       case 'absage': S.dismissOrder(Number(arg[0])); snd.play('weg'); break;
       case 'geschichte': { const r = S.deliverStory(arg[0]); if (r?.done) { const plan = r.reward.got; U.ask(`<div class="flex">${U.constructor.face(arg[0])}<h1 class="grow" style="margin:0;font-size:22px">${PEOPLE[arg[0]].name}</h1></div><p class="quote">${r.text}</p>${U.reward(r.reward)}${plan ? `<p class="gold mt">Bauplan erhalten: ${D.HELPERS[plan].name}</p>` : ''}<div class="mt"><button class="btn go wide" data-do="tafelzu"><span>Gern geschehen</span></button></div>`); } else snd.play('klick'); break; }
       case 'helferbau': S.buildHelper(arg[0]); break;
