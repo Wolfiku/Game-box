@@ -335,10 +335,20 @@ const SAVE_ICONS = {
   bytes: '<rect x="1" y="1" width="14" height="14" rx="3" fill="#3A2E2A"/><rect x="2" y="2" width="12" height="12" rx="2" fill="#F4B942"/><path d="M3 3h10v1H4v9H3z" fill="#FFE082"/><path d="M6 4h4v1h1v2h-1v1h1v3h-1v1H6zm1.5 1.5v1.7h1.7V5.500zm0 3v2h1.700v-2z" fill="#3A2E2A" fill-rule="evenodd"/>',
   ore: '<path d="M5 2h5l4 5-2 6-6 1-4-4 1-5z" fill="#6d4bb8"/><path d="M5 2h5l-2 4-5-1z" fill="#d9c8ff"/><path d="M8 6l6 1-2 6-5-3z" fill="#9b7af0"/>',
   tile: '<path d="M8 1l6.500 3.500v7L8 15l-6.500-3.500v-7z" fill="#8a5a3c"/><path d="M8 1l6.500 3.500L8 8.500 1.500 4.500z" fill="#8cc453"/><path d="M8 8.500l6.500-4v2L8 10.500l-6.500-4v-2z" fill="#ffd25e"/>',
+  cog: '<path d="M6.7 1h2.6l.4 2 1.3.5 1.7-1.1 1.9 1.9-1.1 1.7.5 1.3 2 .4v2.6l-2 .4-.5 1.3 1.1 1.7-1.9 1.9-1.7-1.1-1.3.5-.4 2H6.7l-.4-2-1.3-.5-1.7 1.1-1.9-1.9 1.1-1.7-.5-1.3-2-.4V7.7l2-.4.5-1.3-1.1-1.7 1.9-1.9L5 3.5 6.3 3z" fill="#b57e2b"/><circle cx="8" cy="9" r="4.3" fill="#f0bd58"/><circle cx="8" cy="9" r="1.8" fill="#3a2208"/>',
   crystal: '<path d="M8 1l5 6-5 8-5-8z" fill="#2f7fd6"/><path d="M8 1L3 7h5z" fill="#bfe0ff"/><path d="M8 1l5 6H8z" fill="#7cbcff"/><path d="M3 7h5v8z" fill="#5aa9ff"/>'
 };
 // Liefert je Spiel: Hauptwährung, Nebenwerte, nächstes Ziel – oder null ohne Spielstand
 const SAVE_INFO = {
+  'games/kesselwerk/index.html': read => {
+    const s = read('kesselwerk_v1'); if (!s || !(s.playTime > 5)) return null;
+    const names = { alt: 'Alte Halle', mine: 'Kohlemine', guss: 'Gießerei', uhr: 'Uhrmacherei', werft: 'Luftschiffwerft' }, areas = s.areas || ['alt'], stage = s.grand?.stage || 0;
+    const facts = [['Neuester Bereich', names[areas.at(-1)]], ['Forschung', `${s.research?.length || 0} von 60`]];
+    if (s.patentsAll) facts.push(['Patente', s.patentsAll]);
+    // Gleiche Rechnung wie im Spiel: Ertrag ab einer Minute, höchstens acht Stunden
+    const away = Math.max(0, (Date.now() - (s.savedAt || Date.now())) / 1000), waiting = away < 60 ? 0 : Math.floor(Math.min(away, 28800) * (s.offRate || 0));
+    return { icon: 'cog', amount: s.money || 0, unit: 'Taler', facts, waiting, seconds: s.playTime, rate: s.rateNow ? `+${shortNumber(s.rateNow)} pro Sekunde` : '', goal: { label: 'Große Maschine', have: stage, target: 6 } };
+  },
   'games/tag-und-tal/index.html': read => {
     const s = read('tagundtal_v1'), w = s?.worlds?.reduce((a, b) => !a || (b.at || 0) > (a.at || 0) ? b : a, null), tiles = s?.stats?.tiles || 0;
     if (!tiles) return null;

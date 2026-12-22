@@ -1106,6 +1106,14 @@ body {
 .game-menu-btn[data-look="tal"] svg { display: none; }
 .game-menu-btn[data-look="tal"]::before { content: ''; width: 32px; height: 32px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23ffd25e' d='M12 1.5999999999999996l4.33 2.5v5L12 11.6l-4.33-2.500v-5z'/><path fill='%238cc453' d='M6.8 10.8l4.33 2.5v5L6.8 20.8l-4.33-2.500v-5z'/><path fill='%2368cdc6' d='M17.2 10.8l4.33 2.5v5L17.2 20.8l-4.33-2.500v-5z'/></svg>") center / contain no-repeat; }
 
+/* Kesselwerk: oben rechts, Emaille mit Messingrand */
+.game-menu-btn[data-look="kesselwerk"] {
+  top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); bottom: auto; left: auto;
+  width: 54px; height: 54px; border: 1.5px solid #8a6a33; border-radius: 50%; background: linear-gradient(#19373d, #10262b); color: #f0bd58; box-shadow: 0 0 0 1.5px #0a1619, 0 4px 14px rgba(3,10,12,.45); transition: transform .12s;
+}
+.game-menu-btn[data-look="kesselwerk"]:hover { background: #24474e; }
+.game-menu-btn[data-look="kesselwerk"]:active { transform: scale(.94); }
+
 /* Spiele mit eigenem Schließen-Knopf (Easy Chess): kein schwebender Knopf.
    Er bleibt unsichtbar im Layout, damit Controller und Fernbedienung das Menü weiter daran aufklappen können */
 .game-menu-btn[data-look="eigen"] { visibility: hidden; pointer-events: none; }

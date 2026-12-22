@@ -253,3 +253,10 @@ test('Vorkommen und Bereiche liegen richtig', () => {
   for (const d of D.DEPOSITS) { const a = D.AREA[d.area]; assert.ok(d.x >= a.x && d.z >= a.z && d.x + d.w <= a.x + a.w && d.z + d.h <= a.z + a.h); }
   for (const a of D.AREAS) assert.ok(cell(a.x, a.z) >= 0 && cell(a.x + a.w - 1, a.z + a.h - 1) >= 0);
 });
+test('Bänder finden den Weg um Hindernisse', () => {
+  const s = rich(), m = s.build('ofen', 6, 8, 0).b;
+  const way = s.route([3, 8], [12, 8]); assert.ok(way); assert.deepEqual(way[0], [3, 8]); assert.deepEqual(way.at(-1), [12, 8]);
+  for (let i = 1; i < way.length; i++) assert.equal(Math.abs(way[i][0] - way[i - 1][0]) + Math.abs(way[i][1] - way[i - 1][1]), 1);
+  assert.ok(way.every(([x, z]) => s.at(x, z) !== m)); lay(s, way);
+  const into = s.route([3, 12], [6, 8]); assert.equal(s.at(...into.at(-1)), m); assert.equal(s.route([3, 8], [30, 8]), null);
+});

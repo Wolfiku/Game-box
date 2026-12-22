@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Kesselwerk: ein Kessel mit glühender Feuertür vor einem Messingrad, dahinter Regenblau -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3038"/><stop offset=".6" stop-color="#2b6670"/><stop offset="1" stop-color="#4d8a88"/></linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdf94"/><stop offset=".5" stop-color="#d99a3a"/><stop offset="1" stop-color="#8a5a1e"/></linearGradient>
+    <linearGradient id="copper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f3f22"/><stop offset=".35" stop-color="#ee9257"/><stop offset=".6" stop-color="#c96a38"/><stop offset="1" stop-color="#6d2b18"/></linearGradient>
+    <radialGradient id="fire" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fff2b0"/><stop offset=".45" stop-color="#ffb13d"/><stop offset="1" stop-color="#d9441f"/></radialGradient>
+    <radialGradient id="glow" cx="256" cy="352" r="210" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb54a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb54a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <g stroke="#a6d3cf" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"><path d="M70 60l-14 44M150 24l-12 38M392 40l-14 44M470 110l-14 44M40 210l-14 44M486 260l-12 38M440 200l-10 32"/></g>
+  <path d="M0 400V300h58v-92h40v92h40v-44h54v256H0zM512 400V286h-48v-70h-34v70h-62v226h144z" fill="#12333a"/>
+  <g fill="#ffd27a"><path d="M22 326h20v28H22zM76 326h20v28H76zM396 316h20v28h-20zM446 316h20v28h-20z"/></g>
+  <g transform="rotate(8 256 236)"><path d="M422.4 212.7L457.3 218.8L457.3 253.2L422.4 259.3L416.0 287.2L444.8 307.8L429.9 338.8L395.8 329.2L377.9 351.6L394.9 382.6L368.0 404.1L341.5 380.6L315.7 393.0L317.6 428.4L284.0 436.0L270.3 403.4L241.7 403.4L228.0 436.0L194.4 428.4L196.3 393.0L170.5 380.6L144.0 404.1L117.1 382.6L134.1 351.6L116.2 329.2L82.1 338.8L67.2 307.8L96.0 287.2L89.6 259.3L54.7 253.2L54.7 218.8L89.6 212.7L96.0 184.8L67.2 164.2L82.1 133.2L116.2 142.8L134.1 120.4L117.1 89.4L144.0 67.9L170.5 91.4L196.3 79.0L194.4 43.6L228.0 36.0L241.7 68.6L270.3 68.6L284.0 36.0L317.6 43.6L315.7 79.0L341.5 91.4L368.0 67.9L394.9 89.4L377.9 120.4L395.8 142.8L429.9 133.2L444.8 164.2L416.0 184.8Z" fill="url(#brass)" stroke="#5b3a12" stroke-width="7" stroke-linejoin="round"/></g>
+  <circle cx="256" cy="236" r="132" fill="#17383f" stroke="#5b3a12" stroke-width="7"/>
+  <rect x="286" y="62" width="50" height="96" rx="8" fill="#2a2f33"/><rect x="278" y="54" width="66" height="24" rx="8" fill="url(#brass)" stroke="#5b3a12" stroke-width="5"/>
+  <g fill="#f3efe2"><circle cx="318" cy="34" r="22" opacity=".95"/><circle cx="352" cy="14" r="26" opacity=".8"/><circle cx="396" cy="4" r="30" opacity=".55"/></g>
+  <path d="M136 250c0-76 50-124 120-124s120 48 120 124v176H136z" fill="url(#copper)" stroke="#3c170c" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M132 236h248v26H132z" fill="url(#brass)" stroke="#5b3a12" stroke-width="5"/>
+  <g fill="#ffe9ae"><circle cx="156" cy="249" r="6"/><circle cx="206" cy="249" r="6"/><circle cx="256" cy="249" r="6"/><circle cx="306" cy="249" r="6"/><circle cx="356" cy="249" r="6"/></g>
+  <circle cx="256" cy="186" r="38" fill="#f7ecd0" stroke="#8a5a1e" stroke-width="10"/><path d="M232 204a30 30 0 0 1 4-40" fill="none" stroke="#4f9a6d" stroke-width="8"/><path d="M276 208a30 30 0 0 0 9-30" fill="none" stroke="#d9442c" stroke-width="8"/><path d="M256 188l17-20" stroke="#2a1a08" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="256" cy="352" r="210" fill="url(#glow)"/>
+  <path d="M196 408v-62a60 60 0 0 1 120 0v62z" fill="url(#fire)" stroke="#2b1a12" stroke-width="16" stroke-linejoin="round"/><path d="M226 330v72M256 316v86M286 330v72" stroke="#2b1a12" stroke-width="11" stroke-linecap="round"/>
+  <path d="M96 424h320v88H96z" fill="#5a3320"/><path d="M96 424h320v18H96z" fill="url(#brass)"/><path d="M0 482h512v30H0z" fill="#2a1a12"/>
+</svg>

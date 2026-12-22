@@ -813,6 +813,22 @@ export class Sim {
     this.changed();
     return { ok: true, n: plan.list.length };
   }
+  // Weg um Hindernisse herum: kurz, mit wenigen Kurven, vorhandene Bänder nur zur Not
+  route(from, to) {
+    const goal = this.at(...to), block = b => b && !isBeltLike(b.t), hit = block(goal) ? goal : null, open = [[0, from[0], from[1], -1, null]], seen = new Map();
+    const free = (x, z) => { const a = D.areaAt(x, z); return a && this.s.areas.includes(a.id) && !block(this.at(x, z)); };
+    const x0 = Math.min(from[0], to[0]) - 8, x1 = Math.max(from[0], to[0]) + 8, z0 = Math.min(from[1], to[1]) - 8, z1 = Math.max(from[1], to[1]) + 8;
+    const guess = (x, z) => Math.abs(x - to[0]) + Math.abs(z - to[1]);
+    for (let n = 0; open.length && n < 4000; n++) {
+      let k = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[k][0]) k = i;
+      const cur = open[k]; open[k] = open[open.length - 1]; open.pop();
+      const [f, x, z, d] = cur, key = cell(x, z) * 5 + d + 1; if (seen.has(key)) continue; seen.set(key, 1);
+      if ((x === to[0] && z === to[1]) || (hit && this.at(x, z) === hit)) { const out = []; for (let c = cur; c; c = c[4]) out.push([c[1], c[2]]); return out.reverse(); }
+      const g = f - guess(x, z);
+      for (let e = 0; e < 4; e++) { const nx = x + DX[e], nz = z + DZ[e]; if (nx < x0 || nx > x1 || nz < z0 || nz > z1) continue; const o = this.at(nx, nz); if (!free(nx, nz) && !(hit && o === hit)) continue; open.push([g + 1 + (d >= 0 && e !== d ? 0.6 : 0) + (o && isBeltLike(o.t) ? 2.5 : 0) + guess(nx, nz), nx, nz, e, cur]); }
+    }
+    return null;
+  }
   planPipe(path) {
     const list = [];
     let error = '';
