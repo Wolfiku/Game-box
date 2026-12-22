@@ -724,6 +724,21 @@ export class Sim {
     if (def.only && area.id !== def.only) return `Passt nur in die ${D.AREA[def.only].name}`;
     return '';
   }
+  // Was der Platz bringt: gefördertes Gut, Dampf in Reichweite, Anfang und Ziel eines Greifarms
+  site(t, x, z, d, ignore = null) {
+    const def = D.defOf(t), n = def.size, o = {};
+    if (def.kind === 'miner') { const c = {}; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const g = D.depositAt(x + i, z + j)?.good; if (g) c[g] = (c[g] || 0) + 1; } o.good = Object.keys(c).sort((p, q) => c[q] - c[p])[0] || null; }
+    if (def.steam || def.kind === 'boiler' || def.kind === 'pump') {
+      o.steam = false;
+      for (let j = -1; j <= n && !o.steam; j++) for (let i = -1; i <= n; i++) {
+        const ex = i < 0 || i >= n, ez = j < 0 || j >= n; if (ex && ez) continue;
+        const b = this.at(x + i, z + j);
+        if (this.pipes.has(cell(x + i, z + j)) || (b && b !== ignore && (b.t === 'h_ventil' || b.def.steam || b.def.kind === 'boiler' || b.def.kind === 'pump'))) { o.steam = true; break; }
+      }
+    }
+    if (t === 'arm') { o.from = this.at(x - DX[d], z - DZ[d]) || null; o.to = this.at(x + DX[d], z + DZ[d]) || null; }
+    return o;
+  }
   record(op) { if (this.group) this.group.push(op); else { this.undoStack.push([op]); if (this.undoStack.length > 60) this.undoStack.shift(); } }
   grouped(fn) {
     if (this.group) return fn();

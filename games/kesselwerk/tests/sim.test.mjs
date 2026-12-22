@@ -287,3 +287,11 @@ test('Schräg gezogene Bänder werden zu einem Winkel, Versatz und Umwege bleibe
   s.s.money = 1e5; s.build('ofen', 9, 6); s.build('ofen', 6, 9);
   const q = s.smooth(stairs); for (const [x, z] of q.slice(1, -1)) assert.ok(!s.at(x, z), 'durch eine Maschine');
 });
+
+test('Bauvorschau kennt Vorkommen, Rohranschluss und die Enden des Greifarms', () => {
+  const s = newGame(4); s.s.money = 1e6;
+  assert.equal(s.site('schaufel', 3, 3, 0).good, 'kohle');
+  assert.equal(s.site('presse', 9, 9, 0).steam, false);
+  s.applyPipe(s.planPipe([[8, 9]])); assert.equal(s.site('presse', 9, 9, 0).steam, true); assert.equal(s.site('presse', 9, 10, 0).steam, false);
+  const o = s.build('ofen', 9, 9).b, a = s.site('arm', 11, 9, 1); assert.equal(a.from, o); assert.equal(a.to, null);
+});
