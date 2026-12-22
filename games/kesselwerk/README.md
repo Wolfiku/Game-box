@@ -58,6 +58,7 @@ node --test games/kesselwerk/tests/sim.test.mjs
 node games/kesselwerk/tests/balance.mjs --ende
 node games/kesselwerk/tests/balance.mjs --patent
 node games/kesselwerk/tests/last.mjs
+node games/kesselwerk/tests/zufall.mjs
 node games/kesselwerk/tests/bedienung.mjs maus
 node games/kesselwerk/tests/spiel.mjs hoch
 node games/kesselwerk/tests/andere-spiele.mjs
@@ -66,7 +67,8 @@ node games/kesselwerk/tests/andere-spiele.mjs
 - `sim.test.mjs`: Produktionsketten, Dampf, Offline-Ertrag, Patent, Speichern, Baupläne
 - `balance.mjs`: ein Bot spielt das echte Spiel bis zum ersten Patent, mit `--ende` bis zur Großen Maschine
 - `last.mjs`: 250 Maschinen und 2.000 Waren auf den Bändern
-- `bedienung.mjs`: `maus`, `tasten`, `pad`, `finger`, `momente`, `neben` im echten Browser ohne Backend
+- `zufall.mjs`: beschießt die Simulation mit zufälligen Befehlen und prüft Raster, Kasse und Speichern
+- `bedienung.mjs`: `maus`, `tasten`, `pad`, `finger`, `momente`, `neben`, `wild` im echten Browser ohne Backend
 - `spiel.mjs`: `hoch`, `quer`, `desktop`, kompletter Durchlauf aus der Game-Box mit Rust-Backend
 - `andere-spiele.mjs`: alle übrigen Spiele starten und schließen
 

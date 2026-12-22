@@ -1,6 +1,6 @@
 // ── Kesselwerk: Bedienung ────────────────────────────────────────────────────
 // Maus, Tastatur, Gamepad, zwei Finger und die großen Momente des Spiels im echten Browser, ohne Backend.
-//   node games/kesselwerk/tests/bedienung.mjs [maus|tasten|pad|finger|momente|neben] [Ordner für Bilder]
+//   node games/kesselwerk/tests/bedienung.mjs [maus|tasten|pad|finger|momente|neben|wild] [Ordner für Bilder]
 import { starte, browser } from './umgebung.mjs';
 import { newGame } from '../sim.js';
 import * as D from '../data.js';
@@ -46,7 +46,7 @@ try {
     await look(9, 8, 26); let a = await cam(); await T('touchStart', [150, 400], [250, 400]); for (let i = 1; i <= 8; i++) { await T('touchMove', [150 - i * 8, 400], [250 + i * 8, 400]); await wait(20); } await T('touchEnd'); let b = await cam(); assert.ok(b.dist < a.dist * 0.7); ok('zwei Finger zoomen');
     a = b; await T('touchStart', [150, 400], [250, 400]); for (let i = 1; i <= 8; i++) { const w = i * 0.1; await T('touchMove', [200 - Math.cos(w) * 50, 400 - Math.sin(w) * 50], [200 + Math.cos(w) * 50, 400 + Math.sin(w) * 50]); await wait(20); } await T('touchEnd'); b = await cam(); assert.ok(Math.abs(b.yaw - a.yaw) > 0.4); ok('zwei Finger drehen');
     a = b; await T('touchStart', [200, 400]); for (let i = 1; i <= 8; i++) { await T('touchMove', [200 + i * 10, 400 + i * 6]); await wait(16); } await T('touchEnd'); b = await cam(); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5); assert.deepEqual(await ev(() => [scrollX, scrollY, visualViewport.scale]), [0, 0, 1]); ok('ein Finger verschiebt, die Seite bleibt stehen');
-    await ev(() => { KW.input.vel = [0, 0]; KW.view.to.yaw = KW.view.cam.yaw = 0.5; }); const small = []; for (const p of ['bauen', 'forschung', 'auftraege', 'helfer', 'werk', 'bereiche', 'grand', 'patent', 'erfolge', 'woche', 'statistik', 'einstellungen', 'lager', 'plaene', 'dampf']) { await ev(p => { KW.ui.close(); KW.ui.open(p); }, p); await wait(60); small.push(...await ev(p => [...document.querySelectorAll('button,input')].filter(b => b.offsetParent).map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width && (r.height < 47.5 || r.width < 47.5)).map(([b, r]) => `${p}: ${b.dataset.do || b.className || b.type} ${r.width | 0}x${r.height | 0}`), p)); const wide = await ev(() => { const b = document.querySelector('#sheet .body'); return b.scrollWidth - b.clientWidth; }); if (wide > 1) small.push(p + ' läuft seitlich über: ' + wide); }
+    await ev(() => { KW.input.vel = [0, 0]; KW.view.to.yaw = KW.view.cam.yaw = 0.5; }); const small = []; for (const p of ['bauen', 'forschung', 'auftraege', 'helfer', 'werk', 'bereiche', 'grand', 'patent', 'rundgang', 'erfolge', 'woche', 'statistik', 'einstellungen', 'lager', 'plaene', 'dampf']) { await ev(p => { KW.ui.close(); KW.ui.open(p); }, p); await wait(60); small.push(...await ev(p => [...document.querySelectorAll('button,input')].filter(b => b.offsetParent).map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width && (r.height < 47.5 || r.width < 47.5)).map(([b, r]) => `${p}: ${b.dataset.do || b.className || b.type} ${r.width | 0}x${r.height | 0}`), p)); const wide = await ev(() => { const b = document.querySelector('#sheet .body'); return b.scrollWidth - b.clientWidth; }); if (wide > 1) small.push(p + ' läuft seitlich über: ' + wide); }
     assert.deepEqual([...new Set(small)], []); ok('alle Knöpfe mindestens 48 px, nichts läuft über');
   }
   if (teil === 'momente') {
@@ -62,6 +62,17 @@ try {
     await ev(() => { KW.setMode(null); KW.ui.close(); KW.act('modus', ['photo']); }); await wait(500); assert.ok(await ev(() => getComputedStyle(document.getElementById('dock')).opacity === '0' || getComputedStyle(document.getElementById('dock')).display === 'none' || document.getElementById('dock').getBoundingClientRect().top >= innerHeight - 2), 'Leiste sichtbar'); await shot('foto'); await page.keyboard.press('Escape'); await wait(200); assert.ok(await page.isVisible('#dock')); ok('Fotomodus blendet alles aus und wieder ein');
     const old = await ev(() => KW.sim.s.playTime); await ev(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(400); const t = await ev(() => KW.sim.s.tick); await wait(600); assert.equal(await ev(() => KW.sim.s.tick), t); assert.ok(await ev(() => JSON.parse(localStorage.kesselwerk_v1).savedAt) > Date.now() - 4000); await ev(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(900); assert.ok(await ev(() => KW.sim.s.tick) > t); ok('App-Wechsel pausiert und speichert, danach läuft es weiter');
     await page.goto(env.url + 'games/kesselwerk/index.html?debug'); await page.waitForFunction(() => window.KW?.ready, null, { timeout: 40000 }); await ev(() => KW.ui.open('debug')); await wait(300); assert.ok((await page.textContent('#sheet')).length > 40); await shot('debug'); ok('Debug-Fenster mit ?debug');
+  }
+  if (teil === 'wild') { // blind drauflos: Knöpfe, Halle, Tasten, Ziehen
+    let a = Number(process.env.WILD) || 1; const r = () => (a = (a * 16807) % 2147483647) / 2147483647, end = Date.now() + 38000, K = ['b', 'f', 'g', 'x', 'r', 'q', 'e', 'v', 'o', 'h', 'u', 'Escape', 'Enter', ' ', 'Tab', 'ArrowDown', 'ArrowLeft', 'w', 'd', 'Control+z']; let n = 0;
+    await ev(() => { KW.sim.s.money = 5e8; KW.sim.s.gears = 300; const R = KW.view.renderer || KW.view.gl, draw = R.render.bind(R); let i = 0; R.render = (...q) => { if (++i % 60 === 0) draw(...q); }; });
+    while (Date.now() < end) {
+      const k = r(); n++;
+      if (k < 0.5) await ev(q => { const l = [...document.querySelectorAll('[data-do]')].filter(e => !e.disabled && e.getClientRects().length && getComputedStyle(e).pointerEvents !== 'none'); l[Math.floor(q * l.length)]?.click(); }, r());
+      else if (k < 0.75) await page.mouse.click(r() * 1000, r() * 640); else if (k < 0.88) await page.keyboard.press(K[Math.floor(r() * K.length)]);
+      else { await page.mouse.move(r() * 1000, r() * 640); await page.mouse.down({ button: r() < 0.2 ? 'right' : 'left' }); await page.mouse.move(r() * 1000, r() * 640, { steps: 4 }); await page.mouse.up({ button: 'left' }); await page.mouse.up({ button: 'right' }); }
+    }
+    const e = await ev(() => { const S = KW.sim; return { geld: S.s.money, n: S.b.size, takt: S.s.tick }; }); await wait(700); assert.ok(Number.isFinite(e.geld) && e.geld >= 0); assert.ok(await ev(t => KW.sim.s.tick !== t, e.takt), 'Spiel steht'); await shot('ende'); ok(`${n} wilde Eingaben überstanden, ${e.n} Teile gebaut`);
   }
   assert.deepEqual(errors, []); ok('keine Fehler in der Konsole');
 } catch (e) { await shot('fehler'); console.log('FEHLER ', teil, e.message.slice(0, 700), errors.join('\n')); process.exitCode = 1; }

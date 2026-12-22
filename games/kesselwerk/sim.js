@@ -816,7 +816,21 @@ export class Sim {
     this.changed();
     return { b };
   }
+  // Ein Abriss lässt sich nur zurücknehmen, solange die Erstattung noch da ist
+  undoCost() {
+    let money = 0, gears = 0;
+    for (const o of this.undoStack.at(-1) || []) {
+      const b = o.op === 'add' ? this.get(o.id) : null;
+      if (b) { money -= b.paid; gears -= b.gp; }
+      if (o.op === 'del') { money += o.row.c || 0; gears += o.row.g || 0; }
+      if (o.op === 'pipe') money -= LOGISTICS.rohr.cost;
+      if (o.op === 'unpipe') money += LOGISTICS.rohr.cost;
+    }
+    return { money, gears };
+  }
   undo() {
+    const c = this.undoCost();
+    if (c.money > this.s.money + 1e-6 || c.gears > this.s.gears) return false;
     const g = this.undoStack.pop();
     if (!g) return false;
     for (const o of g.reverse()) {
@@ -852,7 +866,10 @@ export class Sim {
       const nextCell = cells[i + 1] || endsAt, d = nextCell ? dirTo(cells[i], nextCell) : i > 0 ? dirTo(cells[i - 1], cells[i]) : dir;
       const from = i > 0 ? dirTo(cells[i - 1], cells[i]) : -1;
       if (!a || !this.s.areas.includes(a.id)) { error = a ? `${a.name} ist noch geschlossen` : 'Außerhalb des Werks'; break; }
-      if (!old) { out.push({ x, z, d, t: 'band', op: 'add' }); continue; }
+      // Der Zug kreuzt sich selbst: gerade hinüber wird eine Kreuzung, sonst bleibt das erste Stück
+      const mine = out.find(o => o.x === x && o.z === z);
+      if (mine) { if (mine.t === 'band' && mine.op !== 'turn' && from === d && mine.from === mine.d && mine.d % 2 !== d % 2) { mine.t = 'kreuzung'; mine.d = 0; } continue; }
+      if (!old) { out.push({ x, z, d, from, t: 'band', op: 'add' }); continue; }
       if (solid(old)) { error = 'Hier steht schon etwas'; break; }
       const last = i === cells.length - 1;
       if (old.t !== 'band') { if (last && i > 0) break; continue; }
@@ -869,7 +886,7 @@ export class Sim {
       out.push({ x, z, d, t: 'band', op: 'turn', id: old.id });
     }
     let cost = 0;
-    for (const o of out) if (o.op === 'add') cost += LOGISTICS.band.cost; else if (o.op === 'swap') cost += this.cost(o.t) - LOGISTICS.band.cost;
+    for (const o of out) if (o.op === 'add') cost += this.cost(o.t); else if (o.op === 'swap') cost += this.cost(o.t) - LOGISTICS.band.cost;
     return { list: out, cost, error };
   }
   applyBelt(plan) {

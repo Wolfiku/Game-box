@@ -312,3 +312,11 @@ test('Verkaufsarm nimmt den wertvollsten Überschuss und lässt Benötigtes lieg
   assert.ok(s.s.depot.kupfer >= Math.min(100, s.cap * 0.4), 'Zutat verkauft'); assert.ok(s.s.earned > 1000);
   s.s.depot.kupferblech = 30; s.s.orders = [{ id: 1, who: 'konrad', g: 'kupferblech', n: 30, have: 0, say: 0, money: 1, fame: 1, gears: 0, until: 1e9 }]; s.run(30); assert.equal(s.s.depot.kupferblech, 30);
 });
+
+test('Zurücknehmen führt nie ins Minus, ein Bandzug darf sich selbst kreuzen', () => {
+  const s = rich(); s.build('ofen', 6, 6); const id = s.at(6, 6).id, paid = s.at(6, 6).paid; s.remove(id); s.s.money = paid - 1;
+  assert.equal(s.undo(), false); assert.equal(s.s.money, paid - 1); s.s.money = paid; assert.ok(s.undo()); assert.equal(s.s.money, 0); assert.ok(s.at(6, 6));
+  s.s.money = 1e5; const loop = [[2, 12], [3, 12], [4, 12], [5, 12], [6, 12], [6, 11], [6, 10], [5, 10], [4, 10], [4, 11], [4, 12], [4, 13], [4, 14]], p = s.planBelt(loop);
+  assert.ok(s.applyBelt(p).ok); assert.equal(s.at(4, 12).t, 'kreuzung'); assert.equal(s.at(4, 14).d, 2);
+  assert.ok(s.applyBelt(s.planBelt([[3, 11], [3, 12], [3, 13], [2, 13], [2, 12], [3, 12]])));
+});

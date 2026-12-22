@@ -212,7 +212,7 @@ class Game {
       case 'fertig': if (this.mode) { this.setMode(null); snd.play('klick'); } break;
       case 'drehen': if (this.mode?.type === 'build') { this.mode.d = (this.mode.d + 1) % 4; (this.lastDir ||= {})[this.mode.t] = this.mode.d; this.ghostCheck(); } else if (this.mode?.type === 'layout') { this.mode.k = (this.mode.k + 1) % 4; this.ghostCheck(); } snd.play('kurbel'); break;
       case 'setzen': this.place(); break;
-      case 'undo': if (S.undo()) { snd.play('weg'); this.buzz(12); this.ghostCheck(); } else snd.play('nein'); break;
+      case 'undo': if (S.undo()) { snd.play('weg'); this.buzz(12); this.ghostCheck(); } else { snd.play('nein'); if (S.undoStack.length) this.ui.toast('Die Erstattung ist schon ausgegeben'); } break;
       case 'hand': if (b) this.hand(b); break;
       case 'handauf': if (b && ok(S.upgradeHand(b.t))) { snd.play('hoch'); this.view.sparks(b.x + 1, 1.2, b.z + 1, 22, [1, 0.8, 0.35], 2.6); } break;
       case 'ausbauen': if (b && !S.upgrade(b.id)) snd.play('nein'); break;
