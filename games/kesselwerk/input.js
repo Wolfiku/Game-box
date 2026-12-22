@@ -24,7 +24,8 @@ export class Input {
     if (this.p.size > 2) return;
     const g = this.g, m = g.mode; q.kind = q.btn === 2 || q.btn === 1 ? 'turn' : 'pan';
     if (q.kind === 'pan' && m && m.type !== 'photo') { const h = g.view.ground(q.x, q.y); if (h) { if (m.type === 'build' || m.type === 'layout') { const w = m.type === 'build' ? g.sizeOf(m.t) : m.plan.w, d = m.type === 'build' ? w : m.plan.h; if (h.x > m.x - 0.9 && h.z > m.z - 0.9 && h.x < m.x + w + 0.9 && h.z < m.z + d + 0.9) { q.kind = 'ghost'; q.ox = h.x - m.x - w / 2; q.oz = h.z - m.z - d / 2; } } else { q.kind = 'draw'; g.drawStart(Math.floor(h.x), Math.floor(h.z)); } } }
-    if (!m && q.kind === 'pan') this.hold = setTimeout(() => { if (this.p.size === 1 && !q.moved) { q.moved = true; q.kind = 'none'; g.longPress(q.x, q.y); } }, HOLD);
+    // Langes Drücken zählt in kleinen Schritten. Ein Ruckler zählt nicht mit, sonst würde aus sofortigem Wischen ein Anheben
+    if (!m && q.kind === 'pan') { let held = 0, last = performance.now(); const step = () => { const t = performance.now(); held += Math.min(t - last, 160); last = t; if (this.p.size !== 1 || q.moved || !this.p.has(q.id)) return; if (held < HOLD) { this.hold = setTimeout(step, 50); return; } q.moved = true; q.kind = 'none'; g.longPress(q.x, q.y); }; this.hold = setTimeout(step, 50); }
   }
   span(a, b) { return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   move(e) {

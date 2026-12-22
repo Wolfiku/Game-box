@@ -931,7 +931,7 @@ mod tests {
         // Zuschauer sehen den Raum, spielen aber nicht mit und dürfen nichts ändern
         let stranger = db::create_account(&c, "eve", "x", 0, 1).unwrap().unwrap().id;
         assert!(room.has(a) && room.has(b) && !room.has(stranger));
-        assert!(matches!(room_resign(&mut c, stranger, &id, 16), Err(_)));
+        assert!(room_resign(&mut c, stranger, &id, 16).is_err());
     }
 
     #[test]
