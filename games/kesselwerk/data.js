@@ -84,6 +84,17 @@ export const GOODS = {
   huelle:      g('Ballonhülle', 13500, 'werft', 'ware', '#c4553f'),
   luftschiff:  g('Luftschiff', 900000, 'werft', 'ware', '#e6d5b0')
 };
+// Mehrzahl mit Gebinde, wo es hingehört: 40 Eimer Kohle, 12 Zahnräder
+const MANY = {
+  kohle: 'Eimer Kohle', kupfererz: 'Karren Kupfererz', holz: 'Stämme Holz', eisenerz: 'Karren Eisenerz', zinkerz: 'Karren Zinkerz',
+  quarzsand: 'Eimer Quarzsand', golderz: 'Karren Golderz', flachs: 'Ballen Flachs', koks: 'Eimer Koks', messing: 'Barren Messing',
+  stahl: 'Barren Stahl', glas: 'Scheiben Glas', gold: 'Barren Feingold', segeltuch: 'Bahnen Segeltuch', kupferblech: 'Kupferbleche',
+  draht: 'Rollen Kupferdraht', rohr: 'Kupferrohre', blech: 'Eisenbleche', ventil: 'Ventile', zahnrad: 'Zahnräder',
+  feder: 'Stahlfedern', linse: 'Linsen', zifferblatt: 'Zifferblätter', laterne: 'Gaslaternen', uhrwerk: 'Uhrwerke',
+  taschenuhr: 'Taschenuhren', fernrohr: 'Fernrohre', motor: 'Dampfmotoren', automat: 'Automaten', huelle: 'Ballonhüllen',
+  luftschiff: 'Luftschiffe'
+};
+export const many = (g, n = 2) => n === 1 ? GOODS[g].name : MANY[g] || GOODS[g].name;
 export const GOOD_IDS = Object.keys(GOODS);
 export const RARE = { roh: 'Rohstoff', stoff: 'Werkstoff', teil: 'Bauteil', ware: 'Ware' };
 

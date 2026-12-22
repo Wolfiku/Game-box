@@ -61,12 +61,12 @@ export const PERSON_IDS = Object.keys(PEOPLE);
 
 // Kleine Aufträge zwischendurch, {n} und {w} werden ersetzt
 export const SMALL = {
-  konrad: ['Für die Laternen am Hafen: {n} {w}.', 'Nichts Eiliges. {n} {w}, bevor es dunkel wird.', 'Die Leiter wackelt. {n} {w} helfen, frag nicht wie.'],
-  balthasar: ['Hochzeit am Samstag. Ich brauche {n} {w}.', 'Der Stammtisch hat gewettet, dass du {n} {w} nicht schaffst.', '{n} {w}, und das nächste Bier geht aufs Haus.'],
-  adelheid: ['Der Rat hat zugestimmt: {n} {w}.', 'Diskret bitte. {n} {w}, an den Hintereingang.', 'Für die Schule: {n} {w}.'],
-  elise: ['{n} {w}. Genau {n}.', 'Eine Kundin wartet auf {n} {w}.', 'Für eine Reparatur, die keine sein sollte: {n} {w}.'],
-  ignaz: ['Ich hatte eine Idee! {n} {w}, schnell!', '{n} {w}. Diesmal halte ich Abstand.', 'Wenn es klappt, bekommst du {n} {w} zurück.'],
-  ruth: ['Ich lege morgen ab. {n} {w} an Bord.', 'Ladung für das Tal: {n} {w}.', '{n} {w}. Der Wind steht gut.']
+  konrad: ['Für die Laternen am Hafen: {n} {w}.', 'Nichts Eiliges. {n} {w}, bevor es dunkel wird.', 'Die Leiter wackelt. {n} {w} helfen, frag nicht wie.', 'Der Nebel kommt früh dieses Jahr. {n} {w}, bitte.', '{n} {w} für die Lampen am Kai. Die Möwen haben die alten geholt.', 'Ich zähle jede Nacht 412 Lichter. Noch {n} {w}, dann werden es mehr.'],
+  balthasar: ['Hochzeit am Samstag. Ich brauche {n} {w}.', 'Der Stammtisch hat gewettet, dass du {n} {w} nicht schaffst.', '{n} {w}, und das nächste Bier geht aufs Haus.', 'Mein Zapfhahn singt. {n} {w}, dann hört er auf.', 'Der neue Ofen im Gastraum frisst Material: {n} {w}.', 'Zwölf Gäste, elf Stühle. {n} {w} lösen das.'],
+  adelheid: ['Der Rat hat zugestimmt: {n} {w}.', 'Diskret bitte. {n} {w}, an den Hintereingang.', 'Für die Schule: {n} {w}.', 'Vor der Wahl noch {n} {w}. Fragen Sie nicht, welche Wahl.', 'Die Brücke am Markt knarrt. {n} {w}, bevor es jemand schreibt.', 'Im Haushalt steht ein Posten für {n} {w}. Jetzt muss er stimmen.'],
+  elise: ['{n} {w}. Genau {n}.', 'Eine Kundin wartet auf {n} {w}.', 'Für eine Reparatur, die keine sein sollte: {n} {w}.', '{n} {w}. Ich habe nachgemessen, zweimal.', 'Mein Regal hat eine Lücke für {n} {w}.', 'Die Turmuhr geht vor. {n} {w}, dann geht sie richtig.'],
+  ignaz: ['Ich hatte eine Idee! {n} {w}, schnell!', '{n} {w}. Diesmal halte ich Abstand.', 'Leih mir {n} {w}. Wenn es klappt, bekommst du ein Patent auf den Knall.', 'Keine Sorge, der Rauch gehört so. {n} {w}!', 'Versuch Nummer 88. Dafür brauche ich {n} {w}.', 'Das Dach ist wieder dicht, jetzt brauche ich {n} {w}.'],
+  ruth: ['Ich lege morgen ab. {n} {w} an Bord.', 'Ladung für das Tal: {n} {w}.', '{n} {w}. Der Wind steht gut.', 'Gegenwind bis Freitag. Zeit genug für {n} {w}.', 'Mein Frachtraum ist halb leer. {n} {w} passen noch.', '{n} {w}, gut verzurrt. Letztes Mal ist etwas in einen See gefallen.']
 };
 
 export const INTRO = [

@@ -58,6 +58,6 @@ export function farGoal(sim) {
   const a = sim.nextArea(), p = D.RESEARCH[sim.s.pin];
   if (p) { const l = Object.entries(p.g).map(([g, n]) => Math.min(1, (sim.s.depot[g] || 0) / n)); l.push(Math.min(1, sim.s.money / sim.researchCost(sim.s.pin))); return { text: 'Vorgemerkt: ' + p.name, k: l.reduce((x, y) => x + y, 0) / l.length, open: 'forschung' }; }
   if (sim.s.grand.stage >= 6) return { text: 'Überdruck in der Großen Maschine', k: sum(sim).have / 100, open: 'grand' };
-  if (a) return { text: `${a.name} öffnen`, k: Math.min(1, sim.s.money / sim.areaCost(a.id)), open: 'bereiche' };
+  if (a && !nearGoal(sim).text.endsWith(a.name)) return { text: `${a.name} öffnen`, k: Math.min(1, sim.s.money / sim.areaCost(a.id)), open: 'bereiche' };
   return { text: `Große Maschine: ${D.GRAND_STAGES[sim.s.grand.stage].name}`, k: sum(sim).have / 100, open: 'grand' };
 }
