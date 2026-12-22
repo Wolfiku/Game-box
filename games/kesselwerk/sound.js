@@ -14,8 +14,8 @@ export class Sound {
   }
   build() {
     const c = this.ctx, N = (g, to) => { const n = c.createGain(); n.gain.value = g; n.connect(to); return n; };
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(c.destination);
-    this.master = N(0.9, comp); this.fx = N(0.7, this.master); this.mus = N(0.4, this.master); this.beat = N(0.55, this.fx);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = 0.003; comp.release.value = 0.16; this.out = N(0.92, c.destination); comp.connect(this.out);
+    this.master = N(3.1, comp); this.fx = N(0.7, this.master); this.mus = N(0.4, this.master); this.beat = N(0.55, this.fx);
     // Halle: kurzer, dunkler Nachhall
     const len = c.sampleRate * 1.9, ir = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let lp = 0; for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.38 * i / len); d[i] = lp * (1 - i / len) ** 2.6; } }
     this.rev = c.createConvolver(); this.rev.buffer = ir; N(0.5, this.master); const rg = N(0.55, this.master); this.rev.connect(rg); this.beat.connect(N(0.25, this.rev)); this.mus.connect(N(0.6, this.rev));
@@ -25,7 +25,7 @@ export class Sound {
     this.rain = loop('bandpass', 2600, 0.4); this.hum = loop('lowpass', 150, 1.2);
     this.volume(); this.next = c.currentTime + 0.1;
   }
-  volume() { if (!this.ctx) return; const q = this.g.set, t = this.ctx.currentTime; this.fx.gain.setTargetAtTime(q.ton * 0.9, t, 0.05); this.mus.gain.setTargetAtTime(q.musik * 0.55, t, 0.05); }
+  volume() { if (!this.ctx) return; const q = this.g.set, t = this.ctx.currentTime; this.fx.gain.setTargetAtTime(q.ton * 0.9, t, 0.05); this.mus.gain.setTargetAtTime(q.musik * 0.5, t, 0.05); }
   pause() { this.ctx?.state === 'running' && this.ctx.suspend().catch(() => {}); }
   env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   tone(f, t, { type = 'sine', a = 0.004, d = 0.2, v = 0.2, to = null, slide = 0 } = {}) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); this.env(g, t, a, v, d); o.connect(g).connect(to || this.fx); o.start(t); o.stop(t + a + d + 0.03); }
@@ -54,7 +54,7 @@ export class Sound {
     if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, v = this.g.view, S = this.g.sim;
     if (this.next < t - 0.5) this.next = t + 0.05;
     if ((this.k = (this.k || 0) + 1) % 30 === 0) { const run = {}; for (const b of S.machines) if (b.state === 0 && b.vr > 0) run[b.t] = (run[b.t] || 0) + 1; this.run = run; const near = Math.min(1, 14 / v.cam.dist), n = Object.values(run).reduce((a, b) => a + b, 0); this.near = near; this.rain.gain.setTargetAtTime(v.world.rain * 0.035 * (1.3 - near * 0.5), t, 1); this.hum.gain.setTargetAtTime(Math.min(0.5, n * 0.02) * (0.4 + near * 0.6), t, 0.8); }
-    while (this.next < t + 0.16) { this.pulse(this.step++, this.next); this.next += STEP; }
+    while (this.next < t + 0.22) { this.pulse(this.step++, this.next); this.next += STEP; }
   }
   pulse(i, t) {
     const r = this.run || {}, s = i % 16, B = this.beat, L = (n, m) => Math.min(1, Math.sqrt((n || 0) / m)) * (0.45 + 0.55 * (this.near || 0.5)), jit = () => (Math.random() - 0.5) * 0.006;
