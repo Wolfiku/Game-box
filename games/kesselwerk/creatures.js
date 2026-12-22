@@ -30,7 +30,7 @@ export const FOLK = ['mensch_1', 'mensch_2', 'mensch_3', 'mensch_4', 'mensch_5']
 
 // Wer im Werk unterwegs ist. Läuft nur in der Darstellung, die Simulation weiß nichts davon
 export class Crowd {
-  constructor(sim) { this.sim = sim; this.list = []; this.street = []; for (let i = 0; i < 12; i++) this.street.push({ x: -16 + Math.random() * 76, z: [-5.6, -7.2, -8.8][i % 3] - Math.random() * 0.8, d: i % 2 ? 1 : -1, v: 0.55 + Math.random() * 0.35, k: [2, 3, 1, 4][i % 4], p: Math.random() * 6 }); }
+  constructor(sim) { this.sim = sim; this.list = []; this.street = []; for (let i = 0; i < 12; i++) this.street.push({ x: -16 + Math.random() * 76, z: [-4.6, -5.4, -6.1][i % 3] - Math.random() * 0.3, d: i % 2 ? 1 : -1, v: 0.55 + Math.random() * 0.35, k: [2, 3, 1, 4][i % 4], p: Math.random() * 6 }); }
   free(x, z) { const S = this.sim, a = S.areaOf(x, z); return a && !S.at(x, z); }
   spawn() { for (let i = 0; i < 30; i++) { const a = this.sim.openAreas(), q = a[Math.floor(Math.random() * a.length)], x = q.x + 1 + Math.floor(Math.random() * (q.w - 2)), z = q.z + 1 + Math.floor(Math.random() * (q.h - 2)); if (this.free(x, z)) return { x, z, tx: x, tz: z, e: 1, d: Math.floor(Math.random() * 4), r: 0, wait: Math.random() * 3, v: 0.75 + Math.random() * 0.3, k: q.id === 'mine' ? 4 : [0, 0, 4, 1][Math.floor(Math.random() * 4)], p: Math.random() * 6 }; } return null; }
   step(q, dt) {
