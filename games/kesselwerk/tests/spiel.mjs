@@ -6,7 +6,7 @@ import { starte, browser } from './umgebung.mjs';
 import assert from 'node:assert/strict';
 
 const [,, geraet = 'hoch', out] = process.argv;
-const GERAETE = { hoch: { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 851, height: 393 }, hasTouch: true, isMobile: true }, desktop: { viewport: { width: 1366, height: 800 } } };
+const GERAETE = { hoch: { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true }, quer: { viewport: { width: 851, height: 393 }, hasTouch: true, isMobile: true }, desktop: { viewport: { width: 1120, height: 640 } } };
 const PATH = 'games/kesselwerk/index.html', touch = geraet !== 'desktop';
 const env = await starte(), br = await browser(), errors = [];
 const ok = m => console.log('ok     ', geraet + ':', m);
@@ -52,5 +52,5 @@ try {
   const { page: p2 } = await box('Kessel' + geraet, false); await p2.waitForFunction(() => localStorage.kesselwerk_v1, null, { timeout: 8000 }); assert.equal((await save(p2)).buildings.length, s.buildings.length); ok('zweites Gerät bekommt den Stand vom Rust-Backend');
   const boards = await p2.evaluate(() => Core.boards('kesselwerk').then(b => JSON.stringify(b)).catch(e => 'Fehler ' + e)); assert.ok(boards.includes('Umsatz') && boards.includes('Kessel' + geraet), boards); ok('Rangliste führt den Umsatz');
   assert.deepEqual(errors, []); assert.ok(!/error|panic|warn/i.test(env.log()), env.log()); ok('keine Fehler in Konsole und Backend-Log');
-} catch (e) { console.log('FEHLER ', geraet, e.message, errors.join('\n')); process.exitCode = 1; }
+} catch (e) { if (out) for (const c of br.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${out}/${geraet}-fehler.png` }).catch(() => {}); console.log('FEHLER ', geraet, e.message, errors.join('\n')); process.exitCode = 1; }
 await br.close(); await env.ende(); process.exit(process.exitCode || 0);

@@ -42,10 +42,10 @@ void main(){
   if (lv < lo - .5 || lv > hi + .5) p = vec3(0., -900., 0.);
   vL = p; vS = aAnim.y;
   float c = cos(iPos.w), s = sin(iPos.w);
-  if (iTint.w > 1.5) p.y = min(p.y, iTint.w - 2.); // Wände werden aufgeschnitten
+  bool cut = iTint.w > 1.5 && p.y > iTint.w - 1.98; if (cut) p.y = iTint.w - 2.; // Wände werden aufgeschnitten
   p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z) + iPos.xyz;
   vN = vec3(c*n.x + s*n.z, n.y, -s*n.x + c*n.z);
-  vW = p; vC = aCol; vM = aMat; vD = iData; vT = iTint;
+  vW = p; vC = aCol; vM = aMat; vD = iData; vT = iTint; if (cut) { vC.rgb = vec3(.36, .27, .22); vM = vec4(0., .9, 0., 1.); }
   #ifdef LOCAL
     vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vN = mat3(modelMatrix) * vN;
   #endif
@@ -162,7 +162,7 @@ void main(){
   #endif
   vec3 c = lit(b, me, ro, vC.a, N, vec3(0.));
   #ifdef WATER
-    vec3 rv = reflect(normalize(vW - cameraPosition), N); c = c * .4 + min(envi(rv, .02), vec3(.5)) * vec3(.42, .6, .66) * (.16 + .84 * pow(1. - max(0., rv.y), 3.)) + texture2D(uLight, (vW.xz + N.xz * 14. - uLightMap.xy) * uLightMap.zw).rgb * uLamp * .5;
+    vec3 rv = reflect(normalize(vW - cameraPosition), N); c = c * .4 + min(envi(rv, .02), vec3(.5)) * vec3(.42, .6, .66) * (.16 + .84 * pow(1. - max(0., rv.y), 3.)) + min(texture2D(uLight, (vW.xz + N.xz * 14. - uLightMap.xy) * uLightMap.zw).rgb, vec3(.6)) * uLamp * .3 * smoothstep(48., 44., vW.z);
   #endif
   #ifdef STREET
     c += envi(reflect(normalize(vW - cameraPosition), N), .05) * pud * .35;

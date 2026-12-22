@@ -177,9 +177,9 @@ export const LOGISTICS = {
   rohr:    { name: 'Rohrleitung', cat: 'dampf', size: 1, cost: 3, layer: 'rohr', text: 'Führt Wasser und Dampf. Liegt unter den Bändern und verbindet alles, was sie berührt.' },
   weiche:  { name: 'Weiche', cat: 'logistik', size: 1, cost: 40, need: 'f1', text: 'Verteilt Waren reihum. Mit Filter geht eine Ware geradeaus, der Rest zur Seite.' },
   kreuzung: { name: 'Kreuzung', cat: 'logistik', size: 1, cost: 8, text: 'Zwei Bänder kreuzen sich. Entsteht von selbst, wenn du ein Band quer über ein anderes ziehst.' },
-  arm:     { name: 'Greifarm', cat: 'logistik', size: 1, cost: 60, grow: 1.02, need: 'f2', text: 'Hebt Waren von hinten nach vorne. Nimmt aus Lagern nur, was vorne gebraucht wird.' },
+  arm:     { name: 'Greifarm', cat: 'logistik', size: 1, cost: 60, grow: 1.02, need: 'f2', text: 'Hebt Waren von hinten nach vorne. Greift mehr auf einmal, je besser die Maschine daneben ausgebaut ist.' },
   lager:   { name: 'Lager', cat: 'logistik', size: 2, cost: 600, grow: 1.35, need: 'f3', text: 'Lagert Waren ein. Alle Lager teilen sich per Rohrpost einen Bestand.' },
-  rampe:   { name: 'Laderampe', cat: 'logistik', size: 2, cost: 250, grow: 1.6, text: 'Verkauft alles, was ankommt, sofort an die Stadt.' }
+  rampe:   { name: 'Laderampe', cat: 'logistik', size: 2, cost: 250, grow: 1.6, text: 'Verkauft, was ankommt, sofort an die Stadt. Jedes dritte Stück wandert in den Lagerbestand, bis dort 60 liegen.' }
 };
 // Feste Arbeitsplätze in der Alten Halle
 export const HAND = {
@@ -203,8 +203,11 @@ export const LOGI_LEVELS = { lager: 5, arm: 1, rampe: 1 };
 export const LAGER_CAP = [0, 150, 400, 1000, 2500, 6000];
 export const BASE_CAP = 100;            // Platz je Ware ohne ein einziges Lager
 
+export const RAMP = { every: 3, upTo: 60 }; // die Laderampe legt jedes dritte Stück zurück, bis so viel da ist
+
 export const BELT_SPEED = [1.6, 2.8, 4.5];   // Felder pro Sekunde
 export const ARM_TIME = 1.5;            // Sekunden für einen Hub
+export const ARM_STACK = [4, 2, 3, 5, 8, 12]; // so viel greift ein Arm auf einmal: ohne Maschine, dann je Stufe der Maschine daneben
 export const IN_CAP = 3;                // so viele Rezepte im Voraus nimmt eine Maschine an
 
 // ── Handarbeit ───────────────────────────────────────────────────────────────
@@ -280,7 +283,7 @@ export const RESEARCH = {
 
   f1: n('Weiche', 'Teilt Bänder auf und filtert Waren.', 150, { kohle: 40 }, { unlock: 'weiche' }),
   f2: n('Greifarm', 'Hebt Waren von einer Maschine zur nächsten.', 700, { kupferblech: 15 }, { unlock: 'arm' }),
-  f3: n('Lager mit Rohrpost', 'Alle Lager teilen sich einen Bestand.', 1800, { rohr: 8, kupferblech: 25 }, { unlock: 'lager' }),
+  f3: n('Lager mit Rohrpost', 'Alle Lager teilen sich einen Bestand.', 1800, { kupfer: 20, kupferblech: 20 }, { unlock: 'lager' }),
   f4: n('Gummierte Bänder', 'Förderbänder laufen deutlich schneller.', 15000, { bretter: 40, draht: 60 }, { belt: 1 }, { a: 'mine' }),
   f5: n('Handelskontor', 'Alle Waren bringen 15 % mehr.', 38000, { blech: 60, bretter: 50 }, { sell: 1.15 }, { a: 'mine' }),
   f6: n('Flinke Arme', 'Greifarme arbeiten doppelt so schnell.', 160000, { laterne: 20, bolzen: 100 }, { arm: 2 }, { a: 'guss' }),

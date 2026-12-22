@@ -104,7 +104,7 @@ class Game {
       case 'demand': if (S.s.tut >= 5) U.toast(`${D.GOODS[e.good].name} ist gefragt: doppelter Preis`, goodSvg(e.good)); break;
       case 'firstGood': if (S.s.tut >= 5 || e.good === 'kupfer') U.toast(`<b>Zum ersten Mal: ${D.GOODS[e.good].name}</b>${fmt(S.price(e.good))} Taler pro Stück`, goodSvg(e.good)); break;
       case 'airship': v.world.flight = { t: 0, x: e.b.x + 2.5, z: e.b.z + 2.5 }; snd.play('gross'); break;
-      case 'grand': snd.play('gross'); v.shake = 0.35; v.focus(D.GRAND.x + 6, D.GRAND.z + 6, 24); U.close(); if (e.stage >= 6) setTimeout(() => U.finale(), 2600); else U.toast(`<b>${D.GRAND_STAGES[e.stage - 1].name} steht</b>${D.GRAND_STAGES[e.stage - 1].text}`, icon('krone', 'gold'), 7000); break;
+      case 'grand': snd.play('gross'); v.shake = 0.35; v.focus(D.GRAND.x + 6, D.GRAND.z + 3, 34); U.close(); if (e.stage >= 6) setTimeout(() => U.finale(), 2600); else U.toast(`<b>${D.GRAND_STAGES[e.stage - 1].name} steht</b>${D.GRAND_STAGES[e.stage - 1].text}`, icon('krone', 'gold'), 7000); break;
       case 'overdrive': snd.play('gross'); v.shake = 0.3; U.toast(`<b>Überdruck ${e.n}</b>Alle Waren bringen ${e.n * 10} % mehr`, icon('krone', 'gold')); break;
       case 'prestige': snd.play('gross'); U.close(); U.toast(`<b>${e.n} ${e.n === 1 ? 'Patent' : 'Patente'} angemeldet</b>Setz sie unter Werk, Neues Patent ein`, icon('patent', 'gold'), 7000); v.focus(11, 5.5, 18); this.shown = S.s.money; break;
     }
@@ -204,7 +204,7 @@ class Game {
     switch (a) {
       case 'fenster': if (this.mode) this.setMode(null); if (U.panel?.name === arg[0]) { U.close(); break; } this.select(null); U.open(arg[0]); snd.play('klick'); break;
       case 'zu': U.close(); snd.play('klick'); break;
-      case 'reiter': U.tab[arg[0]] = arg[1]; snd.play('klick'); U.sheet.querySelector('.body').scrollTop = 0; break;
+      case 'reiter': U.tab[arg[0]] = arg[1]; snd.play('klick'); U.sheet.querySelector('.body').scrollTop = 0; U.refresh(); U.toOpen(); break;
       case 'ziel': { const g = U.hud && S.s.tut < TUTORIAL.length ? null : U.goalOpen = !U.goalOpen; snd.play('klick'); break; }
       case 'baue': this.startBuild(arg[0]); snd.play('klick'); break;
       case 'gesperrt': { const d = D.defOf(arg[0]); if (d.area && !S.s.areas.includes(d.area)) { U.open('bereiche'); } else { U.tab.forschung = d.need[0]; U.open('forschung'); } snd.play('klick'); break; }
@@ -218,6 +218,7 @@ class Game {
       case 'ausbauen': if (b && !S.upgrade(b.id)) snd.play('nein'); break;
       case 'kurbeln': if (b && S.crank(b.id)) { snd.play('kurbel'); b.vp += 0.12; this.buzz(8); } break;
       case 'schalten': if (b) { S.toggle(b.id); snd.play('klick'); } break;
+      case 'zurueck': if (b) { b.keep = !b.keep; snd.play('klick'); } break;
       case 'verschieben': if (b) this.moveStart(b); break;
       case 'drehen1': if (b) { S.rotate(b.id); snd.play('kurbel'); } break;
       case 'abriss1': if (b) { S.remove(b.id); U.close(); U.toast(`${b.def.name} abgebaut, alles erstattet`, icon('zurueck'), 2200); } break;
@@ -231,7 +232,7 @@ class Game {
       case 'geschichte': { const r = S.deliverStory(arg[0]); if (r?.done) { const plan = r.reward.got; U.ask(`<div class="flex">${U.constructor.face(arg[0])}<h1 class="grow" style="margin:0;font-size:22px">${PEOPLE[arg[0]].name}</h1></div><p class="quote">${r.text}</p>${U.reward(r.reward)}${plan ? `<p class="gold mt">Bauplan erhalten: ${D.HELPERS[plan].name}</p>` : ''}<div class="mt"><button class="btn go wide" data-do="tafelzu"><span>Gern geschehen</span></button></div>`); } else snd.play('klick'); break; }
       case 'helferbau': S.buildHelper(arg[0]); break;
       case 'oeffne': S.openArea(arg[0]); break;
-      case 'gehe': { const q = arg[0] === 'grand' ? { x: D.GRAND.x, z: D.GRAND.z, w: 12, h: 12 } : D.AREA[arg[0]]; U.close(); this.view.focus(q.x + q.w / 2, q.z + q.h / 2, 26); break; }
+      case 'gehe': { const q = arg[0] === 'grand' ? { x: D.GRAND.x, z: D.GRAND.z - 3, w: 12, h: 12 } : D.AREA[arg[0]]; U.close(); this.view.focus(q.x + q.w / 2, q.z + q.h / 2, arg[0] === 'grand' ? 36 : 26); break; }
       case 'grandliefern': { const r = S.deliverGrand(); if (r?.moved) snd.play('bauen'); break; }
       case 'patentfrage': { const n = S.patentGain(); if (n) U.ask(`<h1>Patent anmelden?</h1><p>Du bekommst <b class="gold">${n} ${n === 1 ? 'Patent' : 'Patente'}</b> und dauerhaft ${n * 3} % höhere Preise. Das Werk beginnt danach von vorn. Helfer, Geschichten, Baupläne und die Große Maschine bleiben.</p><div class="flex mt"><button class="btn grow" data-do="tafelzu"><span>Noch nicht</span></button><button class="btn go grow" data-do="patentja"><span>Anmelden</span></button></div>`); break; }
       case 'patentja': U.shut(); this.view.sel = null; S.prestige(); this.save(); break;

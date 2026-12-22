@@ -103,3 +103,9 @@ input.txt { font:600 16px system-ui; color:var(--text); background:#0a181b; bord
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01s !important; animation-iteration-count:1 !important; } }
 .flex > .meter { flex:1; margin-top:0; }
 .card.build { display:flex; flex-direction:column; justify-content:flex-start; } .card.build .pic { flex:none; width:100%; overflow:hidden; } .card.build .price { display:block; }
+.card.build::after { content:''; position:absolute; inset:0; border-radius:14px; box-shadow:inset 0 0 0 1.5px rgba(138,106,51,.55); pointer-events:none; }
+.card .grow > small { display:block; } .menu button { gap:9px; padding:8px 10px; font-size:14px; overflow-wrap:anywhere; hyphens:auto; }
+@media (max-width:480px) and (orientation:portrait) { .cash { padding-right:11px; gap:7px; } .chip { padding:0 9px; } .chip .pc { display:none; } .goal .far > span:first-child { max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
+@media (orientation:portrait) and (max-width:899px) { .open .goal { display:none; } }
+/* Seitliches Fenster: oben rechts sitzt der Knopf der Game-Box, das Kreuz rückt daneben */
+@media (orientation:landscape), (min-width:900px) { #sheet .head { padding-right:76px; } }

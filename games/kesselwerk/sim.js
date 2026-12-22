@@ -85,7 +85,7 @@ export class Sim {
     if (b.prog) o.p = round(b.prog);
     if (b.busy) o.y = 1;
     if (b.P) o.P = round(b.P);
-    if (b.c >= 0) o.a = b.c;
+    if (b.c >= 0) { o.a = b.c; o.q = b.n; }
     if (b.items?.length) o.b = b.items.map(i => [i.k, round(i.p, 100), i.f]);
     return o;
   }
@@ -95,7 +95,7 @@ export class Sim {
     b.l = o.l || 1; b.paid = o.c || 0; b.gp = o.g || 0; b.r = o.r || b.r; b.flt = o.f || null; b.h = o.h || null; b.off = !!o.s; b.keep = !o.o;
     if (o.n) b.inv = { ...o.n };
     b.out = o.u || 0; b.og = o.v || null; b.prog = o.p || 0; b.busy = !!o.y; b.P = o.P || 0;
-    if (o.a !== undefined) b.c = o.a;
+    if (o.a !== undefined) { b.c = o.a; b.n = o.q || 1; }
     if (o.b) b.items = o.b.map(([k, p, f]) => ({ k, p, f, m: 0, o: -1 }));
     return b;
   }
@@ -105,7 +105,7 @@ export class Sim {
     if (def.recipes) b.r = def.recipes[0];
     if (def.picks) b.r = def.picks[0];
     if (t === 'band' || t === 'weiche' || t === 'kreuzung') { b.items = []; b.w = [-9, -9, -9, -9]; b.lf = -1; b.turn = 0; }
-    if (t === 'arm') { b.c = -1; b.prog = 0; }
+    if (t === 'arm') { b.c = -1; b.prog = 0; b.n = 0; }
     return b;
   }
   insert(b) {
@@ -331,7 +331,8 @@ export class Sim {
       default:
         if (!isMachine(b.t)) return false;
         if (b.def.kind === 'boiler') return good === 'kohle' && (b.inv.kohle || 0) < 8 * D.LEVEL_SPEED[b.l] ** 0.8;
-        return b.def.kind === 'maker' && b.rec && good in b.rec.in && (b.inv[good] || 0) < this.inCap(b, good);
+        // Fehlt etwas anderes, geht Überzähliges weiter in den Bestand. So verstopft kein gemischtes Band
+        return b.def.kind === 'maker' && b.rec && good in b.rec.in && ((b.inv[good] || 0) < this.inCap(b, good) || (from !== 'arm' && b.state === MISSING && b.miss !== good));
     }
   }
   inCap(b, good) { return b.rec.in[good] * Math.max(D.IN_CAP, Math.ceil(b.spd / b.rec.t * 2) + 1); }
@@ -340,8 +341,12 @@ export class Sim {
       case 'band': b.items.push({ k: GOOD_INDEX[good], p, f: md, m: 0, o: -1 }); b.lf = md; b.w[md] = -9; break;
       case 'weiche': case 'kreuzung': b.items.push({ k: GOOD_INDEX[good], p, f: md, m: 0, o: -1 }); break;
       case 'lager': this.store(good, 1, b); break;
-      case 'rampe': this.sell(good, 1, true, b); break;
-      default: b.inv[good] = (b.inv[good] || 0) + 1;
+      case 'rampe':
+        // Jedes dritte Stück wandert in den Bestand, solange dort wenig liegt. Sonst käme man vor dem ersten Lager an nichts heran
+        if (b.keep && (this.s.depot[good] || 0) < D.RAMP.upTo && (b.turn = (b.turn || 0) + 1) % D.RAMP.every === 0) { this.store(good, 1); this.flowNow[good] = (this.flowNow[good] || 0) + 1; } else this.sell(good, 1, true, b);
+        break;
+      default:
+        if (b.rec && (b.inv[good] || 0) >= this.inCap(b, good)) this.store(good, 1, b); else b.inv[good] = (b.inv[good] || 0) + 1;
     }
   }
   store(good, n, lager = null) {
@@ -440,22 +445,37 @@ export class Sim {
       if (b.prog > 0) { b.prog += step; if (b.prog >= 1) b.prog = 0; return; }
       const good = this.armPick(b, src, dst);
       if (!good) { b.state = IDLE; return; }
-      b.c = GOOD_INDEX[good]; b.prog = step; b.got = this.s.tick;
+      b.c = GOOD_INDEX[good]; b.prog = step; b.got = this.s.tick; b.n = 1;
+      // Je weiter die Maschine ausgebaut ist, desto mehr greift der Arm auf einmal
+      const most = this.armStack(src, dst), room = isMachine(dst.t) && dst.rec ? this.inCap(dst, good) - (dst.inv[good] || 0) : most;
+      while (b.n < Math.min(most, room) && this.armPick(b, src, dst, good)) b.n++;
     } else if (b.prog < 0.5) b.prog = Math.min(0.5, b.prog + step);
     else {
       const good = GOOD_IDS[b.c];
-      if (dst && dst.t !== 'arm' && this.can(dst, good, b.d)) { this.give(dst, good, b.d, dst.t === 'band' ? 0.3 : 0); if (dst.t === 'band') this.sortLast(dst); b.c = -1; b.prog += step; } else b.state = FULL;
+      while (b.n > 0 && dst && dst.t !== 'arm' && this.can(dst, good, b.d)) {
+        if (dst.t === 'rampe' && src?.t === 'lager') this.sell(good, 1, true, dst); else this.give(dst, good, b.d, dst.t === 'band' ? 0.3 : 0);
+        if (dst.t === 'band') this.sortLast(dst);
+        b.n--;
+      }
+      if (b.n > 0) b.state = FULL; else { b.c = -1; b.prog += step; }
     }
   }
+  armStack(src, dst) {
+    if (isBeltLike(src.t) || isBeltLike(dst.t)) return 1;
+    return D.ARM_STACK[Math.max(isMachine(src.t) ? src.l : 0, isMachine(dst.t) ? dst.l : 0)];
+  }
+  // Vorgemerkte Forschung: Ihre Waren bleiben im Bestand liegen
+  reserve(g) { return this.s.pin && D.RESEARCH[this.s.pin]?.g[g] || 0; }
+  pin(id) { this.s.pin = this.s.pin === id || this.has(id) ? null : id; }
   sortLast(b) { b.items.sort((p, q) => q.p - p.p); }
-  armPick(b, src, dst) {
+  armPick(b, src, dst, only = null) {
     if (!src || !dst || dst.t === 'arm' || src.t === 'arm') return null;
-    const ok = good => (!b.flt || b.flt === good) && this.can(dst, good, b.d);
+    const ok = good => (!only || only === good) && (!b.flt || b.flt === good) && this.can(dst, good, b.d, 'arm');
     if (src.t === 'lager') {
       // Aus dem Lager nur, was gebraucht wird. Für Bänder und Rampen muss ein Filter sagen, was
       let list = b.flt ? [b.flt] : [];
       if (!b.flt && isMachine(dst.t)) list = dst.def.kind === 'boiler' ? ['kohle'] : dst.rec ? Object.keys(dst.rec.in).sort((p, q) => (dst.inv[p] || 0) / dst.rec.in[p] - (dst.inv[q] || 0) / dst.rec.in[q]) : [];
-      for (const g of list) if ((this.s.depot[g] || 0) >= 1 && ok(g)) { this.s.depot[g]--; this.flowNow[g] = (this.flowNow[g] || 0) - 1; return g; }
+      for (const g of list) if ((this.s.depot[g] || 0) >= 1 + this.reserve(g) && ok(g)) { this.s.depot[g]--; this.flowNow[g] = (this.flowNow[g] || 0) - 1; return g; }
       return null;
     }
     if (isMachine(src.t)) { if (src.out >= 1 && src.og && ok(src.og)) { src.out--; return src.og; } return null; }
@@ -917,7 +937,7 @@ export class Sim {
     if (this.researchState(id) !== 'ready') return false;
     this.s.money -= this.researchCost(id);
     for (const [g, n] of Object.entries(D.RESEARCH[id].g)) this.take(g, n);
-    this.s.research.push(id);
+    this.s.research.push(id); if (this.s.pin === id) this.s.pin = null;
     this.changed();
     this.emit('research', { id });
     return true;
