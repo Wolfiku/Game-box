@@ -282,7 +282,7 @@ export class View {
   setTier(name) {
     this.tier = name;
     const t = (this.T = TIERS[name]);
-    setQuality({ shadows: t.shadows, hdr: t.bloom });
+    setQuality({ shadows: t.shadows, hdr: t.bloom, fine: name !== 'spar' });
     for (const m of [this.sprites.mat, skyMat]) {
       if (t.bloom) m.defines.HDR = 1;
       else delete m.defines.HDR;

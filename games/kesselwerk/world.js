@@ -575,7 +575,7 @@ HOUSES.forEach(([wall, roof], i) => {
       fl = 2 + Math.floor(r() * 3),
       h = fl * 1.25 + 0.4,
       W = mat(wall, 0, 0.9),
-      R = mat(roof, 0.15, 0.55),
+      R = mat(roof, 0.12, 0.6, 11),
       T = mat('#2f3335', 0, 0.8);
     k.box(w, h, d, W, { b: 0 });
     k.box(w + 0.1, 0.4, d + 0.1, M.stoneDark, { b: 0 });

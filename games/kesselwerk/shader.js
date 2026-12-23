@@ -17,7 +17,7 @@ export const uniforms = {
 export const VERT = /* glsl */`
 attribute vec4 aCol, aMat, aAnim, aPiv;
 attribute vec4 iPos, iData, iTint;
-varying vec3 vW, vN, vL; varying vec4 vC, vM, vD, vT; varying float vS;
+varying vec3 vW, vN, vL; varying vec4 vC, vM, vD, vT; varying float vS; varying vec3 vO, vP;
 uniform float uTime;
 const float TAU = 6.2831853;
 vec3 turn(vec3 v, float ax, float a){ float c = cos(a), s = sin(a);
@@ -40,7 +40,7 @@ void main(){
     else if (kind < 9.5) p += dir * sin(uTime * TAU * aAnim.y + aAnim.z + iPos.x) * aAnim.w;
   }
   if (lv < lo - .5 || lv > hi + .5) p = vec3(0., -900., 0.);
-  vL = p; vS = aAnim.y;
+  vL = p; vS = aAnim.y; vO = position; vP = normal;
   float c = cos(iPos.w), s = sin(iPos.w);
   bool cut = iTint.w > 1.5 && p.y > iTint.w - 1.98; if (cut) p.y = iTint.w - 2.; // Wände werden aufgeschnitten
   p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z) + iPos.xyz;
@@ -114,6 +114,7 @@ vec3 lit(vec3 b, float me, float ro, float ao, vec3 N, vec3 glow){
 }`;
 
 export const FRAG = COMMON + /* glsl */`
+varying vec3 vO, vP;
 void main(){
   vec3 b = vC.rgb * vC.rgb; float me = vM.x, ro = vM.y; int em = int(vM.z * 255. / 16. + .5);
   vec3 N = normalize(vN), glow = vec3(0.);
@@ -129,8 +130,38 @@ void main(){
     else if (em == 8) { glow = (uHorizon * vec3(.7, 1.05, 1.15) * 1.3 + vec3(.01, .03, .04)) * (.75 + .25 * hash(floor(vL.xy * 3.))); b *= .2; }
     else if (em == 9) { vec3 a = abs(N); vec2 q = vec2(a.x > a.z ? vW.z : vW.x, vW.y); if (a.y > .7) q = vW.xz; q *= vec2(3.4, 7.); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 f = fract(q), id = vec2(floor(q.x), row);
       float fade = smoothstep(46., 16., distance(cameraPosition, vW)), m = max(smoothstep(.045, .015, min(f.x, 1. - f.x) * .5), smoothstep(.1, .04, min(f.y, 1. - f.y) * 1.)) * fade; b *= mix(1., .72 + .56 * hash(id), fade * .8); b = mix(b, vec3(.12, .105, .095), m * .8); ro = mix(ro, 1., m); }
-    else if (em == 7) { float s = fract((vS - uBelt) * 5.); b *= .72 + .5 * smoothstep(.06, .14, s) - .22 * smoothstep(.86, .94, s); }
+    else if (em == 7) { // Gurt: Querrippen als Pfeil in Fahrtrichtung, abgewetzte Mitte, helle Naht an den Kanten
+      float x = abs(vM.w - .5) * 2., s = fract((vS - uBelt) * 5. - x * .55), near = smoothstep(34., 12., distance(cameraPosition, vW));
+      float rib = smoothstep(.04, .12, s) * smoothstep(.34, .24, s), seam = smoothstep(.8, .83, x) * smoothstep(.89, .86, x) * step(.35, fract((vS - uBelt) * 20.));
+      b *= .74 + .16 * smoothstep(.75, .1, x); b *= 1. + near * (.75 * rib - .3 * smoothstep(.34, .42, s) * smoothstep(.56, .46, s)); b = mix(b, vec3(.42, .29, .13), seam * .7 * near); b *= mix(1., .55, smoothstep(.93, 1., x)); ro = mix(ro, .5, rib * .6);
+    }
+    else if (em == 11) { // Dachschindeln: versetzte Reihen, einzelne Platten verschieden stark angelaufen
+      vec3 n = abs(vP); float k = vM.w > .5 ? 2.2 : 7.; vec2 q = vec2(n.x > n.z ? vO.z : vO.x, vO.y / max(.25, sqrt(1. - min(.94, vP.y * vP.y)))) * vec2(k * .75, k); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 f = fract(q), id = vec2(floor(q.x), row);
+      float near = smoothstep(k < 3. ? 90. : 44., k < 3. ? 30. : 14., distance(cameraPosition, vW)), h = hash(id), gap = max(smoothstep(.1, .02, min(f.x, 1. - f.x)), smoothstep(.2, .02, f.y));
+      b *= mix(1., (.78 + .42 * h) * (1. + .22 * f.y), near); b = mix(b, b * vec3(1.25, .82, .6), step(.86, h) * .5 * near); b *= 1. - .62 * gap * near; N = normalize(N + vec3(0., -.35, 0.) * smoothstep(.75, 1., f.y) * near);
+    }
+    #if defined(FINE) || defined(THUMB) // entfällt in der Sparstufe
+    else if (em == 10) { // Holz: Maserung entlang der langen Seite, breite Flächen aus Brettern
+      int g = int(vM.w * 12.75 + .5); float pl = 0.; if (g > 3) { g -= 4; pl = 1.; }
+      vec3 q = vO + vec3(3.1, 1.7, 5.3); vec2 u = g == 1 ? vec2(q.x, abs(vP.y) > .6 ? q.z : q.y) : g == 3 ? vec2(q.z, abs(vP.y) > .6 ? q.x : q.y) : vec2(q.y, abs(vP.x) > .6 ? q.z : q.x);
+      float near = smoothstep(44., 14., distance(cameraPosition, vW)), row = floor(u.y * 4.5) * pl, e = fract(u.y * 4.5);
+      float w = texture2D(uNoise, vec2(u.x * .22 + row * .37, u.y * 1.3 + row * .21)).r, f = texture2D(uNoise, vec2(u.x * .5 + row * .13, u.y * 5.5)).r;
+      float ring = .5 + .5 * sin((u.y * 34. + w * 26.)); b *= mix(1., .62 + .5 * f + .3 * w + .12 * ring, near); b *= mix(1., .8 + .4 * hash(vec2(row, 3.)), pl);
+      b *= 1. - pl * near * .6 * (1. - smoothstep(.03, .09, min(e, 1. - e))); ro = mix(ro, ro + (f - .5) * .3, near);
+    }
+    else if (em == 12) { // Markisenstoff: Gewebe und verwaschene Stellen
+      float near = smoothstep(26., 8., distance(cameraPosition, vW)), w = sin(vO.x * 210.) * sin(vO.z * 210.), s = texture2D(uNoise, vO.xz * .35).r; b *= (.8 + .4 * s) * (1. + .13 * w * near); b *= 1. - .16 * smoothstep(.06, .0, abs(fract(vO.z * 1.9) - .5));
+    }
+    else if (em == 13) { // Stein: Körnung und helle Kanten
+      vec2 q = abs(vP.y) > .6 ? vO.xz : abs(vP.x) > .6 ? vO.zy : vO.xy; float near = smoothstep(44., 14., distance(cameraPosition, vW)), s = texture2D(uNoise, q * .7 + vW.xz * .05).r, t = texture2D(uNoise, q * 3.1).r; b *= mix(1., .5 + .62 * s + .42 * t, near);
+    }
+    #endif
   }
+  #if defined(FINE) || defined(THUMB)
+  else if (me > .5) { // Metall: feine Schlieren und kleine Flecken, damit große Flächen nicht wie Plastik wirken
+    float near = smoothstep(30., 8., distance(cameraPosition, vW)), s = texture2D(uNoise, vO.xy * vec2(.6, 2.3) + vO.z * vec2(1.1, .7)).r; b *= mix(1., .8 + .4 * s, near); ro = clamp(ro + (s - .5) * .34 * near, .06, 1.);
+  }
+  #endif
   // Vorschau beim Bauen und Auswahl: iTint.rgb mischt sich nach w hinein
   float tw = min(1., vT.w > 1.5 ? 0. : vT.w);
   vec3 c = lit(b, me, ro, ao, N, glow);
@@ -179,10 +210,11 @@ export function material(kind = 'solid', extra = {}, defines = {}) {
   shared.set(key, m);
   return m;
 }
-export function setQuality({ shadows, hdr }) {
+export function setQuality({ shadows, hdr, fine = true }) {
   for (const m of shared.values()) {
     if (m.defines.THUMB) continue;
     if (shadows) m.defines.SHADOWS = 1; else delete m.defines.SHADOWS;
+    if (fine) m.defines.FINE = 1; else delete m.defines.FINE;
     if (hdr) m.defines.HDR = 1; else delete m.defines.HDR;
     m.needsUpdate = true;
   }
