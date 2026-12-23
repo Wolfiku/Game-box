@@ -174,6 +174,10 @@ pub const BOARDS: &[Board] = &[
     Board { game: "astrominer", id: "astrominer.crystals", title: "Kristalle", unit: "Kristalle in einem Lauf", save_key: "am_v6", field: "totalCrystals" },
     Board { game: "lonely-tower", id: "lonely-tower.wave", title: "Beste Welle", unit: "Höchste Welle", save_key: "lonelyTower_v5", field: "bestWave" },
     Board { game: "lonely-tower", id: "lonely-tower.kills", title: "Kills", unit: "Kills in einer Runde", save_key: "lonelyTower_v5", field: "bestKills" },
+    Board { game: "kesselwerk", id: "kesselwerk.umsatz", title: "Umsatz", unit: "Taler insgesamt verdient", save_key: "kesselwerk_v1", field: "lbUmsatz" },
+    Board { game: "kesselwerk", id: "kesselwerk.tempo", title: "Leistung", unit: "Taler pro Sekunde", save_key: "kesselwerk_v1", field: "lbTempo" },
+    Board { game: "kesselwerk", id: "kesselwerk.patente", title: "Patente", unit: "Angemeldete Patente", save_key: "kesselwerk_v1", field: "lbPatente" },
+    Board { game: "kesselwerk", id: "kesselwerk.maschine", title: "Große Maschine", unit: "Bauabschnitte und Überdruck", save_key: "kesselwerk_v1", field: "lbMaschine" },
 ];
 
 fn score_of(board: &Board, save: &Value) -> Option<f64> {
@@ -576,5 +580,21 @@ mod tests {
         assert_eq!(leaderboards(&c, "astrominer", a, 9, &[]).unwrap()[0].me.as_ref().unwrap().rank, 1);
         delete_account(&c, a).unwrap();
         assert_eq!(leaderboards(&c, "astrominer", b, 9, &[]).unwrap()[1].total, 0);
+    }
+
+    #[test]
+    fn kesselwerk_boards_ignore_saves_without_score_fields() {
+        let mut c = db();
+        let a = create_account(&c, "a", "x", 0, 1).unwrap().unwrap().id;
+        let b = create_account(&c, "b", "x", 0, 1).unwrap().unwrap().id;
+        push(&mut c, a, put("kesselwerk_v1", r#"{"money":12,"lbUmsatz":5400,"lbTempo":12.7,"lbPatente":0,"lbMaschine":2}"#, 0));
+        push(&mut c, a, put("kesselwerk_v1", r#"{"money":0,"lbUmsatz":5500,"lbTempo":1,"lbPatente":3,"lbMaschine":2}"#, 1)); // nach dem Patent
+        push(&mut c, b, put("kesselwerk_v1", r#"{"money":9e99,"cheat":1,"earnedAll":9e99}"#, 0)); // Debug-Modus
+
+        let boards = leaderboards(&c, "kesselwerk", a, 1, &[]).unwrap();
+        assert_eq!(boards.len(), 4);
+        let mine: Vec<f64> = boards.iter().map(|b| b.me.as_ref().unwrap().score).collect();
+        assert_eq!(mine, [5500.0, 12.0, 3.0, 2.0]);
+        assert!(boards.iter().all(|b| b.total == 1));
     }
 }

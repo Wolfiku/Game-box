@@ -220,6 +220,29 @@
         }
       ],
       "accent": "#ffce8a"
+    },
+    {
+      "index": 8,
+      "name": "Kesselwerk",
+      "description": "Du erbst ein stillgelegtes Werk am Fuß der Berge. Heiz die Kessel an, zieh Förderbänder mit dem Finger und bring Halle für Halle wieder zum Laufen, bis zur Großen Maschine.",
+      "icon": "games/kesselwerk/icon.svg",
+      "screenshot": "games/kesselwerk/menu-hero.jpg",
+      "path": "games/kesselwerk/index.html",
+      "scene": "games/kesselwerk/index.html?szene=",
+      "menuLook": "kesselwerk",
+      "patchlogs": [
+        {
+          "version": "1.0",
+          "changes": [
+            "Neu: ein 3D-Fabrikspiel zum Bauen, Tüfteln und Weiterwachsen",
+            "20 Maschinen mit je 5 sichtbaren Ausbaustufen und 40 Waren in fünf Bereichen",
+            "Dampf, Forschung, mechanische Helfer, Aufträge aus der Stadt und die Große Maschine",
+            "Das Werk arbeitet bis zu 8 Stunden weiter, wenn du weg bist",
+            "Vier Bestenlisten: Umsatz, Leistung, Patente und Große Maschine"
+          ]
+        }
+      ],
+      "accent": "#e0ab48"
     }
   ]
 }

@@ -20,7 +20,8 @@ const Core = (() => {
     'games/breakout-404/index.html': ['b404v4'],
     'games/tag-und-tal/index.html': ['tagundtal_v1'],
     'games/Crossyroad/index.html': ['cr_highscore', 'cr_coins', 'cr_theme'],
-    'games/monolith/index.html': ['monolith_profile', 'monolith_settings']
+    'games/monolith/index.html': ['monolith_profile', 'monolith_settings'],
+    'games/kesselwerk/index.html': ['kesselwerk_v1', 'kesselwerk_settings']
   };
   // Alte Versionen, die die Spiele noch einlesen würden: beim Abmelden mit löschen. Dazu Reste von entfernten Spielen
   const OLD_KEYS = ['fest_best_cs', 'lonelyTower_v4', 'am_v5', 'am_v4', 'am_v3', 'am_v2', 'monolith_token', 'monolith_sync_queue', 'monolith_leaderboard_cache'];
@@ -28,10 +29,11 @@ const Core = (() => {
     'games/astrominer/index.html': 'astrominer',
     'games/lonely-tower/index.html': 'lonely-tower',
     'games/easy-chess/index.html': 'easy-chess', // Byte-Land bewusst ohne: kein Wettkampf
-    'games/monolith/index.html': 'monolith'
+    'games/monolith/index.html': 'monolith',
+    'games/kesselwerk/index.html': 'kesselwerk'
   };
   const LAST_PLAYED = 'gamebox_last_played', SETTINGS = 'gamebox_settings', PLAY = 'gamebox_play';
-  const SOFT_KEYS = [LAST_PLAYED, SETTINGS, 'monolith_profile', 'monolith_settings']; // bei Konflikt gewinnt still der Server
+  const SOFT_KEYS = [LAST_PLAYED, SETTINGS, 'monolith_profile', 'monolith_settings', 'kesselwerk_settings']; // bei Konflikt gewinnt still der Server
   const SYNC_KEYS = [...new Set([...Object.values(GAME_KEYS).flat(), ...SOFT_KEYS, PLAY])];
   // Gehört zum Account, bleibt aber auf dem Gerät: angefangene Partie und noch nicht hochgeladene Partien
   const LOCAL_KEYS = ['monolith_run', 'monolith_queue'];

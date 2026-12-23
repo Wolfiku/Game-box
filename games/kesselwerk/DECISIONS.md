@@ -1,0 +1,26 @@
+# Kesselwerk: Entscheidungen
+
+- **JavaScript statt TypeScript.** Die Game-Box hat keinen Build-Schritt und Three.js liegt schon in `vendor/`. TypeScript hätte einen eigenen Build gebraucht.
+- **Nicht gepusht.** Wie verlangt. Alles liegt als Commits auf `claude/clever-davinci-me2qi2`.
+- **Ein großes Werk statt fünf Karten.** Alle Bereiche liegen auf einem Raster nebeneinander. Bänder laufen einfach durch.
+- **Ein Lagerbestand für alle Lager (Rohrpost).** Auf dem Handy will niemand 40 Waren über fünf Hallen verlegen. Bänder bleiben nötig, weil Greifarme langsam und Lager teuer sind.
+- **Ein Rohrnetz für Wasser und Dampf.** Pumpe und Kessel hängen am selben Netz. Rohre liegen unter den Bändern und blockieren nichts.
+- **Eigener Shader und eigene Lichtkarte** statt Three.js-Standardmaterial: ein Material für alles, hundert Lampen zum Preis von einer.
+- **Animation im Shader.** Jede Maschinenart ist ein Zeichenaufruf, egal wie viele Zahnräder sich drehen.
+- **Bänder bauen sofort beim Loslassen,** dafür gibt es Rückgängig. Maschinen brauchen eine Bestätigung. Beim Ziehen rückt die Baustelle über den Finger.
+- **Bänder führen selbst um Hindernisse** und machen aus schrägen Zügen einen Winkel. Ein einzelner Versatz bleibt, wie er gezeichnet wurde.
+- **Abriss erstattet den vollen Preis.** Umbauen soll Spaß machen und nichts kosten.
+- **Laderampe legt jedes dritte Stück zurück, bis 60 im Bestand liegen.** Sonst käme man vor dem ersten Lager an keine Waren für die Forschung. Abschaltbar.
+- **Maschinen am Band geben überzählige Ware in den Bestand.** Sonst verstopft ein Band mit zwei Waren irgendwann jeden Ofen.
+- **Greifarme tragen mehr, je besser die Maschine daneben ist.** Sonst wäre jede Ausbaustufe am Arm gescheitert.
+- **Maschinen neben Lager oder Rampe liefern direkt.** Das spart auf dem Handy viele Einzelteile.
+- **Der Arm vom Lager zur Rampe verkauft ohne Filter den wertvollsten Überschuss.** Der Testbot verdiente vorher nur gut, weil er den Filter ständig umstellte. Das soll niemand von Hand tun müssen.
+- **Forschung vormerken** hält die nötigen Waren zurück.
+- **Patente:** Wurzel aus Umsatz durch 8 Millionen, 5 % Preis je Patent. Ziel: erstes sinnvolles Patent (5 Stück) nach 4 bis 6 Stunden. Der Bot spielt pausenlos und braucht 3:07 bis 3:43 Stunden.
+- **Ranglisten:** Umsatz, Leistung, Patente, Große Maschine. Stände aus dem Debug-Modus schreiben keine Werte.
+- **Vorschaubilder der Maschinen** werden beim Start aus den 3D-Modellen gerendert, so passen sie immer zum Spiel.
+- **Leute laufen nur in der Darstellung.** Die Simulation weiß nichts von ihnen und bleibt deterministisch.
+- **Automatische Grafikstufe erkennt feste 30 Bilder** (Stromsparmodus) und nimmt dann keine Details weg, weil das nichts brächte.
+- **18 statt 15 Helfer.** Drei kamen über die Ausbauliste dazu, der Erfolg „Vollzählig“ zählt sie mit.
+- **Großaufträge meiden Waren, die Forschung oder Große Maschine gerade brauchen.** Im Testlauf verzögerten sie das Ende sonst um zwei Stunden.
+- **Bei 20 Maschinen bleibt es.** Eine weitere hätte neue Waren gebraucht und die geprüften Ketten verschoben.

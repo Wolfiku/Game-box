@@ -550,7 +550,7 @@ fn playing_room(tx: &Transaction, account_id: i64, code: &str) -> std::result::R
 
 pub enum QueueJoinResult {
     Waiting,
-    Matched(ChessRoom),
+    Matched(Box<ChessRoom>),
 }
 
 /// Der Client ruft das alle 1,5 Sekunden auf: Das hält den Platz in der Suche warm und liefert die Partie, sobald es sie gibt.
@@ -558,7 +558,7 @@ pub fn queue_join(c: &mut Connection, account_id: i64, mode: &str, now: i64) -> 
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // Läuft noch eine Partie, geht es dort weiter
     if let Some(code) = active_room(&tx, account_id)? {
-        return Ok(QueueJoinResult::Matched(load_room(&tx, &code, now)?));
+        return Ok(QueueJoinResult::Matched(Box::new(load_room(&tx, &code, now)?)));
     }
     ensure_profile_tx(&tx, account_id, now)?;
     let crowns = load_profile_conn(&tx, account_id)?.crowns;
@@ -571,7 +571,7 @@ pub fn queue_join(c: &mut Connection, account_id: i64, mode: &str, now: i64) -> 
     let result = if let Some(opponent) = opponent {
         tx.execute("DELETE FROM chess_queue WHERE account_id = ?1", [opponent])?;
         let (white, black) = if rand::thread_rng().gen_bool(0.5) { (account_id, opponent) } else { (opponent, account_id) };
-        QueueJoinResult::Matched(insert_room(&tx, mode, "playing", Some(white), Some(black), now)?)
+        QueueJoinResult::Matched(Box::new(insert_room(&tx, mode, "playing", Some(white), Some(black), now)?))
     } else {
         tx.execute("INSERT INTO chess_queue(account_id, mode, crowns, queued_at) VALUES (?1, ?2, ?3, ?4)", params![account_id, mode, crowns, now])?;
         QueueJoinResult::Waiting
@@ -931,7 +931,7 @@ mod tests {
         // Zuschauer sehen den Raum, spielen aber nicht mit und dürfen nichts ändern
         let stranger = db::create_account(&c, "eve", "x", 0, 1).unwrap().unwrap().id;
         assert!(room.has(a) && room.has(b) && !room.has(stranger));
-        assert!(matches!(room_resign(&mut c, stranger, &id, 16), Err(_)));
+        assert!(room_resign(&mut c, stranger, &id, 16).is_err());
     }
 
     #[test]

@@ -28,7 +28,10 @@ const FILES = [
   'games/tag-und-tal/sky.js', 'games/tag-und-tal/wonders.js', 'games/tag-und-tal/sound.js', 'games/tag-und-tal/bricolage.woff2',
   'games/tag-und-tal/icon.svg', 'games/tag-und-tal/menu-hero.jpg',
   'games/monolith/index.html', 'games/monolith/style.css', 'games/monolith/logic.js', 'games/monolith/game.js',
-  'games/monolith/icons/icon.svg', 'games/monolith/menu-hero.jpg', 'games/monolith/bg-hoch.jpg'
+  'games/monolith/icons/icon.svg', 'games/monolith/menu-hero.jpg', 'games/monolith/bg-hoch.jpg',
+  'games/kesselwerk/index.html', 'games/kesselwerk/style.css', 'games/kesselwerk/game.js', 'games/kesselwerk/goals.js', 'games/kesselwerk/data.js', 'games/kesselwerk/story.js',
+  'games/kesselwerk/sim.js', 'games/kesselwerk/view.js', 'games/kesselwerk/world.js', 'games/kesselwerk/models.js', 'games/kesselwerk/creatures.js', 'games/kesselwerk/kit.js', 'games/kesselwerk/shader.js',
+  'games/kesselwerk/ui.js', 'games/kesselwerk/icons.js', 'games/kesselwerk/input.js', 'games/kesselwerk/sound.js', 'games/kesselwerk/icon.svg', 'games/kesselwerk/menu-hero.jpg'
 ].map(f => BASE + f);
 
 // ── Stände ────────────────────────────────────────────────────────────────────

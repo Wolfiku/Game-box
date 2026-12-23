@@ -3,6 +3,11 @@
 
 // Werte je Spiel: [Name, Zahl oder Text]. Leere Werte werden weggelassen
 const GAME_STATS = {
+  'games/kesselwerk/index.html': read => {
+    const s = read('kesselwerk_v1') || {}, t = s.stats || {}, n = Object.keys(s.helpers || {}).length;
+    return [['Umsatz insgesamt', Math.floor(s.earnedAll || 0)], ['Beste Leistung', s.best > 1 && `${shortNumber(s.best)} pro Sekunde`], ['Waren verkauft', t.sold], ['Bereiche offen', s.areas?.length && `${s.areas.length} von 5`],
+      ['Forschung', s.research?.length && `${s.research.length} von 60`], ['Aufträge erfüllt', t.orders], ['Helfer', n && `${n} von 15`], ['Erfolge', s.ach?.length && `${s.ach.length} von 60`], ['Patente', s.patentsAll], ['Große Maschine', s.grand?.stage && `${s.grand.stage} von 6`]];
+  },
   'games/tag-und-tal/index.html': read => {
     const s = read('tagundtal_v1') || {}, t = s.stats || {}, found = Object.keys(s.book || {}).length;
     return [['Kacheln gelegt', t.tiles], ['Beste Reise', s.best], ['Größtes Tal einer Reise', s.bestTiles && `${s.bestTiles} Kacheln`], ['Wunder entdeckt', found && `${found} von 10`],
