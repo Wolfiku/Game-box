@@ -24,3 +24,6 @@
 - **18 statt 15 Helfer.** Drei kamen über die Ausbauliste dazu, der Erfolg „Vollzählig“ zählt sie mit.
 - **Großaufträge meiden Waren, die Forschung oder Große Maschine gerade brauchen.** Im Testlauf verzögerten sie das Ende sonst um zwei Stunden.
 - **Bei 20 Maschinen bleibt es.** Eine weitere hätte neue Waren gebraucht und die geprüften Ketten verschoben.
+- **Bauen sitzt in der Mitte der Leiste.** Der wichtigste Knopf ist größer und liegt für beide Daumen gleich gut. Solange es nur Bauen und Werk gibt, ist die Leiste schmaler.
+- **Tablets haben eigene Maße ab 700 × 600 Pixeln**, das gilt auch für große Fenster am Rechner. Hochkant liegt das Fenster unten, ab 900 Pixeln Breite an der Seite.
+- **Feine Oberflächen entfallen in der Sparstufe.** Sie kosten auf dem Testrechner rund ein Fünftel der Bildzeit. Gurt und Dachschindeln bleiben immer.

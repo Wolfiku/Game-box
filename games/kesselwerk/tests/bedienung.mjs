@@ -1,12 +1,12 @@
 // ── Kesselwerk: Bedienung ────────────────────────────────────────────────────
 // Maus, Tastatur, Gamepad, zwei Finger und die großen Momente des Spiels im echten Browser, ohne Backend.
-//   node games/kesselwerk/tests/bedienung.mjs [maus|tasten|pad|finger|momente|neben|wild] [Ordner für Bilder]
+//   node games/kesselwerk/tests/bedienung.mjs [maus|tasten|pad|finger|momente|neben|wild|tablet] [Ordner für Bilder]
 import { starte, browser } from './umgebung.mjs';
 import { newGame } from '../sim.js';
 import * as D from '../data.js';
 import assert from 'node:assert/strict';
 
-const [,, teil = 'maus', out] = process.argv, touch = teil === 'finger' || teil === 'momente';
+const [,, teil = 'maus', out] = process.argv, touch = teil === 'finger' || teil === 'momente' || teil === 'tablet';
 const s = newGame(9); s.s.money = 5e6; s.s.tut = 9; s.s.gears = 40; s.s.areas = ['alt', 'mine', 'guss']; s.s.research = ['a1', 'a2', 'f1', 'f2', 'f3', 'd1', 'c1', 'b1']; s.changed();
 s.build('schaufel', 3, 3); s.build('ofen', 9, 9); s.build('lager', 13, 9); s.build('kessel', 12, 12); s.build('pumpe', 14, 12); s.applyBelt(s.planBelt(Array.from({ length: 12 }, (_, i) => [5 + i, 7])));
 s.s.depot = { kohle: 60, kupfer: 40, kupferblech: 40, kupfererz: 60 }; s.run(20);
@@ -65,6 +65,25 @@ try {
     await ev(() => { KW.setMode(null); KW.ui.close(); KW.act('modus', ['photo']); }); await wait(500); assert.ok(await ev(() => getComputedStyle(document.getElementById('dock')).opacity === '0' || getComputedStyle(document.getElementById('dock')).display === 'none' || document.getElementById('dock').getBoundingClientRect().top >= innerHeight - 2), 'Leiste sichtbar'); await shot('foto'); await page.keyboard.press('Escape'); await wait(200); assert.ok(await page.isVisible('#dock')); ok('Fotomodus blendet alles aus und wieder ein');
     const old = await ev(() => KW.sim.s.playTime); await ev(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(400); const t = await ev(() => KW.sim.s.tick); await wait(600); assert.equal(await ev(() => KW.sim.s.tick), t); assert.ok(await ev(() => JSON.parse(localStorage.kesselwerk_v1).savedAt) > Date.now() - 4000); await ev(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(900); assert.ok(await ev(() => KW.sim.s.tick) > t); ok('App-Wechsel pausiert und speichert, danach läuft es weiter');
     await page.goto(env.url + 'games/kesselwerk/index.html?debug'); await page.waitForFunction(() => window.KW?.ready, null, { timeout: 40000 }); await ev(() => KW.ui.open('debug')); await wait(300); assert.ok((await page.textContent('#sheet')).length > 40); await shot('debug'); ok('Debug-Fenster mit ?debug');
+  }
+  if (teil === 'tablet') { // iPad mini, iPad und iPad Pro in beiden Lagen: nichts überlappt, alles bleibt im Bild und groß genug
+    await page.addStyleTag({ content: '#sheet,#bar{animation:none!important} *{transition:none!important}' });
+    const check = async was => { const bad = await ev(() => {
+      const box = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length && getComputedStyle(e).opacity !== '0' && getComputedStyle(e).pointerEvents !== 'none').map(e => ({ n: e.id || e.className || q, r: e.getBoundingClientRect() })), out = [], hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const sheet = box('#sheet.on')[0]; const parts = [...box('#hud > .row > *, #hud > .goal'), ...box('#tools button'), ...box('#dock'), ...box('#bar.on')].filter(p => !(sheet && sheet.r.left < 20 && p.r.top > sheet.r.top)); if (sheet) parts.push(sheet);
+      parts.push({ n: 'Menüknopf', r: { left: innerWidth - 66, right: innerWidth - 12, top: 12, bottom: 66 } });
+      for (const p of parts) if (p.n !== 'Menüknopf' && (p.r.left < -1 || p.r.top < -1 || p.r.right > innerWidth + 1 || p.r.bottom > innerHeight + 1)) out.push(p.n + ' ragt hinaus');
+      for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { const [a, b] = [parts[i], parts[j]]; if (hit(a.r, b.r) && !(b.n === 'Menüknopf' && a === sheet)) out.push(a.n + ' über ' + b.n); }
+      const x = box('#sheet .x')[0]; if (x && hit(x.r, parts.at(-1).r)) out.push('Kreuz unter dem Menüknopf');
+      for (const p of [...box('#dock button'), ...box('#tools button'), ...box('#bar button'), ...box('#sheet button')]) if (p.r.width < 47.5 || p.r.height < 47.5) out.push(p.n + ' zu klein');
+      for (const e of document.querySelectorAll('#sheet .body')) if (e.scrollWidth > e.clientWidth + 1) out.push('Fenster läuft seitlich über');
+      return out; }); assert.deepEqual(bad, [], was); };
+    for (const [name, w, h] of [['mini', 744, 1040], ['mini quer', 1133, 660], ['iPad', 834, 1110], ['iPad quer', 1194, 750], ['Pro', 1024, 1280], ['Pro quer', 1366, 940]]) {
+      await page.setViewportSize({ width: w, height: h }); await ev(() => { KW.setMode(null); KW.ui.close(); }); await wait(350); await check(name + ': Halle'); await shot('halle_' + w);
+      for (const p of ['bauen', 'forschung', 'auftraege', 'helfer', 'werk', 'lager', 'einstellungen', 'erfolge', 'maschine']) { await ev(p => { KW.ui.close(); KW.ui.open(p, p === 'maschine' ? KW.sim.machines.find(m => m.t === 'ofen').id : undefined); }, p); await wait(150); await check(name + ': ' + p); if (p === 'maschine') await shot('maschine_' + w); }
+      await ev(() => { KW.ui.close(); KW.act('baue', ['ofen']); }); await wait(350); await check(name + ': Bauleiste'); ok(name + ' ohne Überlappung');
+    }
+    await ev(() => { KW.setMode(null); KW.ui.close(); }); await wait(300); await page.tap('#b-forschung'); await wait(300); assert.ok(await ev(() => document.querySelector('#b-forschung').classList.contains('on'))); await page.tap('#b-bauen'); await wait(300); assert.equal(await ev(() => KW.ui.panel?.name), 'bauen'); assert.ok(!(await ev(() => document.querySelector('#b-forschung').classList.contains('on')))); await page.tap('#sheet .x'); await wait(300); assert.equal(await ev(() => document.querySelectorAll('#dock .on').length), 0); ok('Hauptknöpfe zeigen das offene Fenster');
   }
   if (teil === 'wild') { // blind drauflos: Knöpfe, Halle, Tasten, Ziehen
     let a = Number(process.env.WILD) || 1; const r = () => (a = (a * 16807) % 2147483647) / 2147483647, end = Date.now() + 38000, K = ['b', 'f', 'g', 'x', 'r', 'q', 'e', 'v', 'o', 'h', 'u', 'Escape', 'Enter', ' ', 'Tab', 'ArrowDown', 'ArrowLeft', 'w', 'd', 'Control+z']; let n = 0;
