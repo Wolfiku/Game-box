@@ -4,6 +4,8 @@ Ein 3D-Fabrikspiel für die Game-Box. Du erbst ein stillgelegtes Werk in einer v
 
 ## Starten
 
+Das Spiel ist gerade in der Game-Box versteckt (`"hidden": true` in `games/gamelist.json`). Zeile löschen, dann ist es wieder da. Direkt über die Adresse unten läuft es weiter.
+
 Zwei Fenster, beide im Ordner des Repos:
 
 ```
