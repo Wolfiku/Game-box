@@ -4,7 +4,7 @@
 
 import * as D from './data.js';
 import { PEOPLE, PERSON_IDS, SMALL, INTRO, FINALE, BIG_TEXT } from './story.js';
-import { icon, goodSvg, portrait } from './icons.js';
+import { icon, bigIcon, wheel, goodSvg, portrait } from './icons.js';
 import { RUN, MISSING, NO_STEAM, FULL, NO_WATER } from './sim.js';
 import { HEIGHT, TIERS } from './view.js';
 import { TUTORIAL, nearGoal, farGoal } from './goals.js';
@@ -235,27 +235,36 @@ export class UI {
       ${hot ? `<button class="chip plate" data-do="fenster:lager">${goodSvg(hot.good)}<span class="small">Gefragt: doppelter Preis, <span class="num">${Math.max(0, Math.ceil((hot.until - s.tick) / 10))} s</span></span></button>` : ''}`
     );
     const dot = n => (n ? `<i class="dot" style="font-style:normal">${n}</i>` : ''),
-      late = s.tut >= TUTORIAL.length || s.prestiges;
+      late = s.tut >= TUTORIAL.length || s.prestiges,
+      open = this.panel?.name,
+      here = !open || open === 'maschine' ? '' : open === 'plaene' ? 'bauen' : ['bauen', 'forschung', 'auftraege', 'helfer'].includes(open) ? open : 'werk';
     put(
       this.dock,
-      `<button class="main" data-do="fenster:bauen" id="b-bauen">${icon('bauen')}Bauen</button>` +
-        (late
-          ? [
-              ['forschung', 'Forschung'],
-              ['auftraege', 'Aufträge'],
-              ['helfer', 'Helfer'],
-              ['werk', 'Werk']
-            ]
-              .map(([k, t]) => `<button data-do="fenster:${k}" id="b-${k}">${icon(k)}${t}${dot(B[k])}</button>`)
-              .join('')
-          : `<button data-do="fenster:werk" id="b-werk">${icon('werk')}Werk</button>`)
+      (late
+        ? [
+            ['forschung', 'Forschung'],
+            ['auftraege', 'Aufträge'],
+            ['bauen', 'Bauen'],
+            ['helfer', 'Helfer'],
+            ['werk', 'Werk']
+          ]
+        : [
+            ['bauen', 'Bauen'],
+            ['werk', 'Werk']
+          ]
+      )
+        .map(
+          ([k, t]) =>
+            `<button class="${k === 'bauen' ? 'main' : ''}${here === k ? ' on' : ''}" data-do="fenster:${k}" id="b-${k}"${here === k ? ' aria-current="true"' : ''}><span class="face">${k === 'bauen' ? wheel : ''}${bigIcon(k)}</span><span class="lb">${t}</span>${k === 'bauen' ? '' : dot(B[k])}</button>`
+        )
+        .join('')
     );
     this.dock.className = 'plate';
     const belts = s.tut >= 3 || s.prestiges;
     put(
       this.tools,
       belts
-        ? `<button class="plate" data-do="modus:belt" id="t-belt" aria-label="Förderband ziehen">${icon('band')}</button><button class="plate" data-do="modus:pipe" id="t-pipe" aria-label="Rohr ziehen">${icon('rohr')}</button><button class="plate" data-do="modus:erase" aria-label="Abreißen">${icon('abriss')}</button><button class="plate" data-do="undo" aria-label="Rückgängig" ${S.undoStack.length ? '' : 'disabled'}>${icon('zurueck')}</button>`
+        ? `<button class="plate" data-do="modus:belt" id="t-belt" aria-label="Förderband ziehen">${bigIcon('band')}<span class="lb">Band</span></button><button class="plate" data-do="modus:pipe" id="t-pipe" aria-label="Rohr ziehen">${bigIcon('rohr')}<span class="lb">Rohr</span></button><button class="plate" data-do="modus:erase" aria-label="Abreißen">${bigIcon('abriss')}<span class="lb">Abriss</span></button><button class="plate" data-do="undo" aria-label="Rückgängig" ${S.undoStack.length ? '' : 'disabled'}>${bigIcon('zurueck')}<span class="lb">Zurück</span></button>`
         : ''
     );
   }

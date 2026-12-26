@@ -17,3 +17,4 @@ Regeln: ab 21:07 keine neuen Features, spätestens 22:07 fertig und committet.
 | 19:48 | Ausbauliste 4 | Großaufträge mit drei Waren, dazu Ambosskröte, Ofendachs und Messinglibelle. Balancing nachgeprüft: Große Maschine nach 4:54 und 5:15 Stunden |
 | 19:50 | Feinschliff | Wetterleuchten mit Donner, Code von Oberfläche und Darstellung lesbar umformatiert |
 | 19:57 | Fertig | Alle Tests nach dem Umformatieren wiederholt: Simulation 29, Bedienung in 7 Teilen, kompletter Durchlauf auf drei Geräten, übrige Spiele. Arbeitszeit seit 17:37: rund 2 Stunden 20 Minuten |
+| 23.12., 17:50 | iPad, Hauptknöpfe, Oberflächen | Linkskurven der Förderbänder waren zur Hälfte offen, behoben und mit `modelle.test.mjs` abgesichert. Neue untere Leiste mit farbigen Bildern und Messingrad. Eigenes Layout für Tablets, `bedienung.mjs tablet` prüft sechs iPad-Größen auf Überlappung. Maserung, Schindeln, Stein und Gurt mit Pfeilrippen |

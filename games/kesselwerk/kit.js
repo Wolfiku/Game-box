@@ -7,11 +7,11 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 // Material: [Farbe, Metall, Rauheit, Leuchten]
 // Leuchten: 0 nichts, 1 Glut (nach Hitze), 2 Gaslicht, 3 Fenster, 4 Zifferblatt, 5 Kontrolllampe, 6 glühendes Werkstück, 7 Laufband
 export const M = {
-  brass: ['#d9a441', 1, 0.3], brassDark: ['#a87428', 1, 0.42], gold: ['#ffc94d', 1, 0.2], copper: ['#cf6d3c', 1, 0.32], copperOld: ['#6fa08e', 0.35, 0.65],
+  brass: ['#d9a441', 1, 0.3], brassDark: ['#a87428', 1, 0.42], gold: ['#ffc94d', 1, 0.2], copper: ['#cf6d3c', 1, 0.32], copperOld: ['#6fa08e', 0.35, 0.65], roof: ['#6fa08e', 0.3, 0.6, 11],
   iron: ['#4b535a', 0.7, 0.55], ironDark: ['#2d3338', 0.6, 0.6], steel: ['#9aa8b1', 1, 0.32], chrome: ['#cfd8dc', 1, 0.16],
-  wood: ['#6d4427', 0, 0.75], woodLight: ['#9c6a3c', 0, 0.7], woodDark: ['#442a1a', 0, 0.8], leather: ['#5a3524', 0, 0.8], rubber: ['#33302f', 0, 0.85],
+  wood: ['#6d4427', 0, 0.75, 10], woodLight: ['#9c6a3c', 0, 0.7, 10], woodDark: ['#442a1a', 0, 0.8, 10], leather: ['#5a3524', 0, 0.8], rubber: ['#33302f', 0, 0.85],
   green: ['#2f6b58', 0.1, 0.35], red: ['#9c3b30', 0.1, 0.35], petrol: ['#28677a', 0.1, 0.35], cream: ['#e9d9b4', 0.05, 0.4], navy: ['#2c4460', 0.1, 0.35], plum: ['#6b4358', 0.1, 0.35],
-  brick: ['#94503c', 0, 0.85, 9], brickDark: ['#6e4034', 0, 0.85, 9], stone: ['#8b8a80', 0, 0.9], stoneDark: ['#5e6162', 0, 0.9],
+  brick: ['#94503c', 0, 0.85, 9], brickDark: ['#6e4034', 0, 0.85, 9], stone: ['#8b8a80', 0, 0.9, 13], stoneDark: ['#5e6162', 0, 0.9, 13],
   coal: ['#24262b', 0.25, 0.45], ember: ['#ff7a26', 0, 0.8, 1], lamp: ['#ffc36b', 0, 0.5, 2], window: ['#ffc97d', 0, 0.3, 3], dial: ['#f4ead0', 0, 0.35, 4], signal: ['#ffffff', 0, 0.3, 5], hot: ['#ff9340', 0.4, 0.5, 6],
   glass: ['#a9dcd6', 0.2, 0.08], glassGreen: ['#5fae93', 0.2, 0.1], water: ['#3f8fa0', 0.3, 0.05], white: ['#eee7d6', 0, 0.6], black: ['#1d2023', 0.2, 0.5]
 };
@@ -27,7 +27,7 @@ export class Kit {
     this.lite = lite;
     this.pos = []; this.nor = []; this.col = []; this.mat = []; this.anim = []; this.piv = []; this.idx = [];
     this.stack = [new THREE.Matrix4()];
-    this.now = { anim: null, lvl: [0, 7] };
+    this.now = { anim: null, lvl: [0, 7], extra: 0, long: null };
   }
   get n() { return this.pos.length / 3; }
   seg(full, lite) { return this.lite ? lite ?? Math.max(5, Math.round(full * 0.5)) : full; }
@@ -70,7 +70,7 @@ export class Kit {
     const k = new V(...n).applyMatrix3(_n).normalize(), c = rgb(m[0]);
     this.pos.push(v.x, v.y, v.z); this.nor.push(k.x, k.y, k.z);
     this.col.push(Math.min(255, c[0] * shade), Math.min(255, c[1] * shade), Math.min(255, c[2] * shade), 255);
-    this.mat.push(m[1] * 255, m[2] * 255, (m[3] || 0) * 16, 0);
+    this.mat.push(m[1] * 255, m[2] * 255, (m[3] || 0) * 16, m[3] === 10 ? this.grain(M4) : this.now.extra);
     const a = this.now.anim, l = this.now.lvl;
     this.anim.push(...(a ? a.a : [0, 0, 0, 0])); this.piv.push(...(a ? a.p : [0, 0, 0]), l[0] + l[1] * 8);
     return this.n - 1;
@@ -81,8 +81,18 @@ export class Kit {
     this.tri(i[0], i[1], i[2]); this.tri(i[0], i[2], i[3]);
     return this;
   }
+  // Holz: Richtung der Maserung (1 bis 3 für x, y, z), dazu 4, wenn die Fläche aus mehreren Brettern besteht
+  grain(M4) {
+    const l = this.now.long, v = new V(l?.[0] ?? 0, l?.[1] ?? 1, l?.[2] ?? 0).transformDirection(M4), a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)];
+    return (a.indexOf(Math.max(...a)) + 1 + (l?.[3] ? 4 : 0)) * 20;
+  }
   // Quader mit Fase, Mitte unten bei y = 0
   box(w, h, d, m, o = {}) {
+    const s = [w, h, d], i = s.indexOf(Math.max(w, h, d)); this.now.long = [0, 1, 2].map(j => +(j === i)); this.now.long.push(s.filter((_, j) => j !== i).some(q => q > 0.42));
+    this.quader(w, h, d, m, o); this.now.long = null;
+    return this;
+  }
+  quader(w, h, d, m, o) {
     const x = w / 2, z = d / 2, b = this.lite && !o.keep ? 0 : Math.min(o.b ?? 0.03, w / 3, h / 3, d / 3), y0 = o.y0 ?? 0, y1 = y0 + h;
     const X = x - b, Z = z - b, A = y0 + b, B = y1 - b;
     this.quad([[X, y1, Z], [X, y1, -Z], [-X, y1, -Z], [-X, y1, Z]], [0, 1, 0], m, o.top);
@@ -196,11 +206,12 @@ export class Kit {
   }
   // Satteldach: Breite x, Höhe, Tiefe z
   roof(w, h, d, m, o = {}) {
+    this.now.extra = d > 2.5 ? 255 : 0;
     const x = w / 2, z = d / 2, y = o.y0 ?? 0, l = Math.hypot(h, x), n = [h / l, x / l];
     this.quad([[x, y, z], [x, y, -z], [0, y + h, -z], [0, y + h, z]], [n[0], n[1], 0], m); this.quad([[-x, y, -z], [-x, y, z], [0, y + h, z], [0, y + h, -z]], [-n[0], n[1], 0], m);
-    const g = o.gable || m;
+    const g = o.gable || m; this.now.long = [1, 0, 0, 1];
     let i = [[-x, y, z], [x, y, z], [0, y + h, z]].map(p => this.vert(p, [0, 0, 1], g)); this.tri(...i);
-    i = [[x, y, -z], [-x, y, -z], [0, y + h, -z]].map(p => this.vert(p, [0, 0, -1], g)); this.tri(...i);
+    i = [[x, y, -z], [-x, y, -z], [0, y + h, -z]].map(p => this.vert(p, [0, 0, -1], g)); this.tri(...i); this.now.long = null; this.now.extra = 0;
     return this;
   }
 

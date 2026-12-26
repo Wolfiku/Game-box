@@ -39,6 +39,7 @@ const signal = (k, p) => k.at(p, () => { k.cyl(0.05, 0.03, M.brassDark, { seg: 8
 const crate = (k, p, s, r = 0) => k.at(p, [0, r, 0], () => { k.box(s, s * 0.8, s, M.woodLight, { b: 0.012 }); k.detail(() => { for (const x of [-1, 1]) k.at([x * s * 0.42, 0, 0], () => k.box(s * 0.14, s * 0.83, s * 1.03, M.wood, { b: 0.006 })); }); });
 
 // ── Maschinen ────────────────────────────────────────────────────────────────
+const CLOTH_RED = ['#a3382c', 0, 0.85, 12], CLOTH_CREAM = ['#eadbb8', 0, 0.85, 12];
 const MODELS = {
   schaufel(k) {
     plinth(k, 1.84, 1.84, M.stoneDark, M.woodDark);
@@ -147,7 +148,7 @@ const MODELS = {
     plinth(k, 1.84, 1.84, M.stoneDark, M.wood);
     k.at([-0.2, 0.16, -0.2], () => { k.cyl(0.5, 0.16, M.iron, { seg: 18 }); k.detail(() => k.rivets(Array.from({ length: 10 }, (_, i) => [Math.cos(i * PI / 5) * 0.42, 0.16, Math.sin(i * PI / 5) * 0.42]), M.brass, 0.035)); });
     k.move(4, 'y', { pivot: [-0.2, 0, -0.2], speed: 0.25, amp: 0.7 }, () => k.at([-0.2, 0.3, -0.2], () => {
-      k.box(0.56, 0.7, 0.56, M.petrol, { b: 0.05 }); k.at([0, 0.7, 0], () => k.roof(0.7, 0.24, 0.7, M.copperOld)); k.at([0, 0.26, 0.285], () => k.box(0.3, 0.26, 0.01, M.window, { b: 0 }));
+      k.box(0.56, 0.7, 0.56, M.petrol, { b: 0.05 }); k.at([0, 0.7, 0], () => k.roof(0.7, 0.24, 0.7, M.roof)); k.at([0, 0.26, 0.285], () => k.box(0.3, 0.26, 0.01, M.window, { b: 0 }));
       k.at([0.1, 0.62, 0.1], [0, -PI / 4, 0], () => { k.at([0.2, 0, 0], [0, 0, 0.62], () => { for (const z of [-0.1, 0.1]) k.at([0.6, 0, z], () => k.box(1.36, 0.08, 0.06, M.iron)); for (let i = 0; i < 6; i++) k.at([0.08 + i * 0.22, 0.02, 0], () => k.box(0.04, 0.05, 0.2, M.brassDark, { b: 0 })); k.at([1.28, 0.02, 0], [H, 0, 0], () => k.spin('y', { speed: 1 }, () => k.cyl(0.13, 0.08, M.brass, { y0: -0.04, seg: 12 }))); });
         k.at([1.24, 0, 0], () => k.slide('y', { speed: 0.5, amp: 0.2 }, () => { k.at([0, 0.05, 0], () => k.cyl(0.014, 0.72, M.ironDark, { seg: 5, b: 0 })); k.at([0, -0.02, 0], () => k.box(0.2, 0.07, 0.2, M.brass)); k.at([0, -0.27, 0], () => { for (let i = 0; i < 3; i++) k.at([0, i === 2 ? 0.17 : 0.06, i === 2 ? 0 : i ? 0.1 : -0.1], [0, 0, H], () => k.cyl(0.09, 0.66, M.wood, { y0: -0.33, seg: 8 })); }); })); });
       k.at([-0.34, 0.2, -0.05], () => k.box(0.24, 0.4, 0.44, M.iron)); k.at([-0.34, 0.6, -0.05], () => k.cyl(0.06, 0.34, M.iron, { seg: 8 }));
@@ -189,7 +190,7 @@ const MODELS = {
     // Förderkorb
     k.slide('y', { speed: 0.25, amp: 1.05 }, () => k.at([0, 1.55, 0], () => { k.box(0.6, 0.06, 0.6, M.iron); k.box(0.5, 0.36, 0.5, M.coal, { y0: 0.06, b: 0.08 }); k.box(0.64, 0.06, 0.64, M.brass, { y0: 0.78 }); for (const x of [-0.28, 0.28]) for (const z of [-0.28, 0.28]) k.at([x, 0, z], () => k.box(0.04, 0.8, 0.04, M.brass, { b: 0 })); k.at([0, 0.8, 0], () => k.cyl(0.014, 1.0, M.ironDark, { seg: 5, b: 0 })); }));
     // Maschinenhaus
-    k.at([1.0, 0.18, -0.95], () => { k.box(0.78, 0.8, 0.84, M.brick, { b: 0.03 }); k.at([0, 0.8, 0], () => k.roof(0.94, 0.4, 0.98, M.copperOld, { gable: M.brick })); k.at([0, 0.24, 0.425], () => k.box(0.34, 0.36, 0.01, M.window, { b: 0 })); }); chimney(k, 1.2, -1.2, 1.1, 1.5, 0.12, M.brickDark);
+    k.at([1.0, 0.18, -0.95], () => { k.box(0.78, 0.8, 0.84, M.brick, { b: 0.03 }); k.at([0, 0.8, 0], () => k.roof(0.94, 0.4, 0.98, M.roof, { gable: M.brick })); k.at([0, 0.24, 0.425], () => k.box(0.34, 0.36, 0.01, M.window, { b: 0 })); }); chimney(k, 1.2, -1.2, 1.1, 1.5, 0.12, M.brickDark);
     k.pipe([[1.0, 1.4, -0.7], [0.4, 3.0, -0.35], [0.2, 4.7, -0.3]], 0.02, M.ironDark, { bend: 0.1, seg: 5 });
     k.at([-1.05, 0.18, 1.0], () => { for (const [x, z, s] of [[0, 0, 0.26], [0.2, 0.16, 0.18], [-0.2, 0.14, 0.2], [0.04, 0.28, 0.16]]) k.at([x, 0, z], () => k.sphere(s, M.coal, { half: true, sy: 0.8, seg: 7, rings: 3 })); });
     signal(k, [1.2, 0.18, 0.9]);
@@ -386,7 +387,7 @@ const MODELS = {
     plinth(k, 1.84, 1.84, M.stoneDark, M.wood);
     for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) k.at([x, 0.16, z], () => k.box(0.1, 1.3, 0.1, M.woodDark));
     for (const y of [0.62, 1.1]) k.at([0, y, 0], () => k.box(1.7, 0.05, 1.7, M.wood, { b: 0.01 }));
-    k.at([0, 1.46, 0], () => { k.roof(1.96, 0.42, 1.96, M.copperOld, { gable: M.wood }); });
+    k.at([0, 1.46, 0], () => { k.roof(1.96, 0.42, 1.96, M.roof, { gable: M.wood }); });
     crate(k, [-0.45, 0.17, 0.42], 0.44, 0.05); crate(k, [0.1, 0.17, 0.5], 0.36, -0.1); crate(k, [0.5, 0.17, -0.3], 0.48);
     k.at([0.55, 0.17, 0.45], () => { k.lathe([[0.15, 0], [0.18, 0.18], [0.15, 0.36], [0, 0.36]], M.woodLight, 10); for (const y of [0.08, 0.28]) k.at([0, y, 0], () => k.torus(0.168, 0.014, M.iron, { seg: 12, tube: 4 })); });
     // Rohrpost
@@ -400,7 +401,7 @@ const MODELS = {
   rampe(k) {
     k.box(1.88, 0.3, 1.88, M.stoneDark, { b: 0.04, noBottom: true }); k.at([0, 0.29, 0], () => { for (let i = 0; i < 6; i++) k.at([0, 0, -0.75 + i * 0.3], () => k.box(1.76, 0.05, 0.27, i % 2 ? M.wood : M.woodLight, { b: 0.012 })); });
     for (const x of [-0.8, 0.8]) k.at([x, 0.32, -0.8], () => k.box(0.12, 1.7, 0.12, M.green)); for (const x of [-0.8, 0.8]) k.at([x, 0.32, 0.55], () => k.box(0.1, 1.4, 0.1, M.green));
-    k.at([0, 1.86, -0.12], [0.2, 0, 0], () => { for (let i = 0; i < 6; i++) k.at([-0.8 + i * 0.32, 0, 0], () => k.box(0.32, 0.04, 1.6, i % 2 ? M.cream : M.red, { b: 0.005 })); });
+    k.at([0, 1.86, -0.12], [0.2, 0, 0], () => { for (let i = 0; i < 6; i++) k.at([-0.8 + i * 0.32, 0, 0], () => { const m = i % 2 ? CLOTH_CREAM : CLOTH_RED; k.box(0.32, 0.04, 1.6, m, { b: 0.005 }); k.at([0, 0.01, 0.79], [-0.2, 0, 0], () => { k.at([0, -0.12, 0], () => k.box(0.32, 0.13, 0.025, m, { b: 0 })); k.at([0, -0.12, -0.0125], [H, 0, 0], () => k.cyl(0.16, 0.025, m, { seg: k.lite ? 8 : 16, b: 0 })); }); }); k.at([0, 0.045, 0.79], [0, 0, H], () => k.cyl(0.028, 1.94, M.brass, { y0: -0.97, seg: 8, b: 0 })); });
     // Waage mit Zeiger
     k.at([0.45, 0.34, -0.5], () => { k.box(0.44, 0.5, 0.3, M.iron, { b: 0.04 }); k.at([0, 0.5, 0], () => k.cyl(0.05, 0.14, M.brass)); gauge(k, [0, 0.8, 0.02], null, 0.2); });
     k.at([-0.4, 0.34, 0.1], () => { crate(k, [0, 0, 0], 0.42, 0.1); crate(k, [0.04, 0.35, 0.02], 0.32, 0.5); crate(k, [-0.1, 0, -0.52], 0.36, -0.1); });
@@ -440,17 +441,17 @@ const MODELS = {
 };
 
 // ── Förderband: gerade und zwei Kurven, Fahrtrichtung -z ─────────────────────
-const TOP = 0.34;
+const TOP = 0.34, GURT = ['#574437', 0, 0.75, 7];
 function belt(k, curve) {
   const strip = (pts, w, m, along) => { // Gurt aus Querstreifen, aAnim.y trägt die Strecke
     for (let i = 0; i + 1 < pts.length; i++) {
       const ids = [];
-      for (const j of [i, i + 1]) for (const s of [-1, 1]) { const [x, z, nx, nz] = pts[j]; k.now.anim = { a: [0, along(j), 0, 0], p: [0, 0, 0] }; ids.push(k.vert([x + nx * w * s, TOP, z + nz * w * s], [0, 1, 0], m)); }
-      k.now.anim = null;
+      for (const j of [i, i + 1]) for (const s of [-1, 1]) { const [x, z, nx, nz] = pts[j]; k.now.anim = { a: [0, along(j), 0, 0], p: [0, 0, 0] }; k.now.extra = s > 0 ? 255 : 0; ids.push(k.vert([x + nx * w * s, TOP, z + nz * w * s], [0, 1, 0], m)); }
+      k.now.anim = null; k.now.extra = 0;
       k.tri(ids[0], ids[1], ids[3]); k.tri(ids[0], ids[3], ids[2]);
     }
   };
-  const gurt = ['#5a4232', 0, 0.8, 7];
+  const gurt = GURT;
   if (!curve) {
     strip([[0, 0.5, 1, 0], [0, -0.5, 1, 0]], 0.33, gurt, j => j);
     for (const s of [-1, 1]) { k.at([s * 0.39, 0.14, 0], () => k.box(0.1, 0.26, 1, M.iron, { b: 0.025 })); k.at([s * 0.39, 0.39, 0], () => k.box(0.06, 0.025, 1, M.brass, { b: 0.008 })); k.detail(() => k.rivets([[s * 0.445, 0.27, -0.25], [s * 0.445, 0.27, 0.25]], M.brass, 0.028)); k.at([s * 0.36, 0, 0], () => k.box(0.09, 0.16, 0.16, M.woodDark, { noBottom: true })); }
@@ -459,17 +460,20 @@ function belt(k, curve) {
   }
   // Kurve: kommt von der Seite (s = -1 von links in Fahrtrichtung), Mittelpunkt in der Ecke
   const s = curve === 1 ? -1 : 1, cx = s * 0.5, cz = -0.5, n = k.lite ? 4 : 8, pts = [];
-  for (let i = 0; i <= n; i++) { const a = H * i / n; pts.push([cx - s * Math.sin(a) * 0.5, cz + Math.cos(a) * 0.5, s * Math.sin(a), -Math.cos(a)]); }
+  for (let i = 0; i <= n; i++) { const a = H * i / n; pts.push([cx - s * Math.sin(a) * 0.5, cz + Math.cos(a) * 0.5, Math.sin(a), -s * Math.cos(a)]); }
   // Breite zeigt immer nach rechts in Fahrtrichtung, damit die Oberseite oben bleibt
-  strip(pts.map(p => [p[0], p[1], p[2] * -s * -1 * (s > 0 ? 1 : -1), p[3] * (s > 0 ? 1 : -1)]), 0.33, gurt, j => j / n * 0.785);
+  strip(pts, 0.33, gurt, j => j / n * 0.8);
   const wall = (R, m, y0, h, w) => { for (let i = 0; i < n; i++) { const a = H * i / n, b = H * (i + 1) / n, P = (t, r) => [cx - s * Math.sin(t) * r, cz + Math.cos(t) * r]; const r0 = R - w / 2, r1 = R + w / 2; const top = [[...P(a, r0)], [...P(b, r0)], [...P(b, r1)], [...P(a, r1)]].map(([x, z]) => [x, y0 + h, z]); k.quad(s > 0 ? top.reverse() : top, [0, 1, 0], m); for (const [r, o] of [[r0, -1], [r1, 1]]) { const A = P(a, r), B = P(b, r), mid = (a + b) / 2, nn = [-s * Math.sin(mid) * o, 0, Math.cos(mid) * o]; const q = [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y0 + h, B[1]], [A[0], y0 + h, A[1]]]; k.quad((o > 0) === (s > 0) ? q.reverse() : q, nn, m); } } };
   wall(0.89, M.iron, 0.14, 0.26, 0.1); wall(0.89, M.brass, 0.4, 0.015, 0.06); wall(0.11, M.iron, 0.14, 0.26, 0.1); wall(0.11, M.brass, 0.4, 0.015, 0.05);
-  k.at([-s * 0.1, 0, 0.1], () => k.box(0.14, 0.16, 0.14, M.woodDark, { noBottom: true })); k.at([0, 0.2, 0], () => k.box(0.5, 0.04, 0.5, M.ironDark, { b: 0 }));
+  // Unterseite folgt der Kurve, sonst schaut eine Ecke unter dem Rahmen hervor
+  wall(0.5, M.ironDark, 0.2, 0.04, 0.72);
+  for (const t of [0.3, 1.27]) k.at([cx - s * Math.sin(t) * 0.86, 0, cz + Math.cos(t) * 0.86], [0, s * t, 0], () => k.box(0.16, 0.16, 0.09, M.woodDark, { noBottom: true }));
+  k.detail(() => { for (const t of [0.26, 0.79, 1.31]) k.at([cx - s * Math.sin(t) * 0.945, 0.27, cz + Math.cos(t) * 0.945], () => k.sphere(0.028, M.brass, { seg: 6, rings: 3 })); });
 }
 MODELS.band = k => belt(k, 0); MODELS.band1 = k => belt(k, 1); MODELS.band2 = k => belt(k, 2);
 MODELS.kreuzung = k => {
   belt(k, 0);
-  k.at([0, 0.02, 0], [0, H, 0], () => { const g = ['#5a4232', 0, 0.8, 7]; const ids = []; for (const [z, a] of [[0.5, 0], [-0.5, 1]]) for (const s of [-1, 1]) { k.now.anim = { a: [0, a, 0, 0], p: [0, 0, 0] }; ids.push(k.vert([0.33 * s, TOP + 0.01, z], [0, 1, 0], g)); } k.now.anim = null; k.tri(ids[0], ids[1], ids[3]); k.tri(ids[0], ids[3], ids[2]); });
+  k.at([0, 0.02, 0], [0, H, 0], () => { const g = GURT; const ids = []; for (const [z, a] of [[0.5, 0], [-0.5, 1]]) for (const s of [-1, 1]) { k.now.anim = { a: [0, a, 0, 0], p: [0, 0, 0] }; k.now.extra = s > 0 ? 255 : 0; ids.push(k.vert([0.33 * s, TOP + 0.01, z], [0, 1, 0], g)); } k.now.anim = null; k.now.extra = 0; k.tri(ids[0], ids[1], ids[3]); k.tri(ids[0], ids[3], ids[2]); });
   for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) k.at([x, 0, z], () => { k.box(0.14, 0.46, 0.14, M.brass, { b: 0.025 }); k.at([0, 0.46, 0], () => k.sphere(0.05, M.brassDark, { seg: 8, half: true, rings: 4 })); });
 };
 MODELS.endstueck = k => { k.at([0, 0.24, -0.46], [0, 0, H], () => k.cyl(0.1, 0.72, M.brass, { y0: -0.36, seg: 10 })); };
