@@ -16,7 +16,7 @@ export const U = {
   uWolk: { value: 0 }, uGisch: { value: 1 }, uBlitz: { value: 0 }, uBlitzD: { value: V3(0, .3, -1) } // nur Brücke: Wolken, Seegang, Blitz
 };
 
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
 uniform float uTime, uBeat, uFogD, uHeroS; uniform vec3 uFogA, uFogB, uSky, uGround, uKey, uKeyC, uEnvC, uAccent, uHero, uHeroC, uSun, uSunC, uRim;
 vec3 fog(vec3 c, vec3 p) {
   float d = length(p), f = 1. - exp(-pow(d * uFogD, 1.5));
@@ -25,7 +25,7 @@ vec3 fog(vec3 c, vec3 p) {
   return mix(c, fc, f);
 }`;
 // Anfang: Die Lampen der ersten Halle springen Feld für Feld an. uWake.x ist die Front (Welt-z), davor ist es noch dunkel
-const WAKE = /* glsl */`
+export const WAKE = /* glsl */`
 uniform vec2 uWake;
 float wake(float z) { float q = floor(z / 16.) * 16. - uWake.x; return q < 0. ? uWake.y : 1. + 1.5 * exp(-q * .055); }`;
 
@@ -333,7 +333,7 @@ void main() {
   float F = .025 + .975 * pow(1. - max(dot(N, V), 0.), 5.); vec3 R = reflect(-V, N); R.y = abs(R.y);
   vec3 body = mix(vec3(.006, .045, .07), vec3(.03, .22, .235), smoothstep(.42, .72, a.x * .5 + b.x * .5)) * (uSky * 1.7 + uKeyC * .7), refl = mix(uFogB, uZen, smoothstep(0., .5, R.y)) + uSunC * pow(max(dot(R, uSun), 0.), 6.) * .7 + vec3(.5, .65, 1.) * uBlitz * .5;
   vec3 col = mix(body, refl, min(F, .82)) + uSunC * (pow(max(dot(R, uSun), 0.), 180.) * 9.);
-  vec4 e = texture2D(uNoise, w * .017 + c.xz * .06 + vec2(t * 2., 0.)), q = texture2D(uNoise, w * vec2(.11, .07) - t * 2.); float foam = smoothstep(.58, .80, e.x * .5 + q.y * .34 + b.x * .28 + uGisch * .04 - .06) * (.35 + .65 * q.x) * fein; col = mix(col, (uSky * 1.5 + uKeyC * .8) * .9, foam * min(1., .35 + uGisch * .3));
+  vec4 e = texture2D(uNoise, w * .017 + c.xz * .06 + vec2(t * 2., 0.)), q = texture2D(uNoise, w * vec2(.11, .07) - t * 2.); float foam = smoothstep(.58, .80, e.x * .5 + q.y * .34 + b.x * .28 + uGisch * .04 - .06) * (.35 + .65 * q.x) * fein * smoothstep(0., .5, uGisch); col = mix(col, (uSky * 1.5 + uKeyC * .8) * .9, foam * min(1., .35 + uGisch * .3));
   gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
 // Staudamm: fließendes Wasser. uv = (quer, stromab) in Metern, schaum 0…1 je Ecke
@@ -381,7 +381,7 @@ const TIEFE_V = `void main() { mat4 m = modelMatrix;
 // NaN oder Inf würde über das Leuchten das ganze Bild schwarz machen. Darum läuft jede Farbe durch rein()
 const REIN = 'vec3 rein(vec3 c) { return vec3(c.r > 0. ? min(c.r, 60.) : 0., c.g > 0. ? min(c.g, 60.) : 0., c.b > 0. ? min(c.b, 60.) : 0.); }\n';
 const sicher = f => f.replace('void main()', 'void bild()') + `\n${REIN}void main() { bild(); vec4 c = gl_FragColor; gl_FragColor = vec4(rein(c.rgb), c.a > 0. ? min(c.a, 1.) : 0.); }`;
-const mat = (vertexShader, fragment, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: sicher(fragment), uniforms: { ...U, ...uniforms }, ...extra });
+export const mat = (vertexShader, fragment, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: sicher(fragment), uniforms: { ...U, ...uniforms }, ...extra });
 const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
 export const M = {
   werk: mat(WERK_V, WERK_F), road: mat(ROAD_V, ROAD_F, { side: THREE.DoubleSide }), glow: mat(GLOW_V, GLOW_F, ADD), lava: mat(LAVA_V, LAVA_F),

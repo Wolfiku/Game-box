@@ -6,6 +6,7 @@ import { Path, BEAT, newFrame, dot, smooth } from '../path.js';
 import { LEVEL } from '../level1.js';
 import { LEVEL2 } from '../level2.js';
 import { LEVEL3 } from '../level3.js';
+import { LEVEL4 } from '../level4.js';
 import { layout, advance } from '../things.js';
 
 export const MIN = 1.15; // Sekunden zwischen "frei zu sehen" und "da"
@@ -18,7 +19,7 @@ export function sightTimes(level) {
     const deck = /[tTf]/.test(row.code), hole = /[gF]/.test(row.code), h = row.dach ? 2.7 : 0; if (deck) continue; let first = 0;
     for (let q = 2.2; q > .3; q -= .05) {
       const t = row.beat * BEAT - q; if (t < 0) continue; advance?.(data, t); const s = path.S(t), [, dist, high, yawD, look, , , , , ty] = key(level.camera, t / BEAT), yaw = yawD * Math.PI / 180, on = data.decks?.some(d => s >= d.s && s <= d.s + d.len && data.rows.some(r => r.beat === d.beat && r.line === d.lane)) ? 2.7 : 0, cs = s - dist * Math.cos(yaw), cam = put(at(cs), dist * Math.sin(yaw), high + on), aim = put(at(s + look), 0, ty + on), dir = sub(aim, cam);
-      const os = data.obstacles.filter(o => o.beat === row.beat && [...row.code].some(c => 'xjrcdsvaLwob'.includes(c))), S1 = os.length ? os[0].s : path.B(row.beat), f = at(S1), ys = hole ? [.05] : /r|d/.test(row.code) && !/x/.test(row.code) ? [1.3, 2, 2.7] : /j|c|b/.test(row.code) && !/x/.test(row.code) ? [.45, .7, 1] : [.6, 1.2, 1.9]; let n = 0, m = 0;
+      const os = data.obstacles.filter(o => o.beat === row.beat && [...row.code].some(c => 'xjrcdsvaLwobk'.includes(c))), S1 = os.length ? os[0].s : path.B(row.beat), f = at(S1), ys = hole ? [.05] : /r|d/.test(row.code) && !/x/.test(row.code) ? [1.3, 2, 2.7] : /j|c|b/.test(row.code) && !/x/.test(row.code) ? [.45, .7, 1] : [.6, 1.2, 1.9]; let n = 0, m = 0;
       for (const x of hole ? [-2.3, 0, 2.3] : /rrr|jjj|bbb/.test(row.code) ? [-2.3, 0, 2.3] : os.map(o => o.x)) for (const y of ys) { const to = put(f, x, y + h), v = sub(to, cam), c = dot(v, dir) / Math.hypot(...v) / Math.hypot(...dir); m++; if (c > Math.cos(.56) && free(cam, Math.min(s, cs), to, S1)) n++; }
       if (n >= m * .5) first = first || q; else first = 0;
     }
@@ -29,4 +30,4 @@ export function sightTimes(level) {
   return out;
 }
 
-for (const L of [LEVEL, LEVEL2, LEVEL3]) test(`${L.name}: jedes Hindernis ist mindestens ${MIN} s vorher zu sehen`, () => assert.deepEqual(sightTimes(L).filter(r => r.sicht < MIN).map(r => `Schlag ${r.beat} ${r.code}: ${r.sicht} s`), []));
+for (const L of [LEVEL, LEVEL2, LEVEL3, LEVEL4]) test(`${L.name}: jedes Hindernis ist mindestens ${MIN} s vorher zu sehen`, () => assert.deepEqual(sightTimes(L).filter(r => r.sicht < MIN).map(r => `Schlag ${r.beat} ${r.code}: ${r.sicht} s`), []));

@@ -68,7 +68,9 @@ const KIND = {
   // Nur auf der Brücke. v: Tempo auf der Strecke, len: Länge hinter der Vorderkante, top: darüber hinweg kann man springen
   v: { act: 'dodge', color: RED, v: 9, len: 4.6 }, a: { act: 'dodge', color: RED, v: AUTO, len: 4.4, top: 1.25 }, w: { act: 'dodge', color: RED, len: 4.4, top: 1.25 }, L: { act: 'dodge', color: RED, v: AUTO, len: 15 },
   // Nur am Staudamm. o: Felsbrocken von oben, b: Baumstamm rollt entgegen
-  o: { act: 'dodge', color: RED }, b: { act: 'jump', color: YELLOW, v: -9 }
+  o: { act: 'dodge', color: RED }, b: { act: 'jump', color: YELLOW, v: -9 },
+  // Nur in der Stadt. k: schwingende Abrissbirne
+  k: { act: 'dodge', color: RED }
 };
 // Fahrende Hindernisse treffen den Roboter genau auf ihrem Schlag. t: Zeit der Level-Uhr
 const RUCK = .5; // so weich fährt ein stehender Lkw an (Sekunden)

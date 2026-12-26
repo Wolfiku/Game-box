@@ -37,6 +37,17 @@ const SONG = {
       { kick: 1, snare: 1, hat: 1, bass: 3, arp: .9, pad: .3, lead: 0, metal: 1 }, { kick: 1, snare: .8, hat: 2, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 },
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .5, lead: .5, metal: .5 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .3 }],
     still: n => n >= 118 && n < 130 || n >= 380 && n < 400 || n >= 648 && n < 666 || n >= 992 && n < 1008, hits: [130, 400, 666]
+  },
+  // Die Stadt: Neonnacht in a-Moll. Beim großen Sprung und im Stromausfall bleibt nur die Luft
+  stadt: {
+    dark: [[33, [57, 60, 64]], [41, [57, 60, 65]], [36, [55, 60, 64]], [43, [55, 59, 62]]], light: [[41, [60, 65, 69]], [43, [62, 67, 71]], [45, [60, 64, 69]], [36, [60, 64, 67]]], bright: [2, 7], low: 0, end: [36, [64, 67, 72, 76]],
+    lead: [[0, 76], [2, 79], [6, 81], [10, 79], [12, 76], [16, 77], [20, 76], [22, 72], [28, 74], [32, 76], [34, 79], [38, 84], [42, 83], [44, 79], [48, 79], [52, 77], [54, 74], [58, 71], [60, 74]],
+    mix: [
+      { kick: 1, snare: .8, hat: 2, bass: 2, arp: .8, pad: .8, lead: .4, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .8, metal: 0 },
+      { kick: 1, snare: .9, hat: 1, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .5, lead: .7, metal: .5 },
+      { kick: 1, snare: .7, hat: 1, bass: 2, arp: 1, pad: 1, lead: 0, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .6, pad: .4, lead: .6, metal: 1 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .7, lead: .5, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .3 }],
+    still: n => n >= 310 && n < 329 || n >= 502 && n < 558 || n >= 992 && n < 1006, hits: [329, 558]
   }
 };
 
@@ -134,6 +145,8 @@ export class Sound {
     else if (name === 'sirene') { const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .8; const e = E(.26, 1.7, .25); f.connect(e); e.connect(this.verb); for (const d of [1, 1.006]) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * d, t); o.frequency.linearRampToValueAtTime(620 * d, t + .7); o.frequency.linearRampToValueAtTime(340 * d, t + 1.7); o.connect(f); o.start(t); o.stop(t + 1.75); } }
     else if (name === 'dammbruch') { this.noise(t, 3.2, .7 * v, 'lowpass', 1500, .5, F, 90); this.osc('sine', 58, t, 2.2, E(.75, 2.2, .004), 22); for (let i = 0; i < 7; i++) this.noise(t + i * .11 + Math.random() * .05, .14, .34 * v, 'bandpass', 350 + Math.random() * 900, 1.3, F, 160); this.clank(t + .05, .2 * v); }
     else if (name === 'schwall') { this.noise(t, 2.2, .5, 'bandpass', 700, .5, F, 2400); this.osc('sine', 70, t, 1.2, E(.4, 1.2, .02), 34); }
+    else if (name === 'stromaus') { this.osc('sawtooth', 220, t, 1.5, E(.3, 1.5, .01), 24); this.osc('square', 110, t, 1.2, E(.14, 1.2, .01), 20); this.noise(t, .5, .4, 'lowpass', 2400, .7, F, 90); this.clank(t, .3); }
+    else if (name === 'stroman') { this.osc('sine', 60, t, 1.1, E(.7, 1.1, .01), 40); this.osc('sawtooth', 55, t, 1.2, E(.16, 1.2, .3), 440); this.noise(t, 1, .3, 'bandpass', 500, .8, F, 6000); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }

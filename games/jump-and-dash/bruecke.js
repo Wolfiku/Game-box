@@ -32,12 +32,13 @@ export class Traffic {
       for (const d of this.data.decks) { const e = d.s - s; if (e < -d.len - 14 || e > 300) continue; this.place(d.s + d.len / 2, d.x, 0, X).multiply(A.makeTranslation(0, 0, d.len / 2)); dark(X, 1, d.len); X.multiply(A.makeScale(1, 1, d.len / F.LEN)); P[d.pool].add(X); P.tl.add(X, 1, .5, .5, .7); }
       for (const o of this.data.obstacles) {
         const d = o.s - s; if (d < -18 || d > 290 || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, o.h || 0, X); const col = o.col;
+        if (this.extra?.(o, X, k, beat * BEAT)) continue; // Eigenes der Stadt
         if (o.type === 'c') { X.multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s0)) * .07, 0)); P.c.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .72, .4, .5)).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(B); } P.gj.add(o.m ??= this.place(o.s, o.x, 0), 1, 1, 1, k); }
         else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); X.multiply(A.makeTranslation(sin(time * 2.4 + o.s0) * .12, 1.95 + sin(time * 4 + o.s0) * .07, 0)); P.d.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
         else if (o.type === 'a' || o.type === 'w') { dark(X, .94, 4.4); P.a.add(X, col[0], col[1], col[2], 1); const w = o.type === 'w'; P.hl.add(X, 1, 1, 1, w ? .6 : 1); P.gx.add(X, 1, 1, 1, k * (w ? .8 : 1.15)); }
-        else if (o.type === 'L') { dark(X, 1.05, 15); P.L.add(X); P.hL.add(X); P.gx.add(X, 1, 1, 1, k * 1.15); }
+        else if (o.type === 'L') { dark(X, 1.05, 15); P[o.pool || 'L'].add(X); P.hL.add(X); P.gx.add(X, 1, 1, 1, k * 1.15); }
         else if (o.type === 'v') { dark(X, 1, 4.6); P.v.add(X, col[0] * .5 + .5, col[1] * .5 + .5, col[2] * .5 + .5, 1); P.tl.add(X); P.gx.add(X, 1, 1, 1, k); }
-        else if (o.type === 'x') { dark(X, 1, 1.4); P.x.add(X); P.gx.add(X, 1, 1, 1, k); }
+        else if (o.type === 'x') { dark(X, 1, 1.4); P[o.pool || 'x'].add(X); P.gx.add(X, 1, 1, 1, k); }
         else { const n = o.wide ? o.type.toUpperCase() : 'j'; P[n].add(X); P['g' + n].add(X, 1, 1, 1, k); }
       }
       for (const n of this.data.nuts) { const d = n.s - s; if (n.got || d < -8 || d > 190) continue; this.place(n.s, n.x, n.y, X).multiply(A.makeRotationY(time * 3.2 + n.s0 * .11)); P.nut.add(X); }

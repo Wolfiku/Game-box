@@ -347,6 +347,7 @@ const SAVE_INFO = {
     if (s.done) facts.push(['Wenigste Stürze', s.fewest ? String(s.fewest) : 'keiner']);
     const b = s.levels?.bruecke; if (b?.tries) facts.push(['Brücke', b.done ? `${b.best} von 384 Muttern` : `${Math.floor(b.far * 100)} % geschafft`]);
     const d = s.levels?.staudamm; if (d?.tries) facts.push(['Staudamm', d.done ? `${d.best} von 420 Muttern` : `${Math.floor(d.far * 100)} % geschafft`]);
+    const c = s.levels?.stadt; if (c?.tries) facts.push(['Stadt', c.done ? `${c.best} von 410 Muttern` : `${Math.floor(c.far * 100)} % geschafft`]);
     return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 398 } };
   },
   'games/kesselwerk/index.html': read => {

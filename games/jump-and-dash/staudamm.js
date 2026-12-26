@@ -63,7 +63,7 @@ export class Treibgut {
 }
 
 // Gischtwolken: Ringspeicher aus weichen Flecken
-class Gischt {
+export class Gischt {
   constructor(group, max = 120) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.index); g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); const at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     this.p = at('ip', 4); this.a = at('ia', 3); g.instanceCount = max; this.L = Array.from({ length: max }, () => ({ life: 0 })); this.i = 0; this.mesh = new THREE.Mesh(g, M.gischt); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; group.add(this.mesh);
