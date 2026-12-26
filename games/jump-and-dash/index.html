@@ -56,7 +56,16 @@
   <button type="button" id="p-sound" aria-pressed="true">Ton an</button>
 </section>
 
-<div id="load"><div><i></i></div><p>Die Maschinen laufen an</p></div>
+<div id="load"><div><i></i></div><p>Die Maschinen laufen an</p><button type="button" id="l-neu" hidden>Neu laden</button><small id="l-grund"></small></div>
+<script>
+// Geht etwas schief, steht hier warum. Sonst bliebe der Bildschirm einfach dunkel
+window.panne = (text, grund) => {
+  const l = document.getElementById('load'); document.body.dataset.screen = 'load'; l.classList.add('panne'); l.querySelector('p').textContent = text;
+  document.getElementById('l-grund').textContent = grund ? 'Grund: ' + String(grund).slice(0, 140) : ''; const b = document.getElementById('l-neu'); b.hidden = false; b.onclick = () => { try { sessionStorage.removeItem('jd_verlust'); } catch {} location.reload(); };
+};
+addEventListener('error', e => { if (e.target.tagName === 'LINK') return; if (document.body.dataset.screen === 'load') panne(e.target.src ? 'Eine Datei wurde nicht geladen.' : 'Das Spiel konnte nicht starten.', e.message || (e.target.src || '').split('/').pop()); }, true);
+setTimeout(() => { if (document.body.dataset.screen === 'load' && document.getElementById('l-neu').hidden) panne('Das Laden dauert ungewöhnlich lange.', window.JumpDash ? 'Aufbau' : 'Dateien fehlen'); }, 25000);
+</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

@@ -377,7 +377,11 @@ const TIEFE_V = `void main() { mat4 m = modelMatrix;
 #endif
   gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.); }`;
 
-const mat = (vertexShader, fragmentShader, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...extra });
+// Kein Bildpunkt darf überlaufen: An schmalen Dreiecken rechnen Grafikchips mit Werten außerhalb des Dreiecks. Ein einziges
+// NaN oder Inf würde über das Leuchten das ganze Bild schwarz machen. Darum läuft jede Farbe durch rein()
+const REIN = 'vec3 rein(vec3 c) { return vec3(c.r > 0. ? min(c.r, 60.) : 0., c.g > 0. ? min(c.g, 60.) : 0., c.b > 0. ? min(c.b, 60.) : 0.); }\n';
+const sicher = f => f.replace('void main()', 'void bild()') + `\n${REIN}void main() { bild(); vec4 c = gl_FragColor; gl_FragColor = vec4(rein(c.rgb), c.a > 0. ? min(c.a, 1.) : 0.); }`;
+const mat = (vertexShader, fragment, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader: sicher(fragment), uniforms: { ...U, ...uniforms }, ...extra });
 const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
 export const M = {
   werk: mat(WERK_V, WERK_F), road: mat(ROAD_V, ROAD_F, { side: THREE.DoubleSide }), glow: mat(GLOW_V, GLOW_F, ADD), lava: mat(LAVA_V, LAVA_F),
@@ -478,7 +482,7 @@ export function makeTextures(renderer) {
 const QUAD_V = `varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const DOWN_F = /* glsl */`
 precision highp float; varying vec2 vUv; uniform sampler2D tex; uniform vec2 px; uniform float first;
-vec3 s(vec2 o) { return min(texture2D(tex, vUv + o * px).rgb, vec3(40.)); }
+${REIN}vec3 s(vec2 o) { return min(rein(texture2D(tex, vUv + o * px).rgb), vec3(40.)); }
 void main() {
   vec3 c = s(vec2(0.)) * 4. + s(vec2(-1., -1.)) + s(vec2(1., -1.)) + s(vec2(-1., 1.)) + s(vec2(1., 1.)); c /= 8.;
   if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(1., 3.2, l); c /= 1. + l * .06; }
@@ -493,7 +497,7 @@ void main() {
 }`;
 const OUT_F = /* glsl */`
 precision highp float; varying vec2 vUv; uniform sampler2D tex, glow; uniform vec2 mid; uniform float speed, bloom, flash, dark, glitch, t, asp, wipe, tilt; uniform vec3 tint;
-vec3 aces(vec3 x) { x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+${REIN}vec3 aces(vec3 x) { x = rein(x) * .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 uv = vUv;
@@ -532,7 +536,8 @@ export class Post {
   }
   size(w, h, samples) {
     this.rt?.dispose(); this.mips.forEach(m => m.dispose());
-    const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+    if (this.ohne > 0) samples = 0; // Rückfall, falls ein Gerät nur Schwarz zeigt: erst ohne Kantenglättung, dann mit einfachen Farben
+    const o = { type: this.ohne > 1 ? THREE.UnsignedByteType : THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     this.rt = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples });
     this.mips = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
     this.u.asp.value = w / h;

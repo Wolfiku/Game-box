@@ -92,3 +92,6 @@ body:not([data-screen="load"]) #load { opacity: 0; visibility: hidden; pointer-e
 @media (max-width: 760px) { #menu, #map-info, #done { padding-bottom: calc(var(--b) + 56px); } } /* Platz für den Menüknopf der Game-Box unten links */
 @media (orientation: landscape) and (max-height: 500px) { #menu, #map-info, #done { padding-bottom: calc(var(--b) + 6px); } #map-info #map-lock { height: 48px; } .main { padding: 9px 20px 11px; } }
 @media (prefers-reduced-motion: reduce) { #tap, #count.pop svg, #map-info.neu > div, #fail.on b, #done, #done h2 { animation: none; } }
+/* Panne beim Laden: Text, Grund und Knopf statt eines dunklen Bildschirms */
+#load button { margin-top: 6px; min-height: 52px; padding: 0 28px; border: 0; border-radius: 14px; background: var(--orange); color: #1a0f08; font: inherit; font-weight: 700; } #load button[hidden] { display: none; }
+#load small { max-width: 80vw; text-align: center; font-size: 14px; color: var(--cream); overflow-wrap: anywhere; } #load.panne div { display: none; } #load.panne p { max-width: 80vw; text-align: center; }
