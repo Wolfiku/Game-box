@@ -1,0 +1,91 @@
+// ── Ton ───────────────────────────────────────────────────────────────────────
+// Alles wird live erzeugt. Die Musik hängt an der Level-Uhr: wird das Spiel langsamer, wird auch die Musik langsamer.
+import { clamp } from './path.js';
+
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+// Akkorde (Grundton Bass, Töne) je zwei Takte: d-Moll, B, F, C. In der hellen Halle beginnt es auf F
+const DARK = [[38, [62, 65, 69]], [34, [58, 62, 65]], [41, [60, 65, 69]], [36, [60, 64, 67]]], LIGHT = [[41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]], [34, [62, 65, 70]]];
+// Was je Halle spielt: Kick, Snare, Hi-Hat (Dichte), Bass-Muster, Arpeggio, Fläche, Melodie, Metall
+const MIX = [
+  { kick: 1, snare: 0, hat: 1, bass: 1, arp: .35, pad: .5, lead: 0, metal: .2 }, { kick: 1, snare: 1, hat: 1, bass: 2, arp: .3, pad: .3, lead: 0, metal: 1 },
+  { kick: 1, snare: 1, hat: 2, bass: 3, arp: .25, pad: .5, lead: 0, metal: .8 }, { kick: .9, snare: .6, hat: 1, bass: 1, arp: 1, pad: 1, lead: .5, metal: 0 },
+  { kick: 1, snare: 1, hat: 2, bass: 3, arp: .6, pad: .2, lead: 0, metal: .4 }, { kick: 1, snare: 1, hat: 1, bass: 2, arp: .8, pad: .8, lead: 1, metal: 0 },
+  { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .4, lead: .6, metal: .7 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: .8, pad: 1, lead: 1, metal: .3 }
+];
+const LEAD = [[0, 77], [3, 76], [6, 74], [8, 72], [14, 74], [16, 74], [22, 70], [24, 72], [32, 72], [35, 74], [38, 77], [40, 79], [46, 77], [48, 76], [54, 72], [56, 74]];
+
+export class Sound {
+  constructor() { this.on = true; this.step = null; this.clock = 0; this.combo = 0; this.comboAt = 0; }
+  // Browser geben den Ton erst nach einer Berührung frei
+  unlock() {
+    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { this.build(new C({ latencyHint: 'interactive' })); } catch { return; } }
+    if (this.ctx.state !== 'running' && !this.held) this.ctx.resume().catch(() => {});
+  }
+  build(c) {
+    this.ctx = c; const G = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.release.value = .18; comp.connect(c.destination);
+    this.master = G(this.on ? .85 : 0, comp); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.lp.connect(this.master);
+    this.music = G(.62, this.lp); this.fx = G(.8, this.master); this.duck = G(1, this.music); this.drums = G(1, this.music);
+    const d = c.createDelay(1), f = G(.36, d), h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 500; d.delayTime.value = 60 / 128 * .75; d.connect(h); h.connect(f); h.connect(this.duck); this.echo = G(.4, d);
+    // Hall: abklingendes Rauschen
+    const len = c.sampleRate * 2.2 | 0, ir = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); for (let i = 0; i < len; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; } const rv = c.createConvolver(); rv.buffer = ir; const rg = G(.5, this.lp); rv.connect(rg); this.verb = G(.5, rv);
+    const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; this.nb = nb;
+    const ws = c.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; cv[i] = Math.tanh(x * 3.2); } ws.curve = cv; this.dirt = G(.5, ws); ws.connect(this.duck);
+  }
+  setOn(v) { this.on = v; if (this.ctx) this.master.gain.setTargetAtTime(v ? .85 : 0, this.ctx.currentTime, .03); }
+  hold(v) { this.held = v; if (this.ctx) (v ? this.ctx.suspend() : this.ctx.resume()).catch?.(() => {}); }
+
+  env(at, peak, dur, to, atk = .004) { const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak, at + atk); g.gain.exponentialRampToValueAtTime(.0001, at + dur); g.connect(to); return g; }
+  osc(type, f, at, dur, to, f2, slide) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, at + (slide || dur)); o.connect(to); o.start(at); o.stop(at + dur + .02); return o; }
+  noise(at, dur, peak, type, f, q, to, f2) { const s = this.ctx.createBufferSource(); s.buffer = this.nb; s.loop = true; const b = this.ctx.createBiquadFilter(); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, at); if (f2) b.frequency.exponentialRampToValueAtTime(f2, at + dur); s.connect(b); b.connect(this.env(at, peak, dur, to)); s.start(at, Math.random() * .5); s.stop(at + dur + .02); }
+
+  // Jedes Bild: beat = Stelle im Level, rate = Tempo der Level-Uhr (1 = normal)
+  play(beat, rate) {
+    if (!this.ctx || this.ctx.state !== 'running') { this.step = null; return; }
+    this.lp.frequency.setTargetAtTime(rate > .8 ? 18000 : 260 + rate * 1500, this.ctx.currentTime, .06);
+    if (rate < .02) return; const ahead = beat + .13 / (60 / 128) * rate; let n = this.step;
+    if (n === null || Math.abs(n / 4 - beat) > 2) n = Math.ceil(beat * 4);
+    for (; n / 4 < ahead; n++) this.tick(n, Math.max(this.ctx.currentTime, this.ctx.currentTime + (n / 4 - beat) * 60 / 128 / rate)); this.step = n;
+  }
+  menu(dt) { this.clock += dt * 128 / 60 * .75; if (!this.ctx || this.ctx.state !== 'running') return; this.lp.frequency.setTargetAtTime(9000, this.ctx.currentTime, .3); const n = Math.floor(this.clock * 2); if (n === this.mstep) return; this.mstep = n; const at = this.ctx.currentTime + .03, [root, ch] = LIGHT[(n >> 4) % 4]; if (n % 16 === 0) { this.pad(at, root + 12, ch, 5.6, .7); } if ([0, 3, 6, 8, 11, 13].includes(n % 16)) this.pluck(at, ch[(n * 5) % 3] + 12 * ((n % 5) % 2), .1, .9); }
+  tick(n, at) {
+    if (n < 0) { if (n === -48 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
+    const bar = n >> 4, q = n & 15, z = Math.min(7, n >> 7), m = MIX[z], pos = (n >> 5) & 3, zoneStep = n & 127, chords = z === 5 || z === 7 ? LIGHT : DARK, [root, ch] = chords[pos];
+    if (n >= 1024) { if (n === 1024) { this.impact(at); this.pad(at, 41, [65, 69, 72, 77], 9, 1.2); } return; }
+    const fill = zoneStep >= 120, open = z === 3 && zoneStep < 32; // im Kern setzt das Schlagzeug kurz aus
+    if (zoneStep === 0) this.impact(at); if (zoneStep === 96) this.noise(at, 3.6, .13, 'bandpass', 250, 1.5, this.drums, 7000);
+    if (q % 4 === 0 && m.kick && !open && !(fill && q > 7)) this.kick(at, m.kick);
+    if (q % 8 === 4 && m.snare && !open) this.snare(at, m.snare); if (fill && q >= 8) this.snare(at, .3 + (q - 8) * .08);
+    if (m.hat && (q % 4 === 2 || (m.hat > 1 && q % 2 === 0) || (m.hat > 1 && bar % 2 && q % 2))) this.noise(at, q % 4 === 2 ? .09 : .03, q % 4 === 2 ? .17 : .08, 'highpass', 8200, .7, this.drums);
+    if (m.metal && [3, 6, 11, 14].includes(q) && (bar + q) % 2 === 0) this.clank(at, m.metal * .13);
+    const B = [[], [0, 3, 6, 8, 11, 14], [2, 3, 6, 7, 10, 11, 14, 15], [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]][m.bass]; if (B.includes(q) && !open) this.bass(at, root + (q === 14 || q === 7 ? 12 : 0), .42, m.bass > 2);
+    if (m.arp && (q % 2 === 0 || m.arp > .7)) this.pluck(at, ch[[0, 1, 2, 1, 2, 0, 1, 2][(n * 3) & 7]] + (n % 3 === 0 ? 12 : 0), .085 * m.arp, .22 + m.arp * .1);
+    if (m.pad && (n & 31) === 0) this.pad(at, root + 12, ch, 3.7, .5 * m.pad);
+    if (m.lead) { const l = LEAD.find(l => l[0] === (n & 63)); if (l) this.lead(at, l[1] + (z === 5 || z === 7 ? 0 : -5), .11 * m.lead); }
+  }
+  kick(at, v) { this.osc('sine', 165, at, .3, this.env(at, .95 * v, .3, this.drums, .001), 42, .09); this.noise(at, .012, .3 * v, 'highpass', 3000, .5, this.drums); const g = this.duck.gain; g.cancelScheduledValues(at); g.setValueAtTime(.3, at); g.linearRampToValueAtTime(1, at + .22); }
+  snare(at, v) { this.noise(at, .17, .42 * v, 'bandpass', 1900, .6, this.drums); this.osc('triangle', 210, at, .1, this.env(at, .3 * v, .1, this.drums, .001), 130); this.noise(at, .2, .12 * v, 'highpass', 5000, .5, this.verb); }
+  clank(at, v) { const g = this.env(at, v, .16, this.verb, .001); g.connect(this.drums); for (const f of [523, 811, 1287, 1933]) this.osc('square', f * (1 + Math.random() * .01), at, .15, g); }
+  bass(at, n, v, dirty) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 7; f.frequency.setValueAtTime(dirty ? 1500 : 950, at); f.frequency.exponentialRampToValueAtTime(160, at + .14); f.connect(this.env(at, v, .17, dirty ? this.dirt : this.duck)); this.osc('sawtooth', hz(n), at, .16, f); this.osc('square', hz(n - 12), at, .16, f); }
+  pluck(at, n, v, dur) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(4200, at); f.frequency.exponentialRampToValueAtTime(700, at + dur); const e = this.env(at, v, dur, this.duck); f.connect(e); e.connect(this.echo); this.osc('sawtooth', hz(n), at, dur, f); this.osc('square', hz(n) * 1.005, at, dur, f); }
+  lead(at, n, v) { const e = this.env(at, v, .5, this.duck, .012); e.connect(this.echo); e.connect(this.verb); this.osc('sawtooth', hz(n), at, .5, e); this.osc('sawtooth', hz(n) * 1.008, at, .5, e); this.osc('square', hz(n - 12), at, .5, e); }
+  pad(at, root, ch, dur, v) { const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, at); f.frequency.linearRampToValueAtTime(1700, at + dur * .6); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.05 * v, at + .35); g.gain.setValueAtTime(.05 * v, at + dur - .4); g.gain.linearRampToValueAtTime(0, at + dur); f.connect(g); g.connect(this.duck); g.connect(this.verb); for (const n of [root, ...ch]) for (const d of [.996, 1.004]) this.osc('sawtooth', hz(n) * d, at, dur, f); }
+  impact(at) { this.osc('sine', 95, at, 1.3, this.env(at, .8, 1.3, this.drums, .002), 28); this.noise(at, 1.5, .35, 'lowpass', 5200, .4, this.verb, 200); this.noise(at, .8, .2, 'highpass', 4000, .4, this.drums); }
+
+  sfx(name, v = 1) {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.on) return; const t = this.ctx.currentTime, F = this.fx, E = (p, d, a) => this.env(t, p * v, d, F, a);
+    if (name === 'jump') { this.osc('triangle', 260, t, .2, E(.3, .2), 720); this.noise(t, .22, .12, 'bandpass', 700, 1, F, 2600); }
+    else if (name === 'roll') { this.noise(t, .34, .26, 'bandpass', 1700, 1.3, F, 320); this.osc('sine', 200, t, .22, E(.22, .22), 80); }
+    else if (name === 'lane') this.noise(t, .13, .13, 'bandpass', 1300, 1.4, F, 2900);
+    else if (name === 'land') { this.osc('sine', 140, t, .1, E(.32, .1, .001), 55); this.noise(t, .06, .1, 'lowpass', 1200, .5, F); }
+    else if (name === 'nut') { this.combo = t - this.comboAt < .7 ? Math.min(this.combo + 1, 14) : 0; this.comboAt = t; const n = [74, 77, 79, 81, 84][this.combo % 5] + 12 * Math.min(1, this.combo / 5 | 0); const e = E(.12, .3, .001); e.connect(this.echo); this.osc('sine', hz(n), t, .28, e); this.osc('sine', hz(n) * 2.76, t, .09, E(.05, .09, .001)); }
+    else if (name === 'smash') { this.noise(t, .3, .4, 'bandpass', 900, .7, F, 200); this.clank(t, .3); this.osc('square', 130, t, .18, E(.2, .18), 50); }
+    else if (name === 'crash') { this.noise(t, .8, .6, 'lowpass', 5000, .6, F, 120); this.clank(t, .5); this.clank(t + .07, .3); this.osc('sawtooth', 190, t, .5, E(.35, .5, .001), 32); }
+    else if (name === 'title') { this.noise(t, 1, .5, 'lowpass', 3000, .6, F, 90); for (let i = 0; i < 6; i++) this.clank(t + i * .06 + Math.random() * .03, .28); this.osc('sine', 110, t, .7, E(.6, .7, .001), 30); }
+    else if (name === 'boot') [62, 69, 74, 81].forEach((n, i) => this.osc('square', hz(n), t + i * .07, .1, this.env(t + i * .07, .07, .1, F)));
+    else if (name === 'portal') this.noise(t, .5, .3 * v, 'bandpass', 400, .8, F, 3200);
+    else if (name === 'gate') { this.osc('sawtooth', 48, t, 3.4, E(.16, 3.4, .5), 62); this.noise(t, 3.4, .22, 'lowpass', 260, 1, F); }
+    else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
+    else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
+  }
+}

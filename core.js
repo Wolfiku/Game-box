@@ -21,7 +21,8 @@ const Core = (() => {
     'games/tag-und-tal/index.html': ['tagundtal_v1'],
     'games/Crossyroad/index.html': ['cr_highscore', 'cr_coins', 'cr_theme'],
     'games/monolith/index.html': ['monolith_profile', 'monolith_settings'],
-    'games/kesselwerk/index.html': ['kesselwerk_v1', 'kesselwerk_settings']
+    'games/kesselwerk/index.html': ['kesselwerk_v1', 'kesselwerk_settings'],
+    'games/jump-and-dash/index.html': ['jumpanddash_v1']
   };
   // Alte Versionen, die die Spiele noch einlesen würden: beim Abmelden mit löschen. Dazu Reste von entfernten Spielen
   const OLD_KEYS = ['fest_best_cs', 'lonelyTower_v4', 'am_v5', 'am_v4', 'am_v3', 'am_v2', 'monolith_token', 'monolith_sync_queue', 'monolith_leaderboard_cache'];

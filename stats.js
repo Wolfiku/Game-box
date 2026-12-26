@@ -3,6 +3,10 @@
 
 // Werte je Spiel: [Name, Zahl oder Text]. Leere Werte werden weggelassen
 const GAME_STATS = {
+  'games/jump-and-dash/index.html': read => {
+    const s = read('jumpanddash_v1') || {};
+    return [['Level geschafft', s.done], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 397`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')]];
+  },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1') || {}, t = s.stats || {}, n = Object.keys(s.helpers || {}).length;
     return [['Umsatz insgesamt', Math.floor(s.earnedAll || 0)], ['Beste Leistung', s.best > 1 && `${shortNumber(s.best)} pro Sekunde`], ['Waren verkauft', t.sold], ['Bereiche offen', s.areas?.length && `${s.areas.length} von 5`],

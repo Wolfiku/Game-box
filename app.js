@@ -336,10 +336,17 @@ const SAVE_ICONS = {
   ore: '<path d="M5 2h5l4 5-2 6-6 1-4-4 1-5z" fill="#6d4bb8"/><path d="M5 2h5l-2 4-5-1z" fill="#d9c8ff"/><path d="M8 6l6 1-2 6-5-3z" fill="#9b7af0"/>',
   tile: '<path d="M8 1l6.500 3.500v7L8 15l-6.500-3.500v-7z" fill="#8a5a3c"/><path d="M8 1l6.500 3.500L8 8.500 1.500 4.500z" fill="#8cc453"/><path d="M8 8.500l6.500-4v2L8 10.500l-6.500-4v-2z" fill="#ffd25e"/>',
   cog: '<path d="M6.7 1h2.6l.4 2 1.3.5 1.7-1.1 1.9 1.9-1.1 1.7.5 1.3 2 .4v2.6l-2 .4-.5 1.3 1.1 1.7-1.9 1.9-1.7-1.1-1.3.5-.4 2H6.7l-.4-2-1.3-.5-1.7 1.1-1.9-1.9 1.1-1.7-.5-1.3-2-.4V7.7l2-.4.5-1.3-1.1-1.7 1.9-1.9L5 3.5 6.3 3z" fill="#b57e2b"/><circle cx="8" cy="9" r="4.3" fill="#f0bd58"/><circle cx="8" cy="9" r="1.8" fill="#3a2208"/>',
+  nut: '<path d="M4.500 2h7L15 8l-3.500 6h-7L1 8zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="#ffb52e" fill-rule="evenodd"/><path d="M4.500 2h7L15 8h-4a3 3 0 0 0-6 0H1z" fill="#ffe08a"/>',
   crystal: '<path d="M8 1l5 6-5 8-5-8z" fill="#2f7fd6"/><path d="M8 1L3 7h5z" fill="#bfe0ff"/><path d="M8 1l5 6H8z" fill="#7cbcff"/><path d="M3 7h5v8z" fill="#5aa9ff"/>'
 };
 // Liefert je Spiel: Hauptwährung, Nebenwerte, nächstes Ziel – oder null ohne Spielstand
 const SAVE_INFO = {
+  'games/jump-and-dash/index.html': read => {
+    const s = read('jumpanddash_v1'); if (!s?.runs) return null;
+    const facts = [['Level geschafft', s.done || 0]];
+    if (s.done) facts.push(['Wenigste Stürze', s.fewest ? String(s.fewest) : 'keiner']);
+    return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 397 } };
+  },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1'); if (!s || !(s.playTime > 5)) return null;
     const names = { alt: 'Alte Halle', mine: 'Kohlemine', guss: 'Gießerei', uhr: 'Uhrmacherei', werft: 'Luftschiffwerft' }, areas = s.areas || ['alt'], stage = s.grand?.stage || 0;

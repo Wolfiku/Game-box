@@ -1,0 +1,124 @@
+// ── Hindernisse, Gegner, Muttern ──────────────────────────────────────────────
+// Farbe sagt, was zu tun ist: gelb = springen, türkis = rollen, rot = ausweichen.
+import { THREE } from './gl.js';
+import { Kit, Glow, Pool } from './kit.js';
+import { M } from './gl.js';
+import { newFrame } from './path.js';
+
+export const LANE = 2.3;
+export const YELLOW = '#ffc21a', CYAN = '#1fe6ff', RED = '#ff2a3c';
+const DARK = '#262a30', STEEL = '#7f8a94';
+
+const hurdle = w => k => {
+  k.set(DARK, { g: .5, l: 1 }); for (const s of [-1, 1]) { k.rbox(s * w / 2, .5, 0, .22, 1, .5, .06, 2); k.set(YELLOW, { e: .7, p: .4 }).rbox(s * w / 2, 1.04, 0, .16, .1, .36, .04, 2); k.set(DARK, { g: .5 }); }
+  k.set('#ffb400', { g: .6, l: 5, uv: .55 }).rbox(0, .66, 0, w - .1, .4, .22, .07, 2);
+  k.set(YELLOW, { e: .75 }).rbox(0, .9, 0, w - .2, .07, .1, .03, 1);
+  k.set(STEEL, { g: .8 }).beam([-w / 2, .22, 0], [w / 2, .22, 0], .06, 8);
+};
+const gate = w => k => {
+  const h = 4.1; k.set(DARK, { g: .5, l: 9 }).rbox(0, 1.42 + (h - 1.42) / 2, 0, w, h - 1.42, .8, .1, 2);
+  k.set('#3c464f', { g: .6, l: 1, uv: .4 }).rbox(0, 2.1, .43, w - .4, .9, .1, .04, 2);
+  k.set(STEEL, { g: .7 }); for (const s of [-1, 1]) { k.rbox(s * (w / 2 + .02), 2.1, 0, .16, 4.3, .3, .05, 2); }
+  k.set(CYAN, { e: .85 }).rbox(0, 1.4, .3, w - .16, .09, .16, .03, 1);
+  // Pfeile nach unten
+  k.set(CYAN, { e: .6, p: .6 }); const n = Math.max(1, Math.round(w / 2.3)); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 2.3; for (const s of [-1, 1]) k.group(x + s * .2, 2.1, .5, () => k.turn('z', s * .8).box(0, 0, 0, .56, .13, .04)); }
+};
+const block = k => {
+  k.set('#4a2226', { g: .5, l: 6, uv: .43 }).rbox(0, 1.45, 0, 2.05, 2.9, 1.9, .12, 2);
+  k.set(DARK, { g: .6, l: 1 }); for (const x of [-1, 1]) k.rbox(x * .98, 1.45, .9, .2, 3, .24, .06, 2); k.rbox(0, .1, .9, 2.1, .2, .26, .06, 2); k.rbox(0, 2.86, .9, 2.1, .2, .26, .06, 2);
+  k.set(RED, { e: .85, p: .35 }); for (const s of [-1, 1]) k.group(0, 1.6, .985, () => k.turn('z', s * .785).box(0, 0, 0, 1.35, .17, .05));
+  k.set(RED, { e: .6 }).rbox(0, .24, .99, 1.6, .06, .06, .02, 1);
+};
+const EVIL = '#5c1f3a';
+const crawler = k => {
+  k.set(EVIL, { g: .85 }).push().move(0, .32, 0).scale(1, .82, 1.1).ball(0, 0, 0, .62, 20, 1, 0).pop();
+  k.set(DARK, { g: .5 }).cyl(0, .28, 0, .68, .16, 'y', 20); k.set(DARK, { g: .7 }).rbox(0, .5, .52, .56, .24, .26, .1, 3);
+  k.set(RED, { e: 1 }).capsule(0, .5, .66, .07, .26, 'x', 10);
+  k.set(STEEL, { g: .8 }); for (const s of [-1, 1]) for (const z of [-.4, .05, .5]) { k.beam([s * .5, .32, z * .8], [s * .86, .5, z], .05, 6); k.beam([s * .86, .5, z], [s * 1.02, .03, z * 1.15], .04, 6); }
+  k.set(YELLOW, { e: .5, p: .5 }).ball(0, .84, 0, .1, 10);
+};
+const saw = k => { k.set('#c6ccd2', { g: .95 }).gear(0, 0, 0, .52, .06, 13, .2); k.set(RED, { e: .5 }).cyl(0, 0, 0, .13, .1, 'z', 14); };
+const drone = k => {
+  k.set(EVIL, { g: .85 }).rbox(0, 0, 0, .95, .62, .8, .26, 4); k.set(DARK, { g: .9 }).rbox(0, -.02, .34, .66, .36, .2, .1, 3);
+  k.set(RED, { e: 1 }).cyl(0, -.02, .45, .11, .04, 'z', 16); k.set(DARK, { g: .6 }).rbox(0, -.36, 0, .4, .16, .4, .06, 2); k.set(CYAN, { e: .85 }).rbox(0, -.46, 0, .9, .06, .5, .02, 1);
+  for (const s of [-1, 1]) { k.set(STEEL, { g: .8 }).beam([s * .4, .1, 0], [s * .8, .34, 0], .06, 8); k.set(DARK, { g: .6 }).ring(s * .82, .38, 0, .001, .001, 3, 3); k.push().move(s * .82, .38, 0).turn('x', Math.PI / 2).set(DARK, { g: .6 }).ring(0, 0, 0, .34, .05, 22, 6).pop(); }
+};
+const blades = k => { k.set('#aeb6be', { g: .8 }); for (let i = 0; i < 3; i++) k.group(0, 0, 0, () => k.turn('y', i * 2.094).box(.16, 0, 0, .3, .02, .07)); };
+const stomper = k => { // Stampfer: ein Fuß mit Auge, der im Takt aufschlägt
+  k.set(EVIL, { g: .8, l: 1 }).rbox(0, 1.7, 0, 1.7, 1.5, 1.4, .3, 4); k.set(DARK, { g: .8 }).rbox(0, 1.85, .66, 1.2, .5, .16, .14, 3);
+  k.set(RED, { e: 1 }); for (const s of [-1, 1]) k.group(s * .28, 1.86, .76, () => k.turn('z', s * -.35).rbox(0, 0, 0, .36, .13, .04, .03, 2));
+  k.set(STEEL, { g: .85 }).cyl(0, .8, 0, .34, .6, 'y', 16); k.set(DARK, { g: .5, l: 5, uv: .6 }).rbox(0, .28, 0, 1.9, .54, 1.7, .12, 3); k.set(RED, { e: .7 }).rbox(0, .1, .86, 1.7, .08, .05, .02, 1);
+  k.set(DARK, { g: .6 }); for (const s of [-1, 1]) { k.cyl(s * .95, 1.8, 0, .24, .24, 'x', 16); k.beam([s * 1.02, 1.8, 0], [s * 1.02, .9, .3], .18, 8); }
+};
+const nut = k => { // Sechskantmutter
+  const n = 6, R = .4, r = .2, d = .13; k.set('#ffc53a', { g: 1, e: .1 });
+  for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; k.room(16, 24);
+    const quad = (p, nn) => { const s = k.n; p.forEach(q => k.v(...q, ...nn, 0, 0)); k.tri(s, s + 1, s + 2); k.tri(s, s + 2, s + 3); }, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    quad([[A[0] * R, A[1] * R, d], [A[0] * R, A[1] * R, -d], [B[0] * R, B[1] * R, -d], [B[0] * R, B[1] * R, d]], [m[0], m[1], 0]);
+    for (const s of [1, -1]) { const p = [[A[0] * r, A[1] * r, d * s], [A[0] * R, A[1] * R, d * s], [B[0] * R, B[1] * R, d * s], [B[0] * r, B[1] * r, d * s]]; quad(s > 0 ? p : p.reverse(), [m[0] * .35, m[1] * .35, s]); }
+    quad([[B[0] * r, B[1] * r, d], [B[0] * r, B[1] * r, -d], [A[0] * r, A[1] * r, -d], [A[0] * r, A[1] * r, d]], [-m[0], -m[1], 0]); }
+};
+
+// Schein auf der Bahn unter jedem Hindernis: aus der Ferne sieht man zuerst die Farbe
+const pool = (color, w, k = .6) => new Glow().disc([0, .03, .9], [w * .62, 0, 0], [0, 0, 2.6], color, k).finish();
+
+const KIND = {
+  j: { act: 'jump', color: YELLOW }, r: { act: 'roll', color: CYAN }, x: { act: 'dodge', color: RED }, s: { act: 'dodge', color: RED }, c: { act: 'jump', smash: true, color: YELLOW }, d: { act: 'roll', color: CYAN }
+};
+
+// Aus den Reihen im Level wird die Liste der Hindernisse und die Mutternspur entlang der Ideallinie
+export function layout(level, path) {
+  const obstacles = [], nuts = [], rows = level.rows.map(([beat, code, line]) => ({ beat, code, line }));
+  for (const row of rows) {
+    const s = path.B(row.beat); row.s = s;
+    if (row.code === 'jjj' || row.code === 'rrr') obstacles.push({ s, beat: row.beat, x: 0, wide: true, type: row.code[0], ...KIND[row.code[0]] });
+    else [...row.code].forEach((c, i) => { if (c !== '_') obstacles.push({ s, beat: row.beat, x: (i - 1) * LANE, lane: i, type: c, ...KIND[c] }); });
+  }
+  // Muttern: halbe Schläge. Vor einer Reihe schon auf deren Spur, über Hürden im Bogen, an Balken Pause
+  for (let b = 3; b < level.gate - 3; b += .5) {
+    const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1]; if (b % 32 > 30.500 || b % 32 < .5 && b > 8) continue;
+    const lane = next && next.beat - b < 2.6 ? next.line : prev ? prev.line : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8);
+    if (!near && next && next.beat - b < 3.1 && next.beat - b > 1.9 && prev && prev.line !== next.line) continue;
+    const what = near && near.code[near.line]; let y = .75;
+    if (what === 'j' || what === 'c') y = .75 + 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
+    const gap = !near && (b * 2 | 0) % 16 > 11 && next && next.beat - b > 1.5; if (gap) continue;
+    nuts.push({ s: path.B(b), x: (lane - 1) * LANE, y, got: 0 });
+  }
+  return { obstacles, nuts, rows };
+}
+
+export class Things {
+  constructor(scene, path, data) {
+    const G = M.glow.clone(); G.uniforms = M.glow.uniforms; G.polygonOffset = true; G.polygonOffsetFactor = -8; G.polygonOffsetUnits = -400;
+    this.path = path; this.data = data; this.f = newFrame();
+    const model = (fn, max) => { const k = new Kit(3000); fn(k); return new Pool(k.geometry(), max); }, glow = (c, w) => new Pool(pool(c, w), 14, G);
+    this.pools = {
+      j: model(hurdle(2.05), 14), J: model(hurdle(6.9), 6), r: model(gate(2.1), 14), R: model(gate(6.9), 6), x: model(block, 20), c: model(crawler, 10), saw: model(saw, 20), d: model(drone, 10), blade: model(blades, 20), s: model(stomper, 10), nut: model(nut, 90),
+      gj: glow(YELLOW, 2.3), gJ: glow(YELLOW, 8), gr: glow(CYAN, 2.3), gR: glow(CYAN, 8), gx: glow(RED, 2.6)
+    };
+    for (const p of Object.values(this.pools)) scene.add(p.mesh);
+    // Feste Plätze: Grundmatrix je Hindernis einmal ausrechnen
+    for (const o of data.obstacles) o.m = this.place(o.s, o.x, 0); for (const n of data.nuts) n.m = this.place(n.s, n.x, n.y);
+    this.t = new THREE.Matrix4(); this.a = new THREE.Matrix4();
+  }
+  place(s, x, y, m = new THREE.Matrix4()) { const { p, t, u, r } = this.path.at(s, this.f); return m.set(r[0], u[0], -t[0], p[0] + r[0] * x + u[0] * y, r[1], u[1], -t[1], p[1] + r[1] * x + u[1] * y, r[2], u[2], -t[2], p[2] + r[2] * x + u[2] * y, 0, 0, 0, 1); }
+  update(s, time, beat, show = true) {
+    const P = this.pools, T = this.t, A = this.a, sin = Math.sin; for (const p of Object.values(P)) p.begin();
+    if (show) {
+      for (const o of this.data.obstacles) {
+        const d = o.s - s; if (d < -14 || d > 250) continue; if (o.gone) continue;
+        const wide = o.wide, near = Math.min(1, Math.max(0, (d + 14) / 14)), k = near;
+        if (o.type === 'c') { T.copy(o.m).multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s)) * .07, 0)); P.c.add(T); for (const x of [-1, 1]) { const M1 = A.makeTranslation(x * .72, .4, .5); T.copy(o.m).multiply(M1).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(T); } }
+        else if (o.type === 'd') { T.copy(o.m).multiply(A.makeTranslation(sin(time * 2.4 + o.s) * .12, 1.95 + sin(time * 4 + o.s) * .07, 0)); P.d.add(T); const B = this.b ??= new THREE.Matrix4(); for (const x of [-1, 1]) { B.copy(T).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
+        else if (o.type === 's') { const h = Math.max(0, sin((beat - o.beat) * Math.PI)) ** 1; T.copy(o.m).multiply(A.makeTranslation(0, Math.abs(h) * .8, 0)); P.s.add(T); }
+        else P[wide ? o.type.toUpperCase() : o.type].add(o.m);
+        const g = o.act === 'jump' ? 'gj' : o.act === 'roll' ? 'gr' : 'gx'; (wide ? P[g.toUpperCase().replace('G', 'g')] : P[g]).add(o.m, 1, 1, 1, k);
+      }
+      for (const n of this.data.nuts) {
+        const d = n.s - s; if (n.got || d < -8 || d > 200) continue;
+        T.copy(n.m).multiply(A.makeRotationY(time * 3.2 + n.s * .11)); P.nut.add(T);
+      }
+    }
+    for (const p of Object.values(P)) p.end();
+  }
+}

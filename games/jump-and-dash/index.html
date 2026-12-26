@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14100c">
+<title>Jump &amp; Dash</title>
+<link rel="icon" href="icon.svg">
+<link rel="modulepreload" href="../../vendor/three/three.module.min.js">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="load">
+<canvas id="view" aria-label="Spielfeld"></canvas>
+
+<div id="hud">
+  <div id="bar" role="progressbar" aria-label="Fortschritt im Level" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 3h10l5 9-5 9H7l-5-9zm5 4.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400z"/></svg><b id="nuts">0</b></div>
+  <button id="btn-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
+</div>
+<div id="hint" role="status"><svg viewBox="0 0 80 80" aria-hidden="true"><path class="arrow" d="M40 8l20 22H48v26H32V30H20z"/><circle class="finger" cx="40" cy="62" r="11"/></svg><span></span></div>
+<button id="tap" type="button">Tippen zum Starten</button>
+<div id="credit" aria-live="polite"></div>
+
+<main id="menu">
+  <h1>Jump<br>&amp; Dash</h1>
+  <nav>
+    <button id="go" type="button" class="main"><span>Level 1</span><strong id="go-label">Spielen</strong><em id="go-info">Das Werk</em></button>
+    <p id="next">Level 2 ist noch in Arbeit.</p>
+    <button id="btn-sound" type="button" aria-pressed="true">Ton an</button>
+  </nav>
+</main>
+
+<section id="pause" aria-label="Pause" hidden>
+  <h2>Pause</h2>
+  <button type="button" id="p-go" class="main"><strong>Weiter</strong></button>
+  <button type="button" id="p-again">Level neu starten</button>
+  <button type="button" id="p-menu">Hauptmenü</button>
+  <button type="button" id="p-sound" aria-pressed="true">Ton an</button>
+</section>
+
+<div id="load"><div><i></i></div><p>Die Maschinen laufen an</p></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

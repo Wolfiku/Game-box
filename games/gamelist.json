@@ -243,6 +243,26 @@
         }
       ],
       "accent": "#e0ab48"
+    },
+    {
+      "index": 9,
+      "name": "Jump & Dash",
+      "description": "Ein kleiner Roboter, drei Bahnen und eine Fabrik, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch Pressen, Lava und Turbinen, bis hinaus ins Licht.",
+      "icon": "games/jump-and-dash/icon.svg",
+      "screenshot": "games/jump-and-dash/menu-hero.jpg",
+      "path": "games/jump-and-dash/index.html",
+      "patchlogs": [
+        {
+          "version": "1.0",
+          "changes": [
+            "Neu: ein schneller 3D-Läufer mit Wischsteuerung auf drei Bahnen",
+            "Level 1, das Werk: zwei Minuten durch acht Hallen ohne einen einzigen Schnitt",
+            "Die Strecke dreht sich um 360 Grad, fliegt durch einen Looping und windet sich um sich selbst",
+            "397 Muttern zum Einsammeln, Musik im Takt der Strecke"
+          ]
+        }
+      ],
+      "accent": "#ff6a1f"
     }
   ]
 }
