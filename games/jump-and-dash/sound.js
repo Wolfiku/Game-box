@@ -25,7 +25,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: .5, pad: .4, lead: .8, metal: .7 }, { kick: 1, snare: 1, hat: 1, bass: 1, arp: 1, pad: 1, lead: 0, metal: .3 },
       { kick: .9, snare: .5, hat: 2, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .4, pad: .8, lead: 0, metal: .5 },
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .8, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .3 }],
-    still: n => n >= 448 && n < 466 || n >= 992 && n < 1005
+    still: n => n >= 448 && n < 466 || n >= 992 && n < 1005, hits: [466]
+  },
+  // Der Staudamm: ruhiger Morgen, dann h-Moll und Druck. Beim Dammbruch und in der Luft hält die Musik den Atem an
+  staudamm: {
+    dark: [[35, [59, 62, 66]], [43, [59, 62, 67]], [38, [57, 62, 66]], [33, [57, 61, 64]]], light: [[38, [62, 66, 69]], [33, [61, 64, 69]], [35, [62, 66, 71]], [43, [62, 67, 71]]], bright: [0, 7], low: 0, end: [38, [66, 69, 74, 78]],
+    lead: [[0, 78], [3, 76], [6, 74], [8, 73], [14, 74], [16, 71], [22, 74], [24, 78], [32, 79], [35, 78], [38, 76], [40, 74], [46, 76], [48, 73], [54, 74], [56, 71], [60, 73]],
+    mix: [
+      { kick: .9, snare: .5, hat: 1, bass: 1, arp: 1, pad: 1, lead: .6, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .8, lead: .5, metal: .3 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: .5, pad: .4, lead: 0, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .4, pad: .6, lead: .8, metal: .7 },
+      { kick: 1, snare: 1, hat: 1, bass: 3, arp: .9, pad: .3, lead: 0, metal: 1 }, { kick: 1, snare: .8, hat: 2, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .5, lead: .5, metal: .5 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .3 }],
+    still: n => n >= 118 && n < 130 || n >= 380 && n < 400 || n >= 648 && n < 666 || n >= 992 && n < 1008, hits: [130, 400, 666]
   }
 };
 
@@ -75,7 +86,7 @@ export class Sound {
     if (q % 8 === 4 && m.snare && !open) this.snare(at, m.snare); if (fill && q >= 8) this.snare(at, .3 + (q - 8) * .08);
     if (m.hat && (q % 4 === 2 || (m.hat > 1 && q % 2 === 0) || (m.hat > 1 && bar % 2 && q % 2))) this.noise(at, q % 4 === 2 ? .09 : .03, q % 4 === 2 ? .17 : .08, 'highpass', 8200, .7, this.drums);
     if (m.metal && [3, 6, 11, 14].includes(q) && (bar + q) % 2 === 0) this.clank(at, m.metal * .13);
-    const B = [[], [0, 3, 6, 8, 11, 14], [2, 3, 6, 7, 10, 11, 14, 15], [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]][m.bass]; if (S !== SONG.werk && n === 466) this.impact(at); if (B.includes(q) && !open) this.bass(at, root + (q === 14 || q === 7 ? 12 : 0), .42, m.bass > 2);
+    const B = [[], [0, 3, 6, 8, 11, 14], [2, 3, 6, 7, 10, 11, 14, 15], [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]][m.bass]; if (S.hits?.includes(n)) this.impact(at); if (B.includes(q) && !open) this.bass(at, root + (q === 14 || q === 7 ? 12 : 0), .42, m.bass > 2);
     if (m.arp && (q % 2 === 0 || m.arp > .7)) this.pluck(at, ch[[0, 1, 2, 1, 2, 0, 1, 2][(n * 3) & 7]] + (n % 3 === 0 ? 12 : 0), .085 * m.arp, .22 + m.arp * .1);
     if (m.pad && (n & 31) === 0) this.pad(at, root + 12, ch, 3.7, .5 * m.pad);
     if (m.lead) { const l = S.lead.find(l => l[0] === (n & 63)); if (l && !(open && S !== SONG.werk)) this.lead(at, l[1] + (bright ? 0 : S.low), .11 * m.lead); }
@@ -87,6 +98,12 @@ export class Sound {
   pluck(at, n, v, dur) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(4200, at); f.frequency.exponentialRampToValueAtTime(700, at + dur); const e = this.env(at, v, dur, this.duck); f.connect(e); e.connect(this.echo); this.osc('sawtooth', hz(n), at, dur, f); this.osc('square', hz(n) * 1.005, at, dur, f); }
   lead(at, n, v) { const e = this.env(at, v, .5, this.duck, .012); e.connect(this.echo); e.connect(this.verb); this.osc('sawtooth', hz(n), at, .5, e); this.osc('sawtooth', hz(n) * 1.008, at, .5, e); this.osc('square', hz(n - 12), at, .5, e); }
   pad(at, root, ch, dur, v) { const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, at); f.frequency.linearRampToValueAtTime(1700, at + dur * .6); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.05 * v, at + .35); g.gain.setValueAtTime(.05 * v, at + dur - .4); g.gain.linearRampToValueAtTime(0, at + dur); f.connect(g); g.connect(this.duck); g.connect(this.verb); for (const n of [root, ...ch]) for (const d of [.996, 1.004]) this.osc('sawtooth', hz(n) * d, at, dur, f); }
+  // Rauschen des Wassers, läuft durch. v: 0 still … 1 direkt im Nacken
+  roar(v) {
+    if (!this.ctx || (!this.wasser && !v)) return; const t = this.ctx.currentTime;
+    if (!this.wasser) { const c = this.ctx, s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; s.playbackRate.value = .5; lp.type = 'lowpass'; lp.Q.value = .4; g.gain.value = 0; s.connect(lp); lp.connect(g); g.connect(this.fx); s.start(); this.wasser = { lp, g }; }
+    this.wasser.lp.frequency.setTargetAtTime(240 + 1500 * v * v, t, .15); this.wasser.g.gain.setTargetAtTime(v * .34, t, .12);
+  }
   impact(at) { this.osc('sine', 95, at, 1.3, this.env(at, .8, 1.3, this.drums, .002), 28); this.noise(at, 1.5, .35, 'lowpass', 5200, .4, this.verb, 200); this.noise(at, .8, .2, 'highpass', 4000, .4, this.drums); }
 
   sfx(name, v = 1) {
@@ -112,6 +129,11 @@ export class Sound {
     else if (name === 'donner') { this.noise(t, 2.4, .55 * v, 'lowpass', 900, .5, F, 60); this.noise(t, .16, .3 * v, 'highpass', 1800, .5, F); this.osc('sine', 62, t, 1.6, E(.4, 1.6, .01), 26); }
     else if (name === 'bruch') { this.noise(t, .7, .5, 'lowpass', 1500, .7, F, 110); for (let i = 0; i < 4; i++) this.noise(t + i * .07, .08, .3, 'bandpass', 500 + Math.random() * 900, 1.4, F, 200); this.osc('sine', 70, t, .6, E(.6, .6, .002), 30); }
     else if (name === 'sturz') { this.noise(t, 1.2, .3, 'bandpass', 1800, .9, F, 260); this.osc('triangle', 620, t, 1.1, E(.16, 1.1, .02), 110); }
+    else if (name === 'floss') { this.osc('sine', 150, t, .12, E(.34, .12, .001), 70); this.noise(t, .3, .22, 'bandpass', 1500, .8, F, 420); }
+    else if (name === 'fels') { this.osc('sine', 84, t, .45, E(.6, .45, .001), 30); this.noise(t, .4, .4, 'lowpass', 1300, .7, F, 130); this.noise(t + .1, .3, .14, 'bandpass', 900, 1, F, 300); }
+    else if (name === 'sirene') { const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .8; const e = E(.26, 1.7, .25); f.connect(e); e.connect(this.verb); for (const d of [1, 1.006]) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * d, t); o.frequency.linearRampToValueAtTime(620 * d, t + .7); o.frequency.linearRampToValueAtTime(340 * d, t + 1.7); o.connect(f); o.start(t); o.stop(t + 1.75); } }
+    else if (name === 'dammbruch') { this.noise(t, 3.2, .7 * v, 'lowpass', 1500, .5, F, 90); this.osc('sine', 58, t, 2.2, E(.75, 2.2, .004), 22); for (let i = 0; i < 7; i++) this.noise(t + i * .11 + Math.random() * .05, .14, .34 * v, 'bandpass', 350 + Math.random() * 900, 1.3, F, 160); this.clank(t + .05, .2 * v); }
+    else if (name === 'schwall') { this.noise(t, 2.2, .5, 'bandpass', 700, .5, F, 2400); this.osc('sine', 70, t, 1.2, E(.4, 1.2, .02), 34); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }

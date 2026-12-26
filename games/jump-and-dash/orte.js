@@ -9,7 +9,7 @@ export const GAP = 28; // Abstand zweier Orte
 export const PLACES = [
   { name: 'Das Werk', text: 'Stampfer, Öfen und Förderbänder. Hier lernst du rennen.', open: true, id: 'werk', nuts: 398 },
   { name: 'Die Brücke', text: 'Über Lkws, durch den Gegenverkehr, hinein in den Sturm. Alles am Stück!', open: true, id: 'bruecke', nuts: 384 },
-  { name: 'Der Staudamm', text: 'Senkrecht die Mauer hinunter, das Wasser im Nacken.' },
+  { name: 'Der Staudamm', text: 'Senkrecht die Mauer hinunter, dann bricht sie. Lauf vor der Flut davon!', open: true, id: 'staudamm', nuts: 420 },
   { name: 'Die Stadt', text: 'An den Hochhäusern hinauf und von Dach zu Dach.' },
   { name: 'Der Freizeitpark', text: 'Auf der Achterbahn durch jeden Looping.' },
   { name: 'Der Hafen', text: 'Unter schwebenden Containern hindurch.' },

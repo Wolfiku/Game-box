@@ -336,6 +336,40 @@ void main() {
   vec4 e = texture2D(uNoise, w * .017 + c.xz * .06 + vec2(t * 2., 0.)), q = texture2D(uNoise, w * vec2(.11, .07) - t * 2.); float foam = smoothstep(.58, .80, e.x * .5 + q.y * .34 + b.x * .28 + uGisch * .04 - .06) * (.35 + .65 * q.x) * fein; col = mix(col, (uSky * 1.5 + uKeyC * .8) * .9, foam * min(1., .35 + uGisch * .3));
   gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
+// Staudamm: fließendes Wasser. uv = (quer, stromab) in Metern, schaum 0…1 je Ecke
+const FLUT_V = /* glsl */`
+attribute float schaum; varying vec3 vP, vN; varying vec2 vUv; varying float vS; uniform float uTime, uTempo, uHub; uniform sampler2D uNoise;
+void main() {
+  vec3 q = position; vUv = uv; vS = schaum;
+#ifdef WELLE
+  // Die Flutwelle brodelt: jede Ecke wandert mit einem Rauschen
+  vec3 a = texture2D(uNoise, uv * .017 + vec2(uTime * .05, -uTime * .31)).rgb - .5, b = texture2D(uNoise, uv * .06 + vec2(-uTime * .11, -uTime * .57)).gbr - .5;
+  q += normal * (a.x * 7.5 + b.x * 3.2) * (.25 + schaum) * uHub + vec3(b.y * 2.6, 0., a.z * 6.) * schaum * uHub;
+#endif
+  vec4 w = modelMatrix * vec4(q, 1.); vP = w.xyz - cameraPosition; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FLUT_F = /* glsl */`
+precision highp float; uniform sampler2D uNoise; uniform vec3 uZen; uniform float uTempo; varying vec3 vP, vN; varying vec2 vUv; varying float vS; ${COMMON}
+void main() {
+  float t = uTime * uTempo, dist = length(vP); vec3 V = -vP / dist, N0 = normalize(vN); if (dot(N0, V) < 0.) N0 = -N0;
+  vec3 a = texture2D(uNoise, vec2(vUv.x * .019, (vUv.y - t) * .0065)).rgb, b = texture2D(uNoise, vec2(vUv.x * .071 + a.g * .1, (vUv.y - t * 1.25) * .019)).rgb, c = texture2D(uNoise, vec2(vUv.x * .23 + b.r * .12, (vUv.y - t * 1.5) * .055)).rgb;
+  float fein = 1. / (1. + dist * .004), v = a.r * .42 + b.g * .33 + mix(.5, c.b, fein) * .25, f = smoothstep(.66 - vS * .40, .80 - vS * .22, v);
+  vec3 N = normalize(N0 + (vec3(b.g - .5, 0., b.b - .5) * .7 + vec3(c.r - .5, 0., c.g - .5) * .6 * fein) * (.25 + .75 * fein));
+  vec3 licht = uSky * 1.25 + uKeyC * (max(dot(N, uKey), 0.) * .62 + .1); float F = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.); vec3 R = reflect(-V, N); R.y = abs(R.y);
+  vec3 body = mix(vec3(.010, .075, .085), vec3(.045, .25, .235), smoothstep(.34, .68, v)) * licht * 1.5, refl = mix(uFogB, uZen, smoothstep(0., .5, R.y)) + uSunC * pow(max(dot(R, uSun), 0.), 30.) * 1.6;
+  vec3 weiss = mix(vec3(.40, .60, .64), vec3(1.02, 1.05, 1.06), smoothstep(.30, .66, v + (c.r - .5) * .4)) * licht; vec3 hd = uHero - vP; weiss += uHeroC * .7 / (1. + dot(hd, hd) * .06);
+  gl_FragColor = vec4(fog(mix(mix(body, refl, min(F, .34)), weiss, f), vP), 1.);
+}`;
+// Gischt: weiche, vom Himmel beleuchtete Wolken aus Tropfen. ip Ort + Größe, ia Deckkraft, Drehung, Zufall
+const GISCHT_V = /* glsl */`
+attribute vec4 ip; attribute vec3 ia; varying vec2 vUv; varying vec3 vP, vA;
+void main() { float c = cos(ia.y), s = sin(ia.y); vec4 v = viewMatrix * vec4(ip.xyz, 1.); v.xy += mat2(c, s, -s, c) * position.xy * ip.w; vUv = uv; vA = ia; vP = ip.xyz - cameraPosition; gl_Position = projectionMatrix * v; }`;
+const GISCHT_F = /* glsl */`
+precision highp float; uniform sampler2D uNoise; varying vec2 vUv; varying vec3 vP, vA; ${COMMON}
+void main() {
+  vec2 c = vUv * 2. - 1.; vec2 q = vUv * .42 + vA.z * vec2(7.3, 3.1); float n = texture2D(uNoise, q).r * .6 + texture2D(uNoise, q * 3.1).g * .4, a = smoothstep(.95, .1, length(c) + (n - .5) * 1.5) * vA.x * smoothstep(3., 14., length(vP));
+  if (a < .004) discard; gl_FragColor = vec4(fog((uSky * 1.15 + uKeyC * .5) * (.62 + .6 * n), vP), a);
+}`;
 const DUNKEL_F = `precision highp float; varying vec4 vC; varying vec3 vP; void main() { gl_FragColor = vec4(vec3(1. - vC.a * smoothstep(320., 120., length(vP))), 1.); }`;
 const TIEFE_V = `void main() { mat4 m = modelMatrix;
 #ifdef USE_INSTANCING
@@ -356,6 +390,8 @@ export const M = {
   himmel: mat(SKY_V, HIMMEL_F, { side: THREE.BackSide, depthWrite: false }), tiefe: mat(TIEFE_V, 'void main() { gl_FragColor = vec4(1.); }', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 }),
   strasse: mat(ROAD_V, '#define OFFEN\n' + ROAD_F, { side: THREE.DoubleSide }), sturm: mat(SKY_V, STURM_F, { side: THREE.BackSide, depthWrite: false }), meer: mat(FALL_V, MEER_F),
   dunkel: mat(GLOW_V, DUNKEL_F, { blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -200 }),
+  flut: mat(FLUT_V, FLUT_F, { side: THREE.DoubleSide }, { uTempo: { value: 20 } }), sturz: mat(FLUT_V, FLUT_F, { side: THREE.DoubleSide }, { uTempo: { value: 74 } }), welle: mat('#define WELLE\n' + FLUT_V, FLUT_F, { side: THREE.DoubleSide }, { uTempo: { value: 34 }, uHub: { value: 1 } }), zunge: mat('#define WELLE\n' + FLUT_V, FLUT_F, { side: THREE.DoubleSide }, { uTempo: { value: 62 }, uHub: { value: .2 } }),
+  gischt: mat(GISCHT_V, GISCHT_F, { transparent: true, depthWrite: false }),
   trail: mat(TRAIL_V, TRAIL_F, ADD, { uTrail: { value: V3(1, 1, 1) } })
 };
 

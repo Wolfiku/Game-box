@@ -7,7 +7,9 @@ import { THREE, U, M, makeTextures, Post } from './gl.js';
 import { Path, BEAT, curve, smooth, clamp, newFrame, dot } from './path.js';
 import { LEVEL } from './level1.js';
 import { LEVEL2, TOP } from './level2.js';
+import { LEVEL3 } from './level3.js';
 import { Bridge, Traffic } from './bruecke.js';
+import { Dam, Treibgut } from './staudamm.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -16,6 +18,7 @@ import { Sparks, Trail, Title, motes } from './fx.js';
 import { Sound } from './sound.js';
 import { setLook, tint } from './look.js';
 import { WorldMap } from './karte.js';
+import { PLACES } from './orte.js';
 import { Stage, spline, TITLE_S, WAIT } from './stage.js';
 
 const $ = id => document.getElementById(id), body = document.body, KEY = 'jumpanddash_v1';
@@ -29,6 +32,7 @@ const O = [.765, .79], S0 = -LEVEL.runUp, T1 = TITLE_S, INTRO = [
   [1.62, [.42, 1.12, S0 + 3.1], [0, 1.18, S0], -8], [1.95, [1.0, 1.2, S0 + 2.5], [0, 1.2, S0], -10], [2.35, [2.7, 1.1, S0 + .5], [0, 1, S0 + .4], 0], [2.75, [2.3, 1.0, S0 - 2.6], [0, 1.1, S0 + 3], 8], [3.2, [1.3, 1.15, S0 - 3.2], [0, 1.2, S0 + 9], 9]];
 // Ende: Sekunden nach dem letzten Schlag, in denen JUMP, AND, ROLL einschlagen – genau auf den Taktschlägen
 const LAND = [9, 10, 11].map(b => b * BEAT), CREDIT = [6.3, 10.3, 10.9], ROUND = 27;
+const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut] }; // Level, Kulisse, Hindernisse
 const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 
 class Game {
@@ -63,13 +67,14 @@ class Game {
   }
 
   // ── Level wechseln ──────────────────────────────────────────────────────────
-  get open() { return this.level.whole; } // Brücke: unter freiem Himmel und ohne Rücksetzpunkte
+  get open() { return this.level.whole; } // Brücke und Staudamm: unter freiem Himmel und ohne Rücksetzpunkte
   *make(id) { // erst bauen, wenn man das Level wirklich startet. Läuft Stück für Stück hinter dem geschlossenen Tor
-    if (this.sets[id]) return; const level = LEVEL2, path = new Path(level); yield 0; const data = layout(level, path), world = new Bridge(this.scene, path, data); yield 0; yield* world.build(); const things = new Traffic(this.scene, path, data); yield 1;
+    if (this.sets[id]) return; const [level, World, Things] = LEVELS[id], path = new Path(level); yield 0; const data = layout(level, path), world = new World(this.scene, path, data); yield 0; yield* world.build(); const things = new Things(this.scene, path, data); yield 1;
     this.sets[id] = { level, path, data, world, things, points: [0] }; world.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); world.group.traverse(o => { o.visible = o.seen; }); world.group.visible = things.group.visible = false;
   }
   use(id) { Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
   launch(id) { this.wipe(() => { this.map.close(); this.use(id); this.reset(false); }, this.make(id)); }
+  get place() { return PLACES.findIndex(p => p.id === this.level.id); }
   get mine() { return ((this.save.levels ??= {})[this.level.id] ??= { done: 0, best: 0, far: 0, tries: 0 }); }
 
   // ── Größe und Leistung ──────────────────────────────────────────────────────
@@ -97,7 +102,7 @@ class Game {
     if (cold) { this.reset(false); this.t = this.path.end + 9; this.o = 14; this.title.hit = false; this.placeTitle(); this.title.land(this.o, LAND); }
     this.screen('menu'); this.labels();
   }
-  toMap(tour, at = 0) { $('done').hidden = true; this.screen('map'); this.map.open(tour, at); }
+  toMap(tour, at = 0) { this.sound.roar(0); $('done').hidden = true; this.screen('map'); this.map.open(tour, at); }
   calm() { return calm(); }
   // Der Schriftzug vom Anfang, jetzt groß über der Straße. Im Querformat links, damit rechts die Knöpfe Platz haben
   placeTitle() { const tall = this.asp < 1, m = this.title.group.matrix; this.things.place(this.camEnd + 11.6, tall ? 0 : -4.6, tall ? 7.2 : 5.2, m); m.scale(this.v.a.setScalar(tall ? 1 : .92)); this.title.group.matrixWorldNeedsUpdate = true; }
@@ -124,8 +129,8 @@ class Game {
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
     addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
-    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.wipe(() => this.open ? this.toMap(false, 1) : this.toMenu(true)); });
-    on('d-map', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(false, 1)); }); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
+    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.wipe(() => this.open ? this.toMap(false, this.place) : this.toMenu(true)); });
+    on('d-map', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(false, this.place)); }); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
     on('go', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(true)); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
@@ -166,7 +171,7 @@ class Game {
     const tx = (this.lane - 1) * LANE, px = this.x; this.x += (tx - this.x) * (1 - Math.exp(-19 * d)); this.side += ((this.x - px) / Math.max(d, 1e-5) / 16 - this.side) * (1 - Math.exp(-20 * d));
     if (this.open) this.terrain(s, beat, d); const gr = this.ground;
     if (this.fly || this.dead) { /* terrain() führt den großen Sprung */ }
-    else if (this.y > gr || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= gr) { this.y = gr; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : 'land'); if (gr > 1) this.shake = Math.max(this.shake, .16); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
+    else if (this.y > gr || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= gr) { this.y = gr; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : gr > 0 ? 'floss' : 'land'); if (gr > 1) this.shake = Math.max(this.shake, .16); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
     if (this.dead) return;
     if (this.next && (this.next[1] -= d) < 0) this.next = null; if (this.flip) this.flip = Math.min(1, this.flip + d / (JUMP_T * .92)); if (this.flip >= 1) this.flip = 0; this.rollT = Math.max(0, this.rollT - d); this.safe = Math.max(0, this.safe - d);
     if (this.t > 0 && this.t < P.end) { this.hit(s); while (this.cp < this.points.length - 1 && beat >= this.points[this.cp + 1]) this.cp++; }
@@ -185,17 +190,18 @@ class Game {
     const m = this.title.group.matrix.elements, first = hits.some(h => !h.i); if (first) { this.sound.sfx('land2'); this.shake = .6; this.kick = .5; }
     for (const h of hits) for (let i = 0; i < 12; i++) { const x = h.home[0] + (Math.random() - .5) * h.wide, y = h.home[1] + (Math.random() - .5) * 1.4, q = [0, 1, 2].map(k => m[12 + k] + m[k] * x + m[4 + k] * y + m[8 + k] * .3); this.sparks.add(q, [0, 1, 2].map(() => (Math.random() - .5) * 13), i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], .05 + Math.random() * .06, .5 + Math.random() * .5, .03, [0, -16, 0]); }
   }
-  // Brücke: Was ist unter den Füßen? Straße, Lkw-Dach, Rampe oder nichts
+  // Unter freiem Himmel: Was ist unter den Füßen? Straße, Lkw-Dach, Rampe, Floß oder nichts
   terrain(s, beat, d) {
     const D = this.data, x = this.x; let g = 0, wall = null; const fl = D.flights.find(c => s > c.a && s < c.b); if (fl || D.gaps.some(c => s > c.a && s < c.b)) g = -99;
-    for (const q of D.decks) { const e = s - q.s, off = Math.abs(x - q.x); if (e < -.2 || e > q.len || off > 1.3) continue; const h = q.ramp ? TOP * Math.min(1, Math.max(0, e) / q.ramp) : TOP; if (this.y >= h - .8) g = Math.max(g, h); else if (q.lane === this.lane && off < 1.15) wall = [q, e]; }
+    if (this.level.water?.some(w => beat > w[0] && beat < w[1])) g = -99;
+    for (const q of D.decks) { const e = s - q.s, off = Math.abs(x - q.x); if (e < -.2 || e > q.len || off > 1.3) continue; const h = q.ramp ? q.top * Math.min(1, Math.max(0, e) / q.ramp) : q.top; if (this.y >= h - .8) g = Math.max(g, h); else if (q.lane === this.lane && off < 1.15) wall = [q, e]; }
     const was = this.ground; this.ground = g; if (this.y <= was + .02 && this.vy <= 0 && g > -50) this.coyote = .12; else this.coyote -= d;
     if (wall && !this.safe) { if (wall[1] < 2) return this.die(); this.lane = this.prev; this.sound.sfx('smash', .6); this.shake = .6; for (let i = 0; i < 14; i++) this.burstAt(s, x, 1, i % 2 ? [7, 4, 1] : [4, 4, 4.6], 9, .4); } // seitlich dagegen: man prallt ab
     if (this.fly) { const u = (beat - this.fly.beat) / (this.fly.end - this.fly.beat); if (u >= 1) { this.fly = null; this.y = this.vy = this.flip = 0; this.ground = 0; this.sound.sfx('land2'); this.shake = 1.1; this.kick = .8; this.puff(26, 9); for (let i = 0; i < 40; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 12, .6); } else { const y = flightY(u) + this.fly0 * (1 - u) ** 3; this.vy = (y - this.y) / Math.max(d, 1e-5); this.y = y; this.flip = clamp((u - .08) / .84) || 1e-4; if (u > .34 && !this.slowed) { this.slowed = true; if (!calm()) this.bullet = .55; } } }
     else if (fl && (this.y > .04 || this.vy > 0)) { this.fly = fl; this.fly0 = this.y; this.slowed = false; this.rollT = 0; this.next = null; this.sound.sfx('start'); this.kick = 1; this.shake = .5; for (let i = 0; i < 46; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 11, .6); }
     if (!this.fly && this.y < -1.1) return this.die(true);
     // Gegenverkehr: Hupe von weitem, Fahrtwind beim Vorbeirauschen
-    for (const o of D.obstacles) if (o.v < 0) { const e = o.s - s; if (!o.horn && e < 125 && e > 0) { o.horn = 1; if (o.type === 'L' || o.lane === this.lane) this.sound.sfx('hupe', o.type === 'L' ? 1 : .55); } if (!o.past && e < 1) { o.past = 1; const n = Math.abs(o.x - x); if (n < 5) { this.sound.sfx('wusch', n < 3 ? 1 : .5); this.shake = Math.max(this.shake, n < 3 ? .32 : .12); } } }
+    for (const o of D.obstacles) if (o.v < 0) { const e = o.s - s; if (!o.horn && o.type !== 'b' && e < 125 && e > 0) { o.horn = 1; if (o.type === 'L' || o.lane === this.lane) this.sound.sfx('hupe', o.type === 'L' ? 1 : .55); } if (!o.past && e < 1) { o.past = 1; const n = Math.abs(o.x - x); if (n < 5) { this.sound.sfx('wusch', n < 3 ? 1 : .5); this.shake = Math.max(this.shake, n < 3 ? .32 : .12); } } }
   }
   firework() { const { p, r, t, u } = this.path.at(this.path.total + 210, this.f3), a = (Math.random() - .5) * 120, h = 45 + Math.random() * 40, o = [0, 1, 2].map(i => p[i] + r[i] * a + u[i] * h + t[i] * Math.random() * 60), c = [[8, 2.6, .7], [7, 5, 1.2], [1.2, 6, 6.6], [7.5, 1.6, 4.6]][Math.random() * 4 | 0]; for (let j = 0; j < 60; j++) { const b = Math.random() * 6.283, e = Math.acos(Math.random() * 2 - 1), w = 24 + Math.random() * 5; this.sparks.add(o, [Math.sin(e) * Math.cos(b) * w, Math.cos(e) * w + 4, Math.sin(e) * Math.sin(b) * w], c, .8, 1.1 + Math.random() * .5, .07, [0, -14, 0]); } }
   // Tempo der Level-Uhr. Beim allerersten Hindernis jeder Art wartet das Spiel, bis man richtig gewischt hat

@@ -7,11 +7,9 @@ import { LANE, crawler, saw, drone, blades, nut, pool, spot } from './things.js'
 import * as F from './fahrzeuge.js';
 import { letterGeo } from './fx.js';
 import { setLook } from './look.js';
+import { Open, ss, fbm, pine } from './offen.js';
 
 const PI = Math.PI, W = 3.45, SEA = -46, ROT = '#c8452c', STEEL = '#667078', DARK = '#23282e', STEIN = '#9a9184', WARM = '#ffcf8e';
-const ss = (x, a, b) => smooth((x - a) / (b - a)), r0 = rng(77), G = Array.from({ length: 4096 }, r0);
-const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = smooth(x - i), b = smooth(y - j), g = (p, q) => G[((q & 63) << 6) | (p & 63)]; return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
-const fbm = (x, y, n) => { let v = 0, a = .5; for (let i = 0; i < n; i++) { v += vn(x, y) * a; x = x * 2.03 + 7.1; y = y * 2.03 + 3.7; a /= 2; } return v; };
 
 // ── Fahrzeuge, Hindernisse, Muttern ───────────────────────────────────────────
 export class Traffic {
@@ -49,29 +47,20 @@ export class Traffic {
 }
 
 // ── Welt ──────────────────────────────────────────────────────────────────────
-export class Bridge {
+export class Bridge extends Open {
   constructor(scene, path, data) {
-    this.path = path; this.data = data; this.L = path.level; this.group = new THREE.Group(); scene.add(this.group); this.chunks = []; this.f = newFrame(); this.g = newFrame(); this.E = (s, f) => path.at(s, f); const L = this.L, h = b => path.hOf(path.B(b));
+    super(scene, path, data); const L = this.L, h = b => path.hOf(path.B(b));
     // Fahrbahn unter dem Tragseil: gleicher Grundriss, Höhe gleichmäßig von einem Ende zum anderen
     const [c0, c1] = L.cable, h0 = this.h0 = h(c0), h1 = this.h1 = h(c1), y0 = path.at(path.B(c0), this.f).p[1], y1 = path.at(path.B(c1), this.f).p[1];
     this.under = (q, f) => { path.hall(q, f); f.p[1] = y0 + (y1 - y0) * smooth((q - h0) / (h1 - h0)); f.t[1] = 0; const l = Math.hypot(f.t[0], f.t[2]); f.t[0] /= l; f.t[2] /= l; f.u[0] = f.u[2] = 0; f.u[1] = 1; f.r[0] = -f.t[2]; f.r[1] = 0; f.r[2] = f.t[0]; return f; };
   }
-  up(s, m = new THREE.Matrix4(), dy = 0) { const { p, t } = this.path.at(s, this.f), l = Math.hypot(t[0], t[2]), x = t[0] / l, z = t[2] / l; return m.set(-z, 0, -x, p[0], 0, 1, 0, p[1] + dy, x, 0, -z, p[2], 0, 0, 0, 1); }
-  add(geo, mat, a, b, view = 460, order = 0) { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.renderOrder = order; m.visible = false; this.group.add(m); this.chunks.push({ mesh: m, a, b, view }); return m; }
-  world(s, x, y) { const { p, u, r } = this.path.at(s, this.f); return [0, 1, 2].map(i => p[i] + r[i] * x + u[i] * y); }
 
   *build() {
-    const P = this.path, B = b => P.B(b), L = this.L, cuts = [...this.data.gaps, ...this.data.flights].map(g => [g.a, g.b]).sort((a, b) => a[0] - b[0]), [ca, cb] = L.cable.map(B), [la, lb] = L.shore.map(B);
-    // Stücke zwischen den Löchern
-    const spans = []; let s = P.sMin; for (const [a, b] of cuts) { spans.push([s, a]); s = b; } spans.push([s, P.sMax - 1]); let n = 0;
-    for (const [a, b] of spans) for (let q = a; q < b - .1; q += 72) { const e = Math.min(b, q + 72); this.road(q, e); const mid = (q + e) / 2; if (e <= ca || q >= cb) this.deck(this.E, q, e, q > lb - 1 || e < la + 40 ? 'land' : mid > B(L.truss[0]) && mid < B(L.truss[1]) ? 'fach' : mid > B(L.basc[0]) && mid < B(L.basc[1]) ? 'klapp' : 'frei'); if (++n % 4 === 0) yield n / 100; }
+    const P = this.path, B = b => P.B(b), L = this.L, [ca, cb] = L.cable.map(B), [la, lb] = L.shore.map(B);
+    let n = 0;
+    for (const [a, b] of this.spans()) for (let q = a; q < b - .1; q += 72) { const e = Math.min(b, q + 72); this.road(q, e); const mid = (q + e) / 2; if (e <= ca || q >= cb) this.deck(this.E, q, e, q > lb - 1 || e < la + 40 ? 'land' : mid > B(L.truss[0]) && mid < B(L.truss[1]) ? 'fach' : mid > B(L.basc[0]) && mid < B(L.basc[1]) ? 'klapp' : 'frei'); if (++n % 4 === 0) yield n / 100; }
     for (let q = this.h0; q < this.h1; q += 80) this.deck(this.under, q, Math.min(this.h1, q + 80), 'unten');
     yield .72; this.edges(); this.cableRun(ca, cb); yield .78; this.suspension(); this.bascule(); yield .84; this.plaza(); this.land(la, 1); this.land(lb, -1); yield .92; this.sea(); this.ship(); this.islands(); this.life(); yield 1;
-  }
-  road(s0, s1) {
-    const n = Math.max(1, Math.ceil((s1 - s0) / 1.5)), P = [], N = [], V = [], TN = [], I = [], f = this.f, Q = [-W, -W / 2, 0, W / 2, W], c = [...Q.slice(1).flatMap((x, i) => [[Q[i], 0, 0, 1, 1], [x, 0, 0, 1, 1]]), [W, 0, 1, 0, 0], [W, -.42, 1, 0, 0], [W, -.42, 0, -1, 0], [-W, -.42, 0, -1, 0], [-W, -.42, -1, 0, 0], [-W, 0, -1, 0, 0]];
-    for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n; this.path.at(s, f); for (const [x, y, a, b, top] of c) { for (let q = 0; q < 3; q++) { P.push(f.p[q] + f.r[q] * x + f.u[q] * y); N.push(f.r[q] * a + f.u[q] * b); } V.push(x, s); TN.push(...(top ? [76, 82, 90, 255] : [84, 90, 98, 0])); } if (i) for (let q = 0, m = c.length; q < m; q += 2) { const a = (i - 1) * m + q, b = i * m + q; I.push(a, a + 1, b, a + 1, b + 1, b); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('tone', new THREE.BufferAttribute(new Uint8Array(TN), 4, true)); g.setIndex(I); g.computeBoundingSphere(); this.add(g, M.strasse, s0, s1, 620);
   }
   // Ein Stück Brücke neben und unter der Fahrbahn. frame: Rahmen-Funktion, q0…q1 Bereich darauf
   deck(frame, q0, q1, art) {
@@ -93,16 +82,6 @@ export class Bridge {
     }, 9);
     if (art === 'klapp') { k.set(ROT, { l: T.blech, uv: .1, g: .5 }); for (const x of [-1, 1]) k.box(x * 5.2, -2.6, z, 1, 3.4, L, 'fb'); every(6, q => { for (const x of [-1, 1]) k.set('#ff3b2e', { e: 1, p: .8 }).box(x * 3.72, .14, q, .16, .12, .5); }); }
     const E = frame === this.E, sOf = q => E ? q : this.path.sOf(q); this.add(k.finish(frame, q0), M.werk, sOf(q0), sOf(q1), E ? 520 : 760); if (g.i.length) this.add(g.finish(frame, q0), M.glow, sOf(q0), sOf(q1), 330, 5);
-  }
-  // Ränder der Löcher: Warnstreifen, gebogene Eisen, gelbes Licht
-  edges() {
-    const slabs = this.slabs = [], r = rng(5);
-    for (const [i, c] of [...this.data.gaps, ...this.data.flights].entries()) {
-      const big = i >= this.data.gaps.length, k = new Kit(1500); for (const [s, d] of [[c.a, 1], [c.b, -1]]) { k.push().move(0, 0, -(s - c.a)); k.set('#ffc21a', { l: T.warn, uv: .3, g: .4, e: d > 0 ? .45 : .1 }).box(0, .012, d * .6, 6.8, .02, 1.2, 'u'); k.set(d > 0 ? F.YELLOW : '#ff8a2a', { e: .9, p: .4 }).box(0, -.1, d * .02, 6.9, .2, .06); k.set('#4b433c', { l: T.beton, g: .3 }); for (let j = 0; j < 9; j++) k.box((j - 4) * 1.5 + r() * .5, -.4 - r() * .3, -d * r() * .7, .8 + r() * .7, .7, 1 + r()); k.set('#8a5c42', { g: .5 }); for (let j = 0; j < (big ? 0 : 12); j++) { const x = (j - 5.5) * 1.1; k.beam([x, -.3, 0], [x + r() - .5, -.7 - r() * 1.1, -d * (1 + r() * 1.3)], .08); } k.pop(); }
-      const w = c.b - c.a; this.add(k.finish(this.E, c.a), M.werk, c.a, c.b, 420); const mid = new Glow(); mid.band([-3.6, .05, 1.2], [3.6, .05, 1.2], [0, 0, 5], [0, 0, 5], F.YELLOW, .5, .5); this.add(mid.finish(this.E, c.a), M.glow, c.a, c.b, 420, 5);
-      if (!big) { const n = Math.ceil(w / 3.3); for (let a = 0; a < n; a++) for (const x of [-1, 1]) slabs.push({ s: c.a + (a + .5) * w / n, x: x * 1.72, k: w / n / 3.3, off: a * .10 + r() * .16, r: [r() - .5, r() - .5, r() - .5], gap: c }); }
-    }
-    const k = new Kit(200); F.slab(k); this.slabP = new Pool(k.geometry(), 24); this.group.add(this.slabP.mesh);
   }
   // Das dicke Tragseil: die Bahn windet sich außen herum
   cableRun(ca, cb) {
@@ -166,12 +145,11 @@ export class Bridge {
     for (let i = 0; i < P.length; i += 3) { const flat = ss(N[i + 1], .72, .9), q = fbm(P[i] * .03, P[i + 2] * .03, 3); let c = mix([112, 98, 88], [140, 122, 104], q); c = mix(c, mix([84, 104, 52], [128, 122, 62], ss(q, .35, .62)), flat * ss(P[i + 1], y0 * .6, -4)); TN.push(...c, 0); S.push(20, T.fels * 17, 0, 0); L.push(0, 0, 0, 255); }
     for (const [k, a] of [['tone', TN], ['surf', S], ['lit', L]]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(a), 4, true)); const e = new THREE.Mesh(g, M.werk); e.matrixAutoUpdate = false; e.matrix.copy(m); e.frustumCulled = false; e.visible = false; this.group.add(e); this.chunks.push({ mesh: e, a: dir > 0 ? edge - 500 : edge, b: dir > 0 ? edge + 20 : edge + 2000, view: 1500 });
     // Bäume
-    const t = new Kit(); t.set('#4c6c3a', { g: .15, l: T.fels, uv: .3 }); for (const [y, R, q] of [[1.2, 2.1, 3.6], [3.2, 1.6, 3.2], [5, 1.05, 3]]) t.push().move(0, y, 0).lathe([[R, 0], [0, q]], 7, false).pop(); t.set('#4a382c').cyl(0, .6, 0, .3, 1.6, 'y', 6); const pool = new Pool(t.geometry(), 420), X = new THREE.Matrix4(), r = rng(31 + dir); pool.begin();
+    const pool = new Pool(pine(), 420), X = new THREE.Matrix4(), r = rng(31 + dir); pool.begin();
     for (let i = 0; i < 5000 && pool.n < 420; i++) { const x = (r() * 2 - 1) * 240, d = 12 + r() ** 1.5 * (dir > 0 ? 200 : 800); if (Math.abs(x) < 11 || fbm(x * .02 + 3, d * .02, 3) < .44) continue; const y = h(x, d); if (Math.hypot(h(x + 3, d) - y, h(x, d + 3) - y) / 3 > .9) continue; const s = .9 + r() * 1.6, q = .75 + r() * .5; X.makeRotationY(r() * 6).scale(v.set(s, s * (1 + r() * .4), s)).setPosition(x, y - .4, dir * d); X.premultiply(m); pool.add(X, q * (r() < .25 ? 1.4 : 1), q, q * .9, 1); } pool.end(); pool.mesh.instanceMatrix.needsUpdate = true; pool.mesh.visible = false; this.group.add(pool.mesh); this.chunks.push({ mesh: pool.mesh, a: dir > 0 ? edge - 260 : edge, b: dir > 0 ? edge : edge + 2000, view: 900 });
   }
   sea() {
-    const P = [], I = [], R = 34, A = 40; for (let i = 0; i <= R; i++) for (let j = 0; j < A; j++) { const q = 7000 * (i / R) ** 2.6, a = j / A * 2 * PI; P.push(Math.cos(a) * q, 0, Math.sin(a) * q); } for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) { const a = i * A + j, b = i * A + (j + 1) % A; I.push(a, b, a + A, b, b + A, a + A); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I);
-    this.water = new THREE.Mesh(g, M.meer); this.water.frustumCulled = false; this.group.add(this.water); this.sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 20), M.sturm); this.sky.frustumCulled = false; this.sky.renderOrder = -5; this.group.add(this.sky);
+    this.water = new THREE.Mesh(this.plane(), M.meer); this.water.frustumCulled = false; this.group.add(this.water); this.dome();
     // Blitze: verästelte Bänder
     const r = rng(19); this.bolts = [0, 1, 2].map(() => { const g = new Glow(), arm = (x, y, z, w, n) => { for (let i = 0; i < n; i++) { const X = x + (r() - .5) * 26, Y = y - 9 - r() * 12; g.band([x, y, z], [X, Y, z], [w, 0, 0], [w * .92, 0, 0], '#cfe2ff', 1, 1); if (n > 6 && r() < .4) arm(X, Y, z, w * .45, 4); x = X; y = Y; w *= .94; } }; arm(0, 190, 0, 1.5, 17); g.disc([0, 170, -1], [120, 0, 0], [0, 80, 0], '#88a8ff', .35, 20); const m = new THREE.Mesh(g.finish(), M.glowFrei); m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; m.renderOrder = 4; this.group.add(m); return m; });
   }
@@ -211,8 +189,7 @@ export class Bridge {
     if (this.boat.visible) { this.boat.matrix.copy(this.shipAt).multiply(A.makeTranslation(62 + (beat - 114.3) * 2.4, Math.sin(g.time * .6) * .5, 0)); this.boat.matrixWorldNeedsUpdate = true; }
     for (const [m, p] of this.rays || []) if (m.visible) { m.matrix.makeRotationY(g.time * .8).setPosition(...p); m.matrixWorldNeedsUpdate = true; }
     if (this.fire.visible) { if (Math.random() < dt * 14 && beat > 120 && beat < 140) g.flare(this.fireAt, .8); }
-    // Platten brechen kurz vor dem Roboter weg
-    const S = this.slabP; S.begin(); for (const q of this.slabs) { const d = q.s - s; if (d < -30 || d > 300) continue; const t = (g.t - (q.gap.beat * BEAT - 1.55 + q.off)); if (t > 2.6) continue; const f = Math.max(0, t); if (t > 0 && !q.down) { q.down = true; if (q.gap.fell !== true) { q.gap.fell = true; g.sound.sfx('bruch'); g.shake = Math.max(g.shake, .5); } } if (t < 0) q.down = q.gap.fell = false; const { p, t: T1, u, r } = this.path.at(q.s, this.f), M1 = this.m4 ??= new THREE.Matrix4(); M1.set(r[0], u[0], -T1[0], p[0] + r[0] * q.x, r[1], u[1], -T1[1], p[1] + r[1] * q.x - 13 * f * f, r[2], u[2], -T1[2], p[2] + r[2] * q.x, 0, 0, 0, 1); if (f) M1.multiply(A.makeRotationX(q.r[0] * f * 3)).multiply(A.makeRotationZ(q.r[1] * f * 4)); M1.multiply(A.makeScale(1, 1, q.k)); S.add(M1, 1, 1, 1, 1); } S.end();
+    this.crumble(g, s);
     // Möwen fliegen ein Stück mit, Boote schaukeln
     const H = this.gulls; H.begin(); if (beat < 130 || beat > 246) for (let j = 0; j < 22; j++) { const q = this.up(s + 26 + (j * 37) % 170 + Math.sin(g.time * .3 + j) * 9, this.m5 ??= new THREE.Matrix4()); q.multiply(A.makeTranslation((j % 2 ? 1 : -1) * (12 + (j * 13) % 34) + Math.sin(g.time * .5 + j * 2) * 5, 5 + (j * 7) % 17 + Math.sin(g.time * .8 + j) * 2, 0)).multiply(A.makeRotationZ(Math.sin(g.time * .7 + j) * .3)); q.multiply(A.makeScale(1.5, 1.5 * Math.sin(g.time * (7 + j % 3) + j * 1.7), 1.5)); H.add(q); } H.end();
     const Y = this.sails; Y.begin(); for (const b of this.boats) { if (b.s < s - 160 || b.s > s + 900) continue; const q = this.m6 ??= new THREE.Matrix4(); q.copy(b.m).multiply(A.makeTranslation(0, 0, -g.time * b.v % 90)).multiply(A.makeRotationZ(.12 + Math.sin(g.time * 1.1 + b.p) * .07)); Y.add(q); } Y.end();

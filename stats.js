@@ -4,9 +4,10 @@
 // Werte je Spiel: [Name, Zahl oder Text]. Leere Werte werden weggelassen
 const GAME_STATS = {
   'games/jump-and-dash/index.html': read => {
-    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {};
+    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {}, d = s.levels?.staudamm || {};
     return [['Tutorial', s.done && 'geschafft'], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 398`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')],
-      ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries]];
+      ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries],
+      ['Staudamm', d.done ? `geschafft beim ${d.done}. Versuch` : d.far && `${Math.floor(d.far * 100)} % geschafft`], ['Meiste Muttern am Staudamm', d.best && `${d.best} von 420`], ['Versuche am Staudamm', d.tries]];
   },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1') || {}, t = s.stats || {}, n = Object.keys(s.helpers || {}).length;

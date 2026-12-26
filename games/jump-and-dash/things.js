@@ -66,11 +66,13 @@ export const pool = (color, w, k = .6) => new Glow().disc([0, .03, .9], [w * .62
 const KIND = {
   j: { act: 'jump', color: YELLOW }, r: { act: 'roll', color: CYAN }, x: { act: 'dodge', color: RED }, s: { act: 'dodge', color: RED }, c: { act: 'jump', smash: true, color: YELLOW }, d: { act: 'roll', color: CYAN },
   // Nur auf der Brücke. v: Tempo auf der Strecke, len: Länge hinter der Vorderkante, top: darüber hinweg kann man springen
-  v: { act: 'dodge', color: RED, v: 9, len: 4.6 }, a: { act: 'dodge', color: RED, v: AUTO, len: 4.4, top: 1.25 }, w: { act: 'dodge', color: RED, len: 4.4, top: 1.25 }, L: { act: 'dodge', color: RED, v: AUTO, len: 15 }
+  v: { act: 'dodge', color: RED, v: 9, len: 4.6 }, a: { act: 'dodge', color: RED, v: AUTO, len: 4.4, top: 1.25 }, w: { act: 'dodge', color: RED, len: 4.4, top: 1.25 }, L: { act: 'dodge', color: RED, v: AUTO, len: 15 },
+  // Nur am Staudamm. o: Felsbrocken von oben, b: Baumstamm rollt entgegen
+  o: { act: 'dodge', color: RED }, b: { act: 'jump', color: YELLOW, v: -9 }
 };
 // Fahrende Hindernisse treffen den Roboter genau auf ihrem Schlag. t: Zeit der Level-Uhr
 const RUCK = .5; // so weich fährt ein stehender Lkw an (Sekunden)
-export const spot = (o, t) => { if (!o.v) return o.s0; if (o.go === undefined || t > o.go + RUCK) return o.s0 + o.v * (t - o.T); const u = Math.max(0, t - o.go + RUCK); return o.s0 + o.v * (o.go - o.T + u * u / (4 * RUCK)); };
+export const spot = (o, t) => { if (!o.v) return o.s0; if (o.type === 'b' && t < o.T - 3.4) return o.s0 - o.v * 3.4; if (o.go === undefined || t > o.go + RUCK) return o.s0 + o.v * (t - o.T); const u = Math.max(0, t - o.go + RUCK); return o.s0 + o.v * (o.go - o.T + u * u / (4 * RUCK)); };
 
 // Aus den Reihen im Level wird die Liste der Hindernisse und die Mutternspur entlang der Ideallinie
 export function layout(level, path) {
@@ -78,13 +80,13 @@ export function layout(level, path) {
   const jam = b => { const j = level.jam?.find(([, a, z]) => b >= a && b <= z); return j && j[0] * BEAT; };
   const put = o => { o.s = o.s0 = path.B(o.beat); o.T = o.beat * BEAT; if (o.v > 0) o.go = jam(o.beat); obstacles.push(o); };
   const single = (beat, i, c, x) => {
-    if (c === 't' || c === 'T') { const T = beat * BEAT, s0 = path.B(beat), v = x.v || LKW, len = path.B(beat + x.d) - s0 - v * x.d * BEAT; decks.push({ beat, end: beat + x.d, s: s0, s0, T, v, len, lane: i, x: (i - 1) * LANE, ramp: c === 'T' ? len / 3 : 0, type: c, go: jam(beat) }); }
+    if (c === 't' || c === 'T' || c === 'f') { const T = beat * BEAT, s0 = path.B(beat), v = x.v ?? (c === 'f' ? level.floss : LKW), len = path.B(beat + x.d) - s0 - v * x.d * BEAT; decks.push({ beat, end: beat + x.d, s: s0, s0, T, v, len, lane: i, x: (i - 1) * LANE, top: level.deckTop ?? TOP, ramp: c === 'T' ? len / 3 : 0, type: c, go: jam(beat) }); }
     else put({ beat, x: (i - 1) * LANE, lane: i, type: c, ...KIND[c] });
   };
   for (const row of rows) {
     const { beat, code } = row; row.s = path.B(beat);
     if (code === 'ggg' || code === 'FFF') (code[0] === 'g' ? gaps : flights).push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d) });
-    else if (code === 'jjj' || code === 'rrr') { const c = code[0], one = row.dach === 2; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: TOP, v: one ? LKW : 0 }) }); }
+    else if (code === 'jjj' || code === 'rrr' || code === 'bbb') { const c = code[0], one = row.dach === 2; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: TOP, v: one ? LKW : 0 }) }); }
     else [...code].forEach((c, i) => { if (c !== '_') single(beat, i, c, row); });
   }
   for (const [beat, lane, c] of level.traffic || []) single(beat, lane, c, {});
@@ -110,6 +112,8 @@ export const flightY = u => 4.4 * 4 * u * (1 - u);
 function trail(level, path, { rows, decks, gaps, flights }, jam) {
   const nuts = [], add = (b, lane, y, v = 0) => { const s = path.B(b); nuts.push({ s, s0: s, T: b * BEAT, v, go: v ? jam(b) : undefined, x: (lane - 1) * LANE, y, got: 0 }); };
   for (let b = 3; b < level.gate - 1; b += .5) {
+    // Auf dem Wasser: auf dem Floß, auf das man als Nächstes gehört, dazwischen im Bogen
+    if (level.water?.some(w => b > w[0] && b < w[1] + .2)) { const mine = decks.filter(d => rows.some(r => r.beat === d.beat && r.line === d.lane)), on = mine.filter(d => b >= d.beat && b <= d.end), d = on.filter(d => b > d.beat + .5).at(-1) || on[0], nx = mine.find(d => d.beat > b), pv = mine.filter(d => d.end < b).at(-1); if (d) add(b, d.lane, level.deckTop + (rows.some(r => r.code === 'rrr' && Math.abs(r.beat - b) < .6) ? .5 : .75), d.v); else if (nx || pv) add(b, (nx || pv).lane, 2.1); continue; }
     const fl = flights.find(f => b > f.beat - .2 && b < f.end + .2); if (fl) { const u = (b - fl.beat) / (fl.end - fl.beat); if (u > 0 && u < 1) add(b, FLUG[Math.floor(u * FLUG.length)], .75 + flightY(u)); continue; }
     const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1], want = r => r.code[0] === 'F' ? 1 : r.line;
     const wave = level.slalom?.find(w => b > w[0] && b < w[1]), lane = wave ? [2, 2, 1, 0, 0, 1][Math.floor((b - wave[0]) / .75) % 6] : next && next.beat - b < 1.9 ? want(next) : prev ? want(prev) : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8), on = decks.find(d => d.lane === lane && b >= d.beat && b <= d.end), old = decks.find(d => b >= d.beat && b <= d.end);
@@ -117,8 +121,9 @@ function trail(level, path, { rows, decks, gaps, flights }, jam) {
     if (jump) { const p = (b - jump.beat + .3) / .65; add(b, jump.lane, TOP + .95 + 1.1 * Math.max(0, 1 - p * p), jump.v); continue; }
     if (hole) { const p = (b - (hole.beat + hole.end) / 2) / .66; add(b, lane, .85 + 1.65 * Math.max(0, 1 - p * p)); continue; }
     if (old && !on) continue; const up = on ? on.ramp ? TOP * Math.min(1, (path.B(b) - on.s0 - on.v * (b - on.beat) * BEAT) / on.ramp) : TOP : 0;
+    if (level.water && !old && !on && up === 0 && decks.length && next?.code.includes('f')) { add(b, 1, .75); continue; }
     if (!near && next && next.beat - b < 2.6 && next.beat - b > 1.4 && prev && want(prev) !== want(next)) continue;
-    const what = near && near.code[near.line]; let y = .75; if (what === 'j' || what === 'c') y += 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
+    const what = near && near.code[near.line]; let y = .75; if (what === 'j' || what === 'c' || what === 'b') y += 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
     if (!near && !on && !wave && (b * 2 | 0) % 14 > 10) continue; add(b, lane, up + y, on ? on.v : 0);
   }
   return nuts;
