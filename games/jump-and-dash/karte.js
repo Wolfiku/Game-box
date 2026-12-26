@@ -133,15 +133,15 @@ export class WorldMap {
     const step = Math.round(GAP * h / (2 * this.D * Math.tan(FOV * PI / 360))), key = step + ':' + w; if (key === this.sized) return; this.sized = key; this.step = step; // nur bei neuer Größe, sonst spränge die Karte mitten im Wischen
     const s = this.rail.style; s.setProperty('--step', this.step + 'px'); s.setProperty('--pad', (w - this.step) / 2 + 'px'); if (this.game.state === 'map') this.rail.scrollLeft = this.sel * this.step;
   }
-  open(tour) { // tour: Die Kamera fliegt einmal vom Flughafen bis zur Fabrik zurück
-    const g = this.game; g.robot.root.matrixAutoUpdate = true; this.scene.add(g.robot.root); g.robot.root.scale.setScalar(1.55); this.sel = -1; this.zoom = 0; this.leaving = false; this.time0 = g.time; this.far = tour && !g.calm() ? 1 : 0; this.skip = false; this.rx = 0; this.yaw = PI; this.rail.scrollLeft = 0; this.x = 0; this.pick(0, true); g.robot.roll = 0;
+  open(tour, at = 0) { // tour: Die Kamera fliegt einmal vom Flughafen bis zur Fabrik zurück
+    const g = this.game; g.robot.root.matrixAutoUpdate = true; this.scene.add(g.robot.root); g.robot.root.scale.setScalar(1.55); this.sel = -1; this.zoom = 0; this.leaving = false; this.time0 = g.time; this.far = tour && !g.calm() ? 1 : 0; this.skip = false; this.rx = this.x = at * GAP; this.yaw = PI; this.rail.scrollLeft = at * this.step; this.pick(at, true); g.robot.roll = 0;
   }
   close() { const g = this.game; g.robot.root.matrixAutoUpdate = false; g.robot.root.scale.setScalar(1); g.scene.add(g.robot.root); }
   leave() { const g = this.game; if (g.wiping) return; g.sound.sfx('tap'); g.wipe(() => { this.close(); g.toMenu(true); }); }
-  play() { const g = this.game; if (g.wiping || !PLACES[this.sel]?.open) return; g.sound.sfx('tap'); this.leaving = true; g.wipe(() => { this.close(); g.reset(false); document.body.dataset.screen = 'intro'; }); }
+  play() { const g = this.game; if (g.wiping || !PLACES[this.sel]?.open) return; g.sound.sfx('tap'); this.leaving = true; g.launch(PLACES[this.sel].id); }
   pick(i, quiet) {
     if (i === this.sel) return; this.sel = i; const p = PLACES[i], s = this.game.save, box = $('map-info'); if (!quiet) this.game.sound.sfx('lane');
-    $('map-name').textContent = p.name; $('map-no').textContent = i + 1; $('map-text').textContent = p.text; $('map-go').hidden = !p.open; $('map-lock').hidden = !!p.open; $('map-nuts').textContent = s.done ? `${s.best} von ${this.game.data.nuts.length} Muttern` : ''; box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu'); this.stops.forEach((b, j) => b.toggleAttribute('aria-current', j === i));
+    $('map-name').textContent = p.name; $('map-no').textContent = i + 1; $('map-text').textContent = p.text; $('map-go').hidden = !p.open; $('map-lock').hidden = !!p.open; $('map-nuts').textContent = !p.open ? '' : i ? (m => !m?.tries ? 'Neu' : m.done ? `${m.best} von ${p.nuts} Muttern` : `Bestweite ${Math.floor(m.far * 100)} %`)(s.levels?.[p.id]) : s.done ? `${s.best} von ${p.nuts} Muttern` : ''; box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu'); this.stops.forEach((b, j) => b.toggleAttribute('aria-current', j === i));
   }
 
   // ── Ein Bild ────────────────────────────────────────────────────────────────

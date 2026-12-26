@@ -7,8 +7,8 @@ import { clamp, smooth } from './path.js';
 const PI = Math.PI, sin = Math.sin, cos = Math.cos;
 export const GAP = 28; // Abstand zweier Orte
 export const PLACES = [
-  { name: 'Das Werk', text: 'Stampfer, Öfen und Förderbänder. Hier lernst du rennen.', open: true },
-  { name: 'Die Brücke', text: 'Auf den Tragseilen hoch über dem Meer.' },
+  { name: 'Das Werk', text: 'Stampfer, Öfen und Förderbänder. Hier lernst du rennen.', open: true, id: 'werk', nuts: 397 },
+  { name: 'Die Brücke', text: 'Über Lkws, durch den Gegenverkehr, hinein in den Sturm. Alles am Stück!', open: true, id: 'bruecke', nuts: 384 },
   { name: 'Der Staudamm', text: 'Senkrecht die Mauer hinunter, das Wasser im Nacken.' },
   { name: 'Die Stadt', text: 'An den Hochhäusern hinauf und von Dach zu Dach.' },
   { name: 'Der Freizeitpark', text: 'Auf der Achterbahn durch jeden Looping.' },

@@ -3,7 +3,8 @@
 import { THREE } from './gl.js';
 import { Kit, Glow, Pool } from './kit.js';
 import { M } from './gl.js';
-import { newFrame } from './path.js';
+import { newFrame, BEAT } from './path.js';
+import { LKW, AUTO, TOP } from './level2.js';
 
 export const LANE = 2.3;
 export const YELLOW = '#ffc21a', CYAN = '#1fe6ff', RED = '#ff2a3c';
@@ -30,27 +31,27 @@ const block = k => {
   k.set(RED, { e: .6 }).rbox(0, .24, .99, 1.6, .06, .06, .02, 1);
 };
 const EVIL = '#5c1f3a';
-const crawler = k => {
+export const crawler = k => {
   k.set(EVIL, { g: .85 }).push().move(0, .32, 0).scale(1, .82, 1.1).ball(0, 0, 0, .62, 20, 1, 0).pop();
   k.set(DARK, { g: .5 }).cyl(0, .28, 0, .68, .16, 'y', 20); k.set(DARK, { g: .7 }).rbox(0, .5, .52, .56, .24, .26, .1, 3);
   k.set(RED, { e: 1 }).capsule(0, .5, .66, .07, .26, 'x', 10);
   k.set(STEEL, { g: .8 }); for (const s of [-1, 1]) for (const z of [-.4, .05, .5]) { k.beam([s * .5, .32, z * .8], [s * .86, .5, z], .05, 6); k.beam([s * .86, .5, z], [s * 1.02, .03, z * 1.15], .04, 6); }
   k.set(YELLOW, { e: .5, p: .5 }).ball(0, .84, 0, .1, 10);
 };
-const saw = k => { k.set('#c6ccd2', { g: .95 }).gear(0, 0, 0, .52, .06, 13, .2); k.set(RED, { e: .5 }).cyl(0, 0, 0, .13, .1, 'z', 14); };
-const drone = k => {
+export const saw = k => { k.set('#c6ccd2', { g: .95 }).gear(0, 0, 0, .52, .06, 13, .2); k.set(RED, { e: .5 }).cyl(0, 0, 0, .13, .1, 'z', 14); };
+export const drone = k => {
   k.set(EVIL, { g: .85 }).rbox(0, 0, 0, .95, .62, .8, .26, 4); k.set(DARK, { g: .9 }).rbox(0, -.02, .34, .66, .36, .2, .1, 3);
   k.set(RED, { e: 1 }).cyl(0, -.02, .45, .11, .04, 'z', 16); k.set(DARK, { g: .6 }).rbox(0, -.36, 0, .4, .16, .4, .06, 2); k.set(CYAN, { e: .85 }).rbox(0, -.46, 0, .9, .06, .5, .02, 1);
   for (const s of [-1, 1]) { k.set(STEEL, { g: .8 }).beam([s * .4, .1, 0], [s * .8, .34, 0], .06, 8); k.set(DARK, { g: .6 }).ring(s * .82, .38, 0, .001, .001, 3, 3); k.push().move(s * .82, .38, 0).turn('x', Math.PI / 2).set(DARK, { g: .6 }).ring(0, 0, 0, .34, .05, 22, 6).pop(); }
 };
-const blades = k => { k.set('#aeb6be', { g: .8 }); for (let i = 0; i < 3; i++) k.group(0, 0, 0, () => k.turn('y', i * 2.094).box(.16, 0, 0, .3, .02, .07)); };
+export const blades = k => { k.set('#aeb6be', { g: .8 }); for (let i = 0; i < 3; i++) k.group(0, 0, 0, () => k.turn('y', i * 2.094).box(.16, 0, 0, .3, .02, .07)); };
 const stomper = k => { // Stampfer: ein Fuß mit Auge, der im Takt aufschlägt
   k.set(EVIL, { g: .8, l: 1 }).rbox(0, 1.7, 0, 1.7, 1.5, 1.4, .3, 4); k.set(DARK, { g: .8 }).rbox(0, 1.85, .66, 1.2, .5, .16, .14, 3);
   k.set(RED, { e: 1 }); for (const s of [-1, 1]) k.group(s * .28, 1.86, .76, () => k.turn('z', s * -.35).rbox(0, 0, 0, .36, .13, .04, .03, 2));
   k.set(STEEL, { g: .85 }).cyl(0, .8, 0, .34, .6, 'y', 16); k.set(DARK, { g: .5, l: 5, uv: .6 }).rbox(0, .28, 0, 1.9, .54, 1.7, .12, 3); k.set(RED, { e: .7 }).rbox(0, .1, .86, 1.7, .08, .05, .02, 1);
   k.set(DARK, { g: .6 }); for (const s of [-1, 1]) { k.cyl(s * .95, 1.8, 0, .24, .24, 'x', 16); k.beam([s * 1.02, 1.8, 0], [s * 1.02, .9, .3], .18, 8); }
 };
-const nut = k => { // Sechskantmutter
+export const nut = k => { // Sechskantmutter
   const n = 6, R = .4, r = .2, d = .13; k.set('#ffc53a', { g: 1, e: .1 });
   for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; k.room(16, 24);
     const quad = (p, nn) => { const s = k.n; p.forEach(q => k.v(...q, ...nn, 0, 0)); k.tri(s, s + 1, s + 2); k.tri(s, s + 2, s + 3); }, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
@@ -60,32 +61,71 @@ const nut = k => { // Sechskantmutter
 };
 
 // Schein auf der Bahn unter jedem Hindernis: aus der Ferne sieht man zuerst die Farbe
-const pool = (color, w, k = .6) => new Glow().disc([0, .03, .9], [w * .62, 0, 0], [0, 0, 2.6], color, k).finish();
+export const pool = (color, w, k = .6) => new Glow().disc([0, .03, .9], [w * .62, 0, 0], [0, 0, 2.6], color, k).finish();
 
 const KIND = {
-  j: { act: 'jump', color: YELLOW }, r: { act: 'roll', color: CYAN }, x: { act: 'dodge', color: RED }, s: { act: 'dodge', color: RED }, c: { act: 'jump', smash: true, color: YELLOW }, d: { act: 'roll', color: CYAN }
+  j: { act: 'jump', color: YELLOW }, r: { act: 'roll', color: CYAN }, x: { act: 'dodge', color: RED }, s: { act: 'dodge', color: RED }, c: { act: 'jump', smash: true, color: YELLOW }, d: { act: 'roll', color: CYAN },
+  // Nur auf der Brücke. v: Tempo auf der Strecke, len: Länge hinter der Vorderkante, top: darüber hinweg kann man springen
+  v: { act: 'dodge', color: RED, v: 9, len: 4.6 }, a: { act: 'dodge', color: RED, v: AUTO, len: 4.4, top: 1.25 }, w: { act: 'dodge', color: RED, len: 4.4, top: 1.25 }, L: { act: 'dodge', color: RED, v: AUTO, len: 15 }
 };
+// Fahrende Hindernisse treffen den Roboter genau auf ihrem Schlag. t: Zeit der Level-Uhr
+const RUCK = .5; // so weich fährt ein stehender Lkw an (Sekunden)
+export const spot = (o, t) => { if (!o.v) return o.s0; if (o.go === undefined || t > o.go + RUCK) return o.s0 + o.v * (t - o.T); const u = Math.max(0, t - o.go + RUCK); return o.s0 + o.v * (o.go - o.T + u * u / (4 * RUCK)); };
 
 // Aus den Reihen im Level wird die Liste der Hindernisse und die Mutternspur entlang der Ideallinie
 export function layout(level, path) {
-  const obstacles = [], nuts = [], rows = level.rows.map(([beat, code, line]) => ({ beat, code, line }));
+  const obstacles = [], decks = [], gaps = [], flights = [], rows = level.rows.map(([beat, code, line, o = {}]) => ({ beat, code, line, ...o }));
+  const jam = b => { const j = level.jam?.find(([, a, z]) => b >= a && b <= z); return j && j[0] * BEAT; };
+  const put = o => { o.s = o.s0 = path.B(o.beat); o.T = o.beat * BEAT; if (o.v > 0) o.go = jam(o.beat); obstacles.push(o); };
+  const single = (beat, i, c, x) => {
+    if (c === 't' || c === 'T') { const T = beat * BEAT, s0 = path.B(beat), v = x.v || LKW, len = path.B(beat + x.d) - s0 - v * x.d * BEAT; decks.push({ beat, end: beat + x.d, s: s0, s0, T, v, len, lane: i, x: (i - 1) * LANE, ramp: c === 'T' ? len / 3 : 0, type: c, go: jam(beat) }); }
+    else put({ beat, x: (i - 1) * LANE, lane: i, type: c, ...KIND[c] });
+  };
   for (const row of rows) {
-    const s = path.B(row.beat); row.s = s;
-    if (row.code === 'jjj' || row.code === 'rrr') obstacles.push({ s, beat: row.beat, x: 0, wide: true, type: row.code[0], ...KIND[row.code[0]] });
-    else [...row.code].forEach((c, i) => { if (c !== '_') obstacles.push({ s, beat: row.beat, x: (i - 1) * LANE, lane: i, type: c, ...KIND[c] }); });
+    const { beat, code } = row; row.s = path.B(beat);
+    if (code === 'ggg' || code === 'FFF') (code[0] === 'g' ? gaps : flights).push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d) });
+    else if (code === 'jjj' || code === 'rrr') { const c = code[0], one = row.dach === 2; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: TOP, v: one ? LKW : 0 }) }); }
+    else [...code].forEach((c, i) => { if (c !== '_') single(beat, i, c, row); });
   }
-  // Muttern: halbe Schläge. Vor einer Reihe schon auf deren Spur, über Hürden im Bogen, an Balken Pause
+  for (const [beat, lane, c] of level.traffic || []) single(beat, lane, c, {});
+  const data = { obstacles, rows, decks, gaps, flights }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows); return data;
+}
+// Muttern: halbe Schläge. Vor einer Reihe schon auf deren Spur, über Hürden im Bogen, an Balken Pause
+function classic(level, path, rows) {
+  const nuts = [];
   for (let b = 3; b < level.gate - 3; b += .5) {
-    const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1]; if (b % 32 > 30.500 || b % 32 < .5 && b > 8) continue;
+    const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1]; if (b % 32 > 30.5 || b % 32 < .5 && b > 8) continue;
     const lane = next && next.beat - b < 2.6 ? next.line : prev ? prev.line : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8);
     if (!near && next && next.beat - b < 3.1 && next.beat - b > 1.9 && prev && prev.line !== next.line) continue;
     const what = near && near.code[near.line]; let y = .75;
     if (what === 'j' || what === 'c') y = .75 + 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
     const gap = !near && (b * 2 | 0) % 16 > 11 && next && next.beat - b > 1.5; if (gap) continue;
-    nuts.push({ s: path.B(b), x: (lane - 1) * LANE, y, got: 0 });
+    const s = path.B(b); nuts.push({ s, s0: s, x: (lane - 1) * LANE, y, got: 0 });
   }
-  return { obstacles, nuts, rows };
+  return nuts;
 }
+// Brücke: die Spur läuft auch über die Dächer (dort fahren die Muttern mit) und durch die Luft
+const FLUG = [1, 1, 2, 2, 1, 0, 0, 1, 1, 1];
+export const flightY = u => 4.4 * 4 * u * (1 - u);
+function trail(level, path, { rows, decks, gaps, flights }, jam) {
+  const nuts = [], add = (b, lane, y, v = 0) => { const s = path.B(b); nuts.push({ s, s0: s, T: b * BEAT, v, go: v ? jam(b) : undefined, x: (lane - 1) * LANE, y, got: 0 }); };
+  for (let b = 3; b < level.gate - 1; b += .5) {
+    const fl = flights.find(f => b > f.beat - .2 && b < f.end + .2); if (fl) { const u = (b - fl.beat) / (fl.end - fl.beat); if (u > 0 && u < 1) add(b, FLUG[Math.floor(u * FLUG.length)], .75 + flightY(u)); continue; }
+    const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1], want = r => r.code[0] === 'F' ? 1 : r.line;
+    const lane = next && next.beat - b < 1.9 ? want(next) : prev ? want(prev) : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8), on = decks.find(d => d.lane === lane && b >= d.beat && b <= d.end), old = decks.find(d => b >= d.beat && b <= d.end);
+    const jump = decks.find(d => !d.ramp && b > d.beat - .95 && b < d.beat + .35), hole = gaps.find(g => b > g.beat - .3 && b < g.end + .3);
+    if (jump) { const p = (b - jump.beat + .3) / .65; add(b, jump.lane, TOP + .95 + 1.1 * Math.max(0, 1 - p * p), jump.v); continue; }
+    if (hole) { const p = (b - (hole.beat + hole.end) / 2) / .66; add(b, lane, .85 + 1.65 * Math.max(0, 1 - p * p)); continue; }
+    if (old && !on) continue; const up = on ? on.ramp ? TOP * Math.min(1, (path.B(b) - on.s0 - on.v * (b - on.beat) * BEAT) / on.ramp) : TOP : 0;
+    if (!near && next && next.beat - b < 2.6 && next.beat - b > 1.4 && prev && want(prev) !== want(next)) continue;
+    const what = near && near.code[near.line]; let y = .75; if (what === 'j' || what === 'c') y += 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
+    if (!near && !on && (b * 2 | 0) % 14 > 10) continue; add(b, lane, up + y, on ? on.v : 0);
+  }
+  return nuts;
+}
+
+// Alles Fahrende an seinen Platz zur Zeit t
+export function advance(data, t) { for (const o of data.obstacles) if (o.v) o.s = spot(o, t); for (const d of data.decks) d.s = spot(d, t); for (const n of data.nuts) if (n.v) n.s = spot(n, t); }
 
 export class Things {
   constructor(scene, path, data) {
@@ -96,7 +136,7 @@ export class Things {
       j: model(hurdle(2.05), 14), J: model(hurdle(6.9), 6), r: model(gate(2.1), 14), R: model(gate(6.9), 6), x: model(block, 20), c: model(crawler, 10), saw: model(saw, 20), d: model(drone, 10), blade: model(blades, 20), s: model(stomper, 10), nut: model(nut, 90),
       gj: glow(YELLOW, 2.3), gJ: glow(YELLOW, 8), gr: glow(CYAN, 2.3), gR: glow(CYAN, 8), gx: glow(RED, 2.6)
     };
-    for (const p of Object.values(this.pools)) scene.add(p.mesh);
+    this.group = new THREE.Group(); scene.add(this.group); for (const p of Object.values(this.pools)) this.group.add(p.mesh);
     // Feste Plätze: Grundmatrix je Hindernis einmal ausrechnen
     for (const o of data.obstacles) o.m = this.place(o.s, o.x, 0); for (const n of data.nuts) n.m = this.place(n.s, n.x, n.y);
     this.t = new THREE.Matrix4(); this.a = new THREE.Matrix4();

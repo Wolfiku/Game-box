@@ -6,10 +6,12 @@
 import { THREE, U, M, makeTextures, Post } from './gl.js';
 import { Path, BEAT, curve, smooth, clamp, newFrame, dot } from './path.js';
 import { LEVEL } from './level1.js';
+import { LEVEL2, TOP } from './level2.js';
+import { Bridge, Traffic } from './bruecke.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
-import { Things, layout, LANE } from './things.js';
+import { Things, layout, advance, flightY, LANE } from './things.js';
 import { Sparks, Trail, Title, motes } from './fx.js';
 import { Sound } from './sound.js';
 import { setLook, tint } from './look.js';
@@ -52,13 +54,23 @@ class Game {
     this.title = new Title(this.scene); this.stage = new Stage(this.scene, this.path); this.map = new WorldMap(this); await run(this.map.build(), .95, 1); this.resize();
     // Rücksetzpunkte: nahe an jedem 16. Schlag, aber nie kurz vor einem Hindernis
     this.points = []; for (let b = 0; b < LEVEL.beats - 8; b += LEVEL.checkpointEvery) { let q = b; while (q > 0 && LEVEL.rows.some(([x]) => x > q - .5 && x < q + 1.9)) q -= .5; this.points.push(q); }
-    this.warm(); show(1); await document.fonts?.ready;
+    this.sets = { werk: { level: this.level, path: this.path, data: this.data, world: this.world, things: this.things, points: this.points } }; this.warm(); show(1); await document.fonts?.ready;
     this.save.done ? this.toMenu(true) : this.reset(true);
     this.last = performance.now(); this.r.setAnimationLoop(t => this.frame(t));
   }
   warm() { // alle Shader vorab übersetzen, damit es später nicht ruckelt
     const seen = []; this.scene.traverse(o => { if (o.isMesh) { seen.push([o, o.visible, o.frustumCulled]); } }); this.outside.show(true, 99); this.r.compile(this.scene, this.cam); this.outside.show(false, 0); seen.forEach(([o, v]) => { o.visible = v; });
   }
+
+  // ── Level wechseln ──────────────────────────────────────────────────────────
+  get open() { return this.level.whole; } // Brücke: unter freiem Himmel und ohne Rücksetzpunkte
+  *make(id) { // erst bauen, wenn man das Level wirklich startet. Läuft Stück für Stück hinter dem geschlossenen Tor
+    if (this.sets[id]) return; const level = LEVEL2, path = new Path(level); yield 0; const data = layout(level, path), world = new Bridge(this.scene, path, data); yield 0; yield* world.build(); const things = new Traffic(this.scene, path, data); yield 1;
+    this.sets[id] = { level, path, data, world, things, points: [0] }; world.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); world.group.traverse(o => { o.visible = o.seen; }); world.group.visible = things.group.visible = false;
+  }
+  use(id) { Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
+  launch(id) { this.wipe(() => { this.map.close(); this.use(id); this.reset(false); }, this.make(id)); }
+  get mine() { return ((this.save.levels ??= {})[this.level.id] ??= { done: 0, best: 0, far: 0, tries: 0 }); }
 
   // ── Größe und Leistung ──────────────────────────────────────────────────────
   resize() {
@@ -67,34 +79,38 @@ class Game {
     this.asp = w / h; this.cam.aspect = this.asp; this.map?.resize(w, h);
   }
   pace(ms) { // zu langsam: Auflösung stufenweise senken
-    if (ms > 100 || document.hidden) return; this.frames.push(ms); if (this.frames.length < 50) return; const avg = this.frames.sort((a, b) => a - b)[25]; this.frames = [];
+    if (ms > 100 || document.hidden || this.wiping) return; this.frames.push(ms); if (this.frames.length < 50) return; const avg = this.frames.sort((a, b) => a - b)[25]; this.frames = [];
     if (avg > 20.5 && (this.level_ ?? 0) < 3) { this.level_ = (this.level_ ?? 0) + 1; if (this.level_ === 3) { delete this.post.out.defines.BLUR; this.post.out.needsUpdate = true; } this.resize(); }
   }
 
   // ── Zustände ────────────────────────────────────────────────────────────────
   screen(n) { this.state = n; body.dataset.screen = n; }
-  reset(wait) {
-    Object.assign(this, { t: this.path.t0 - WAIT, o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: false, zone: 0 });
-    this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; }); this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; this.sparks.clear(); this.trail.reset(); this.sound.step = null;
-    $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); this.post.u.dark.value = 0;
+  reset(wait, quick) { // quick: nach einem Fehler sofort wieder im Lauf
+    if (this.open) this.mine.tries++;
+    Object.assign(this, { t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
+    this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
+    $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); if (!wait) body.dataset.screen = 'intro'; this.post.u.dark.value = 0; $('fail').classList.remove('on'); $('done').hidden = true; $('best').hidden = !(this.open && this.mine.far > .02 && !this.mine.done); $('best').style.left = this.open ? this.mine.far * 100 + '%' : 0;
   }
   start() { if (this.state !== 'title' || !this.hold) return; this.hold = false; this.sound.unlock(); this.sound.sfx('tap'); body.dataset.screen = 'intro'; }
   toMenu(cold) {
+    if (this.open) this.use('werk');
     if (cold) { this.reset(false); this.t = this.path.end + 9; this.o = 14; this.title.hit = false; this.placeTitle(); this.title.land(this.o, LAND); }
     this.screen('menu'); this.labels();
   }
-  toMap(tour) { this.screen('map'); this.map.open(tour); }
+  toMap(tour, at = 0) { $('done').hidden = true; this.screen('map'); this.map.open(tour, at); }
   calm() { return calm(); }
   // Der Schriftzug vom Anfang, jetzt groß über der Straße. Im Querformat links, damit rechts die Knöpfe Platz haben
   placeTitle() { const tall = this.asp < 1, m = this.title.group.matrix; this.things.place(this.camEnd + 11.6, tall ? 0 : -4.6, tall ? 7.2 : 5.2, m); m.scale(this.v.a.setScalar(tall ? 1 : .92)); this.title.group.matrixWorldNeedsUpdate = true; }
   get camEnd() { return this.path.total + 52; }
   labels() {
-    const s = this.save; for (const b of [$('btn-sound'), $('p-sound')]) { b.textContent = s.sound ? 'Ton an' : 'Ton aus'; b.setAttribute('aria-pressed', s.sound); }
+    const s = this.save; for (const b of [$('btn-sound'), $('p-sound')]) { b.textContent = s.sound ? 'Ton an' : 'Ton aus'; b.setAttribute('aria-pressed', s.sound); } $('p-menu').textContent = this.open ? 'Zur Karte' : 'Hauptmenü';
   }
   // Übergang mit Rolltor, nur aus Menüs heraus. Die Knöpfe verschwinden, bevor das Tor unten ist
-  wipe(fn) { if (this.wiping) return; this.wiping = { a: 0, fn }; body.classList.add('zu'); this.sound.sfx('portal'); }
+  // gen: Arbeit, die hinter dem geschlossenen Tor erledigt wird, bevor es wieder aufgeht
+  wipe(fn, gen) { if (this.wiping) return; this.wiping = { a: 0, fn, gen }; body.classList.add('zu'); this.sound.sfx('portal'); }
   shutter(dt) {
     const w = this.wiping, u = this.post.u.wipe; if (!w) return; w.a += dt / .55;
+    if (w.gen && w.a >= 1) { w.a = 1; const end = performance.now() + 40; while (performance.now() < end) if (w.gen.next().done) { w.gen = null; break; } if (w.gen) { u.value = 1; return; } }
     if (w.a >= 1 && w.fn) { w.fn(); w.fn = null; this.sound.sfx('tor'); body.classList.remove('zu'); } u.value = w.a < 1 ? w.a ** 2.2 : Math.max(1e-4, smooth(2.35 - w.a)); if (w.a >= 2.35) { this.wiping = null; u.value = 0; }
   }
   store() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* privater Modus: dann eben ohne Speichern */ } }
@@ -108,7 +124,8 @@ class Game {
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
     addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
-    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => { this.reset(false); body.dataset.screen = 'intro'; }); }); on('p-menu', () => { this.resume(); this.wipe(() => this.toMenu(true)); });
+    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.wipe(() => this.open ? this.toMap(false, 1) : this.toMenu(true)); });
+    on('d-map', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(false, 1)); }); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
     on('go', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(true)); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
@@ -120,12 +137,14 @@ class Game {
 
   // ── Steuerung ───────────────────────────────────────────────────────────────
   input(d) {
-    if (this.state === 'title') { this.start(); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
-    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), 0, 2); if (l !== this.lane) { this.lane = l; this.sound.sfx('lane'); } }
-    else if (d === 'up') { if (this.y > .55) this.next = ['up', .16]; else this.jump(); }
-    else if (this.y > .05) { this.vy = -30; this.next = ['down', .4]; } else this.roll();
+    if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
+    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), 0, 2); if (l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
+    else if (this.fly) return;
+    else if (d === 'up') { const hole = this.ground < -50; if (hole ? this.coyote <= 0 : this.y - this.ground > .55 && !(this.coyote > 0 && this.vy <= 0)) this.next = ['up', .16]; else this.jump(); }
+    else if (this.y - this.base > .05) { this.vy = -30; this.next = ['down', .4]; } else this.roll();
   }
-  jump() { this.vy = V0; this.y = Math.max(this.y, .01); this.rollT = 0; this.flip = ++this.flips % 2 === 0 ? 1e-4 : 0; this.sound.sfx('jump'); this.puff(6, 5); }
+  get base() { return this.ground > -50 ? this.ground : 0; }
+  jump() { this.vy = V0; this.coyote = 0; this.y = Math.max(this.y, this.base + .01); this.rollT = 0; this.flip = ++this.flips % 2 === 0 ? 1e-4 : 0; this.sound.sfx('jump'); this.puff(6, 5); }
   roll() { this.rollT = ROLL_T; this.sound.sfx('roll'); this.puff(8, 6); }
 
   // ── Ein Bild ────────────────────────────────────────────────────────────────
@@ -136,24 +155,27 @@ class Game {
   step(dt) {
     const P = this.path;
     if (this.hold) { this.waited += dt; if (this.waited > 9) this.hold = false, body.dataset.screen = 'intro'; else return; }
-    if (this.dead) { this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45) / .3)); if (this.dead > .8) this.respawn(); return; }
+    if (this.dead) { const w = this.open ? .85 : 0; this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45 - w) / .3)); if (this.dead > .8 + w) this.open ? this.reset(false, true) : this.respawn(); return; }
     this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); const d = dt * this.slow, t0 = this.t; this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
     if (this.state === 'title' && this.t > -.9) { this.screen('play'); }
     if (!this.booted && this.t > P.t0 - 1.1) { this.booted = true; this.sound.sfx('boot'); }
     if (!this.launched && this.t > P.t0) { this.launched = true; this.sound.sfx('start'); this.shake = .55; this.kick = .5; for (let i = 0; i < 40; i++) this.burstAt(s - .4, (Math.random() - .5) * .8, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 9, .6, -7); this.puff(20, 7); }
-    if (!this.title.hit && s > TITLE_S - .9 && this.t < 5) { this.title.smash(P.v0 * .62); this.sound.sfx('title'); this.shake = 1.3; this.kick = 1; this.bullet = calm() ? 0 : .5; for (let i = 0; i < 90; i++) this.burstAt(s + 1, (Math.random() - .5) * 7, Math.random() * 5.5, i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], 13, .8); }
-    if (this.state !== 'outro' && this.state !== 'menu') this.title.update(d);
+    if (!this.open && !this.title.hit && s > TITLE_S - .9 && this.t < 5) { this.title.smash(P.v0 * .62); this.sound.sfx('title'); this.shake = 1.3; this.kick = 1; this.bullet = calm() ? 0 : .5; for (let i = 0; i < 90; i++) this.burstAt(s + 1, (Math.random() - .5) * 7, Math.random() * 5.5, i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], 13, .8); }
+    if (this.state !== 'outro' && this.state !== 'menu' && !this.open) this.title.update(d); if (this.open) advance(this.data, this.t);
     // Bewegung
     const tx = (this.lane - 1) * LANE, px = this.x; this.x += (tx - this.x) * (1 - Math.exp(-19 * d)); this.side += ((this.x - px) / Math.max(d, 1e-5) / 16 - this.side) * (1 - Math.exp(-20 * d));
-    if (this.y > 0 || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= 0) { this.y = this.vy = this.flip = 0; this.sound.sfx('land'); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } }
+    if (this.open) this.terrain(s, beat, d); const gr = this.ground;
+    if (this.fly || this.dead) { /* terrain() führt den großen Sprung */ }
+    else if (this.y > gr || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= gr) { this.y = gr; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : 'land'); if (gr > 1) this.shake = Math.max(this.shake, .16); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
+    if (this.dead) return;
     if (this.next && (this.next[1] -= d) < 0) this.next = null; if (this.flip) this.flip = Math.min(1, this.flip + d / (JUMP_T * .92)); if (this.flip >= 1) this.flip = 0; this.rollT = Math.max(0, this.rollT - d); this.safe = Math.max(0, this.safe - d);
     if (this.t > 0 && this.t < P.end) { this.hit(s); while (this.cp < this.points.length - 1 && beat >= this.points[this.cp + 1]) this.cp++; }
     // Tore zwischen den Hallen
-    const z = Math.min(7, Math.floor(beat / 32)); if (z > this.zone && beat > 0) { this.zone = z; this.sound.sfx('portal'); this.kick = 1; }
-    if (!this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
+    const z = Math.min(7, Math.floor(beat / 32)); if (z > this.zone && beat > 0) { this.zone = z; if (!this.open) this.sound.sfx('portal'); this.kick = 1; }
+    if (!this.open && !this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
     if (this.t > P.end && this.state === 'play') this.finish();
     if (this.state === 'outro' || this.state === 'menu') {
-      this.o += d; const o = this.o, c = $('credit');
+      this.o += d; if (this.open) { if (this.o > 1.6 && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
       if (o > 1.2) { if (!this.title.placed) { this.title.placed = true; this.placeTitle(); } const hits = this.title.land(o, LAND); if (hits.length && o < 9) this.thump(hits); }
       if (this.state === 'outro') { if (o > CREDIT[0] && !c.className) c.className = 'on'; if (o > CREDIT[1] && c.className === 'on') c.className = 'on off'; if (o > CREDIT[2]) this.toMenu(false); }
       if (this.t > P.end + ROUND) { this.t = P.end + .05; this.trail.reset(); } // im Menü rennt er immer wieder unter der Schrift durch
@@ -163,11 +185,24 @@ class Game {
     const m = this.title.group.matrix.elements, first = hits.some(h => !h.i); if (first) { this.sound.sfx('land2'); this.shake = .6; this.kick = .5; }
     for (const h of hits) for (let i = 0; i < 12; i++) { const x = h.home[0] + (Math.random() - .5) * h.wide, y = h.home[1] + (Math.random() - .5) * 1.4, q = [0, 1, 2].map(k => m[12 + k] + m[k] * x + m[4 + k] * y + m[8 + k] * .3); this.sparks.add(q, [0, 1, 2].map(() => (Math.random() - .5) * 13), i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], .05 + Math.random() * .06, .5 + Math.random() * .5, .03, [0, -16, 0]); }
   }
+  // Brücke: Was ist unter den Füßen? Straße, Lkw-Dach, Rampe oder nichts
+  terrain(s, beat, d) {
+    const D = this.data, x = this.x; let g = 0, wall = null; const fl = D.flights.find(c => s > c.a && s < c.b); if (fl || D.gaps.some(c => s > c.a && s < c.b)) g = -99;
+    for (const q of D.decks) { const e = s - q.s, off = Math.abs(x - q.x); if (e < -.2 || e > q.len || off > 1.3) continue; const h = q.ramp ? TOP * Math.min(1, Math.max(0, e) / q.ramp) : TOP; if (this.y >= h - .8) g = Math.max(g, h); else if (q.lane === this.lane && off < 1.15) wall = [q, e]; }
+    const was = this.ground; this.ground = g; if (this.y <= was + .02 && this.vy <= 0 && g > -50) this.coyote = .12; else this.coyote -= d;
+    if (wall && !this.safe) { if (wall[1] < 2) return this.die(); this.lane = this.prev; this.sound.sfx('smash', .6); this.shake = .6; for (let i = 0; i < 14; i++) this.burstAt(s, x, 1, i % 2 ? [7, 4, 1] : [4, 4, 4.6], 9, .4); } // seitlich dagegen: man prallt ab
+    if (this.fly) { const u = (beat - this.fly.beat) / (this.fly.end - this.fly.beat); if (u >= 1) { this.fly = null; this.y = this.vy = this.flip = 0; this.ground = 0; this.sound.sfx('land2'); this.shake = 1.1; this.kick = .8; this.puff(26, 9); for (let i = 0; i < 40; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 12, .6); } else { const y = flightY(u) + this.fly0 * (1 - u) ** 3; this.vy = (y - this.y) / Math.max(d, 1e-5); this.y = y; this.flip = clamp((u - .08) / .84) || 1e-4; if (u > .34 && !this.slowed) { this.slowed = true; if (!calm()) this.bullet = .55; } } }
+    else if (fl && (this.y > .04 || this.vy > 0)) { this.fly = fl; this.fly0 = this.y; this.slowed = false; this.rollT = 0; this.next = null; this.sound.sfx('start'); this.kick = 1; this.shake = .5; for (let i = 0; i < 46; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 11, .6); }
+    if (!this.fly && this.y < -1.1) return this.die(true);
+    // Gegenverkehr: Hupe von weitem, Fahrtwind beim Vorbeirauschen
+    for (const o of D.obstacles) if (o.v < 0) { const e = o.s - s; if (!o.horn && e < 125 && e > 0) { o.horn = 1; if (o.type === 'L' || o.lane === this.lane) this.sound.sfx('hupe', o.type === 'L' ? 1 : .55); } if (!o.past && e < 1) { o.past = 1; const n = Math.abs(o.x - x); if (n < 5) { this.sound.sfx('wusch', n < 3 ? 1 : .5); this.shake = Math.max(this.shake, n < 3 ? .32 : .12); } } }
+  }
+  firework() { const { p, r, t, u } = this.path.at(this.path.total + 210, this.f3), a = (Math.random() - .5) * 120, h = 45 + Math.random() * 40, o = [0, 1, 2].map(i => p[i] + r[i] * a + u[i] * h + t[i] * Math.random() * 60), c = [[8, 2.6, .7], [7, 5, 1.2], [1.2, 6, 6.6], [7.5, 1.6, 4.6]][Math.random() * 4 | 0]; for (let j = 0; j < 60; j++) { const b = Math.random() * 6.283, e = Math.acos(Math.random() * 2 - 1), w = 24 + Math.random() * 5; this.sparks.add(o, [Math.sin(e) * Math.cos(b) * w, Math.cos(e) * w + 4, Math.sin(e) * Math.sin(b) * w], c, .8, 1.1 + Math.random() * .5, .07, [0, -14, 0]); } }
   // Tempo der Level-Uhr. Beim allerersten Hindernis jeder Art wartet das Spiel, bis man richtig gewischt hat
   want(dt) {
     if (this.bullet > 0) { this.bullet -= dt; return .17; }
     const h = $('hint'); let need = null;
-    if (this.state === 'play' && !this.save.done) for (const o of this.rowsAhead ??= this.data.rows) {
+    if (this.state === 'play' && !this.save.done && !this.open) for (const o of this.rowsAhead ??= this.data.rows) {
       const t = this.path.B2T(o.beat) - this.t; if (t < 0 || t > .62) continue; const c = o.code[this.lane];
       if ((c === 'x' || c === 's') && !this.save.seen.lane) need = ['lane', this.lane === 0 ? 'right' : this.lane === 2 ? 'left' : o.line < this.lane ? 'left' : 'right'];
       else if ((c === 'j' || c === 'c') && !this.save.seen.jump && t < .34) need = this.y > .2 ? null : ['jump', 'up']; else if ((c === 'r' || c === 'd') && !this.save.seen.roll && t < .3) need = this.rollT > .2 ? null : ['roll', 'down']; break;
@@ -176,30 +211,33 @@ class Game {
     if (this.need) { this.save.seen[this.need] = 1; this.need = null; h.classList.remove('on'); } return 1;
   }
   hit(s) {
-    const x = this.x, y = this.y, rolling = this.rollT > 0;
+    const x = this.x, abs = this.y, rolling = this.rollT > 0;
     for (const o of this.data.obstacles) {
-      const d = o.s - s; if (d > 1.1 || d < -.9 || o.gone) continue; if (!o.wide && Math.abs(x - o.x) > (o.act === 'dodge' ? 1.15 : 1)) continue; let bad = false;
+      const d = o.s - s; if (d > 1.1 || d < -.9 - (o.len || 0) || o.gone) continue; const y = abs - (o.h || 0); if (o.h ? y < -1 : y > (o.top ?? 9)) continue; if (!o.wide && Math.abs(x - o.x) > (o.act === 'dodge' ? 1.15 : 1)) continue; let bad = false;
       if (o.smash && rolling && y < .6) { o.gone = true; this.gain(5); this.sound.sfx('smash'); this.shake = .5; for (let i = 0; i < 22; i++) this.burstAt(o.s, o.x, .5, i % 2 ? [6, 1, .8] : [4, 3, 1.4], 11, .5); continue; }
       if (o.act === 'jump') bad = y < .6; else if (o.act === 'roll') bad = !rolling || y > .7; else bad = o.lane === this.lane || Math.abs(x - o.x) < .7;
       if (bad && !this.safe) return this.die();
     }
-    for (const n of this.data.nuts) { if (n.got) continue; const d = n.s - s; if (d > 1.6 || d < -1.4) continue; if (Math.abs(n.x - x) < 1.1 && Math.abs(n.y - (y + (rolling ? .5 : .8))) < 1.35) { n.got = 1; this.gain(1); this.sound.sfx('nut'); for (let i = 0; i < 4; i++) this.burstAt(n.s, n.x, n.y, [5, 3, .7], 5, .3); } }
+    for (const n of this.data.nuts) { if (n.got) continue; const d = n.s - s; if (d > 1.6 || d < -1.4) continue; if (Math.abs(n.x - x) < 1.1 && Math.abs(n.y - (abs + (rolling ? .5 : .8))) < 1.35) { n.got = 1; this.gain(1); this.sound.sfx('nut'); for (let i = 0; i < 4; i++) this.burstAt(n.s, n.x, n.y, [5, 3, .7], 5, .3); } }
   }
   gain(n) { this.got += n; const e = $('nuts'), c = $('count'); e.textContent = this.got; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
-  die() {
-    this.dead = 1e-4; this.falls++; this.save.falls++; this.shake = 1.6; this.sound.sfx('crash'); this.sound.step = null; navigator.vibrate?.(60); for (let i = 0; i < 60; i++) this.burstAt(this.s, this.x, .9 + this.y, i % 3 ? [7, 2.4, .5] : [3, 4, 5], 16, .8);
+  die(fall) {
+    this.fallen = !!fall; if (this.open) this.failed();
+    this.dead = 1e-4; this.falls++; this.save.falls++; this.shake = 1.6; this.sound.sfx(fall ? 'sturz' : 'crash'); this.sound.step = null; navigator.vibrate?.(60); for (let i = 0; i < (fall ? 0 : 60); i++) this.burstAt(this.s, this.x, .9 + this.y, i % 3 ? [7, 2.4, .5] : [3, 4, 5], 16, .8);
   }
+  failed() { const m = this.mine, p = clamp(this.t / this.path.end), pc = v => Math.floor(v * 100) + ' %', neu = p > m.far; if (neu) m.far = p; this.store(); $('fail').innerHTML = `<b>${pc(p)}</b><span>${neu ? 'Neue Bestweite' : 'Bestweite ' + pc(m.far)}</span>`; $('fail').classList.add('on'); }
   respawn() { // der einzige Schnitt im Spiel
     this.dead = 0; this.t = this.points[this.cp] * BEAT; this.s = this.path.S(this.t); this.lane = 1; this.x = this.y = this.vy = this.rollT = this.side = this.flip = 0; this.next = null; this.safe = .5; this.shake = 0; this.trail.reset(); this.sparks.clear();
     const b = this.t / BEAT; this.lane = this.data.rows.find(r => r.beat > b)?.line ?? 1; this.x = (this.lane - 1) * LANE; for (const o of this.data.obstacles) if (o.beat > b) o.gone = false; this.zone = Math.min(7, Math.floor(b / 32)); if (b < this.level.gate - 17) this.doorsDone = false; this.lookP = null;
   }
   finish() {
-    this.screen('outro'); this.o = 0; const s = this.save, n = this.data.nuts.length; s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
+    this.screen('outro'); this.o = 0; const s = this.save, n = this.data.nuts.length;
+    if (this.open) { const m = this.mine, got = this.data.nuts.filter(q => q.got).length; m.best = Math.max(m.best, got); m.far = 1; if (!m.done) m.done = m.tries; s.total += got; this.showed = false; this.store(); this.sound.sfx('star'); $('d-nuts').textContent = `${got} von ${n} Muttern`; $('d-tries').textContent = m.done === m.tries ? m.tries === 1 ? 'Beim ersten Versuch!' : `Beim ${m.tries}. Versuch` : got === m.best ? 'Dein bester Lauf' : `Bester Lauf: ${m.best} Muttern`; return; } s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
   }
 
   // ── Zeichnen ────────────────────────────────────────────────────────────────
   burstAt(s, x, y, col, speed, life, fwd = 20) { const { p, t, u, r } = this.path.at(s, this.f3), a = Math.random() * 6.283, b = Math.random() * speed, c = (Math.random() * .9 + .1) * speed, v = this.dead ? 0 : fwd; this.sparks.add([0, 1, 2].map(i => p[i] + r[i] * x + u[i] * (y + .1)), [0, 1, 2].map(i => r[i] * Math.cos(a) * b + u[i] * c + t[i] * (Math.sin(a) * b + v)), col, .05 + Math.random() * .09, life * (.5 + Math.random() * .7), .028, u.map(q => q * -26)); }
-  puff(n, sp) { if (this.s === undefined) return; for (let i = 0; i < n; i++) { const { p, t, u, r } = this.path.at(this.s, this.f3), a = Math.random() * 6.283; this.sparks.add([0, 1, 2].map(k => p[k] + r[k] * (this.x + Math.cos(a) * .3) + u[k] * .12), [0, 1, 2].map(k => r[k] * Math.cos(a) * sp + u[k] * (1 + Math.random() * 2.5) + t[k] * (14 + Math.sin(a) * sp)), [1.4, 1.1, .8], .16, .34, .012, u.map(q => q * -6), .55); } }
+  puff(n, sp) { if (this.s === undefined) return; for (let i = 0; i < n; i++) { const { p, t, u, r } = this.path.at(this.s, this.f3), a = Math.random() * 6.283; this.sparks.add([0, 1, 2].map(k => p[k] + r[k] * (this.x + Math.cos(a) * .3) + u[k] * (.12 + this.base)), [0, 1, 2].map(k => r[k] * Math.cos(a) * sp + u[k] * (1 + Math.random() * 2.5) + t[k] * (14 + Math.sin(a) * sp)), [1.4, 1.1, .8], .16, .34, .012, u.map(q => q * -6), .55); } }
   flare = (p, up) => { for (let i = 0; i < (up ? 5 : 16); i++) { const a = Math.random() * 6.283, v = up ? 5 : 15, u = up || 0; this.sparks.add(p, [Math.cos(a) * v * Math.random(), 3 + u * 2 + Math.random() * v, Math.sin(a) * v * Math.random()], [8, 2.8, .5], .07 + Math.random() * .1, .5 + Math.random() * .6, .035, [0, -24, 0]); } };
 
   draw(dt) {
@@ -207,30 +245,24 @@ class Game {
     U.uTime.value = this.time; U.uBeat.value = ((beat % 64) + 64) % 64; U.uHeroS.value = s;
     // Roboter
     const run = clamp(t < 0 ? (t - P.t0) / .7 : 1), R = this.robot, tau = t - P.t0 + WAIT, on = clamp((tau - 1.4) / .2);
-    if (t < 5) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); // in die Knie vor dem Start
-    this.things.place(s, this.x, 0, R.root.matrix); if (this.dead) { const d = this.dead, a = this.v.a; R.root.matrix.multiply(this.tmp ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(0, d * 9 - d * d * 13, d * 7)); R.root.matrix.multiply(new THREE.Matrix4().makeRotationX(d * 7)); void a; }
+    if (t < 5 && !this.open) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); this.lift += (this.base - this.lift) * (1 - Math.exp(-7 * dt * this.slow)); // in die Knie vor dem Start
+    this.things.place(s, this.x, this.base, R.root.matrix); if (this.dead && this.fallen) { const d = this.dead; R.root.matrix.multiply(new THREE.Matrix4().makeTranslation(0, -d * 9 - d * d * 24, -d * 16)).multiply(new THREE.Matrix4().makeRotationX(-d * 4)); } else if (this.dead) { const d = this.dead, a = this.v.a; R.root.matrix.multiply(this.tmp ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(0, d * 9 - d * d * 13, d * 7)); R.root.matrix.multiply(new THREE.Matrix4().makeRotationX(d * 7)); void a; }
     if (menu || end > 0) this.x *= Math.exp(-3 * dt); R.root.matrixWorldNeedsUpdate = true;
-    R.update(dt * Math.max(.15, this.slow), { run, y: this.y, vy: this.vy, rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead ? 0 : 1 });
+    R.update(dt * Math.max(.15, this.slow), { run, y: this.y - this.base, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1 });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9));
     this.rig(dt, s, beat, F, hero, still);
-    // Tore des Werks
-    const open = smooth((beat - (this.level.gate - 16)) / 9); for (const m of W.doors) { m.matrix.copy(this.gate).multiply(new THREE.Matrix4().makeTranslation(m.s * open * 10.6, 0, 2.6)); m.matrixWorldNeedsUpdate = true; m.visible = beat > 215; }
-    // Lichtstimmung: Halle, Übergang, draußen
-    const g = this.gateF, cam = this.cam.position, away = dot([cam.x - g.p[0], cam.y - g.p[1], cam.z - g.p[2]], g.t), outer = clamp((away + 4) / 46), camH = this.camH ?? h, z = W.zoneAt(h), zf = this.level.zones;
-    const near = z < 7 ? clamp((h - W.hz[z + 1] + 16) / 16) * .5 : 0, back = z ? .5 + clamp((h - W.hz[z]) / 18) * .5 : 1, hf = P.hall(Math.min(h, W.gateH), this.f2), rot = Math.atan2(hf.t[0], -hf.t[2]);
-    if (t < 2 && tau < WAIT + 1.4) setLook('nacht', 'montage', clamp((tau - WAIT + .1) / 1.4), rot); else if (outer > 0 && beat > 220) setLook('tor', 'draussen', outer, rot, this.outside.sunW); else if (back < 1) setLook(zf[z - 1], zf[z], back, rot); else if (near) setLook(zf[z], zf[z + 1], near, rot); else setLook(zf[z], zf[z], 0, rot);
-    this.outside.show(beat > this.level.gate - 17, away); W.update(h, this.time, beat, camH, away < 24, this.flare); this.things.update(s, this.time, beat, t < P.end + 1); this.stage.update(dt * this.slow, s);
-    this.title.group.visible = t < 9 || (end > 0 && this.o > 1.2); if (end > 0) this.title.hot = .62 + .22 * Math.exp(-3 * ((this.o / BEAT) % 2));
+    if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, true); } else this.works(dt, t, s, h, beat, tau, end);
+    const cam = this.cam.position;
     // Spur, Funken, Uniformen relativ zur Kamera
     const spd = clamp((P.S(t + .01) - P.S(t - .01)) / .02 / 46), pow = run * (this.dead ? 0 : 1) * spd; if (t > P.t0) this.trail.update([0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + (this.rollT > 0 ? .5 : .95)) - F.t[i] * .45), F.r, (this.rollT > 0 ? .34 : .17) + clamp(end / 6) * .55, pow * (.95 + clamp(end / 4) * .25), .55 + clamp(end / 4) * 1.9); // draußen wird die Spur lang, damit man ihn weit weg noch sieht
-    M.trail.uniforms.uTrail.value.set(4.2, 1.5, .35); if (this.rollT > 0 && !this.dead && Math.random() < .7) this.burstAt(s, this.x, .05, [6, 2.6, .6], 5, .25);
+    M.trail.uniforms.uTrail.value.set(4.2, 1.5, .35); if (this.rollT > 0 && !this.dead && Math.random() < .7) this.burstAt(s, this.x, this.base + .05, [6, 2.6, .6], 5, .25);
     this.sparks.update(dt * Math.max(.05, this.slow)); U.uHero.value.set(hero[0] - cam.x, hero[1] - cam.y, hero[2] - cam.z); A3(U.uVel.value, F.t).multiplyScalar(this.dead ? 0 : spd * 46 * this.slow);
     // Nachbearbeitung
     const u = this.post.u, v = this.v.a.set(...P.at(s + 34, this.f3).p).project(this.cam); u.mid.value.lerp(this.v.b.set(v.z < 1 ? clamp(v.x * .5 + .5, .2, .8) : .5, v.z < 1 ? clamp(v.y * .5 + .5, .25, .8) : .5, 0), .12);
     this.kick = (this.kick ?? 0) * Math.exp(-3.2 * dt); if (!this.dead) this.glitch *= Math.exp(-9 * dt); u.speed.value = still ? 0 : (pow * (1 - smooth(end / 1.6)) * (.55 + .45 * smooth((spd - .6) / .4)) + this.kick * .7) * this.slow; u.flash.value = still ? 0 : this.kick * .1; u.glitch.value = still ? 0 : this.glitch; u.dark.value = still ? this.glitch : 0; u.t.value = this.time % 100; u.tint.value.copy(tint); u.bloom.value = .5; u.tilt.value = 0; this.r.setClearColor(this.back_ ??= new THREE.Color()); this.back_.setRGB(...U.uFogB.value.toArray()); this.r.setClearColor(this.back_, 1);
     this.shutter(dt);
     // Ton und Anzeige
-    if (menu || this.o > 9.5) this.sound.menu(dt); else if (!this.dead && !this.hold) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
+    if (menu || this.o > (this.open ? 5 : 9.5)) this.sound.menu(dt); else if (!this.dead && !this.hold) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
     this.r.info.reset(); this.post.render(this.scene, this.cam);
   }
 
@@ -242,13 +274,24 @@ class Game {
     if (x < .3 && Math.random() < dt * 5) { const a = (Math.random() - .5) * 13, z = this.path.at(TITLE_S - 3 - Math.random() * 6, this.f3).p; for (let i = 0; i < 9; i++) this.sparks.add([z[0] + a, 15, z[2]], [(Math.random() - .5) * 5, -Math.random() * 5, (Math.random() - .5) * 5], [7, 3, .8], .04 + Math.random() * .05, 1 + Math.random() * .8, .035, [0, -15, 0]); }
   }
 
+  works(dt, t, s, h, beat, tau, end) { // Kulisse des Werks: Tore, Lichtstimmung, Hallen, draußen
+    const W = this.world, P = this.path;
+    const open = smooth((beat - (this.level.gate - 16)) / 9); for (const m of W.doors) { m.matrix.copy(this.gate).multiply(new THREE.Matrix4().makeTranslation(m.s * open * 10.6, 0, 2.6)); m.matrixWorldNeedsUpdate = true; m.visible = beat > 215; }
+    // Lichtstimmung: Halle, Übergang, draußen
+    const g = this.gateF, cam = this.cam.position, away = dot([cam.x - g.p[0], cam.y - g.p[1], cam.z - g.p[2]], g.t), outer = clamp((away + 4) / 46), camH = this.camH ?? h, z = W.zoneAt(h), zf = this.level.zones;
+    const near = z < 7 ? clamp((h - W.hz[z + 1] + 16) / 16) * .5 : 0, back = z ? .5 + clamp((h - W.hz[z]) / 18) * .5 : 1, hf = P.hall(Math.min(h, W.gateH), this.f2), rot = Math.atan2(hf.t[0], -hf.t[2]);
+    if (t < 2 && tau < WAIT + 1.4) setLook('nacht', 'montage', clamp((tau - WAIT + .1) / 1.4), rot); else if (outer > 0 && beat > 220) setLook('tor', 'draussen', outer, rot, this.outside.sunW); else if (back < 1) setLook(zf[z - 1], zf[z], back, rot); else if (near) setLook(zf[z], zf[z + 1], near, rot); else setLook(zf[z], zf[z], 0, rot);
+    this.outside.show(beat > this.level.gate - 17, away); W.update(h, this.time, beat, camH, away < 24, this.flare); this.things.update(s, this.time, beat, t < P.end + 1); this.stage.update(dt * this.slow, s);
+    this.title.group.visible = t < 9 || (end > 0 && this.o > 1.2); if (end > 0) this.title.hot = .62 + .22 * Math.exp(-3 * ((this.o / BEAT) % 2));
+  }
+
   // ── Kamera ──────────────────────────────────────────────────────────────────
   key(b) { const K = this.level.camera; if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
   rig(dt, s, beat, F, hero, still) {
-    const P = this.path, V = this.v, [, dist, high, yawD, look, focus, wide, roll, up, ty = 1.25] = this.key(beat), yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2;
+    const P = this.path, V = this.v, [, dist, high, yawD, look, focus, wide, roll, up, ty = 1.25] = this.key(beat), yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2, hop = this.y - this.lift;
     const cs = s - dist * Math.cos(yaw), side = dist * Math.sin(yaw), k = 1 - focus; P.at(cs, C); this.camH = P.hOf(cs); const cx = this.x * (tall ? .78 : .55) * k + side;
-    for (let i = 0; i < 3; i++) V.p.setComponent(i, C.p[i] + C.r[i] * cx + C.u[i] * (high + this.y * .22 * k)); A3(V.u, C.u);
-    const L = P.at(s + look, this.f3), lx = this.x * (tall ? .62 : .42) * k + this.x * focus; for (let i = 0; i < 3; i++) V.l.setComponent(i, L.p[i] + L.r[i] * lx + L.u[i] * (ty + this.y * .3));
+    for (let i = 0; i < 3; i++) V.p.setComponent(i, C.p[i] + C.r[i] * cx + C.u[i] * (high + this.lift + hop * .22 * k)); A3(V.u, C.u);
+    const L = P.at(s + look, this.f3), lx = this.x * (tall ? .62 : .42) * k + this.x * focus; for (let i = 0; i < 3; i++) V.l.setComponent(i, L.p[i] + L.r[i] * lx + L.u[i] * (ty + this.lift + hop * (.3 + .55 * focus) - (this.fallen ? this.dead * 9 : 0)));
     // Vom Seitenblick: "oben" zwischen Kamera- und Roboterplatz mitteln, damit nichts kippt
     if (focus > 0) V.u.lerp(V.c.set(F.u[0], F.u[1], F.u[2]), focus * .5).normalize(); if (up) V.u.lerp(V.c.set(0, 1, 0), up).normalize();
     let fov = clamp(2 * Math.atan(Math.tan(.405) / this.asp) * 57.3, 57, 86) + wide * (tall ? .62 : 1) + (still ? 0 : (this.kick || 0) * 9);
@@ -257,10 +300,10 @@ class Game {
     if (this.t > P.end || this.state === 'menu') {
       const o = this.o, T = 1.34, w = smooth(o / 1.6), go = P.total - 9.4 + 46 * T * (1 - Math.exp(-o / T)), idle = still ? 0 : smooth((o - 5) / 6), g = P.at(go, C), a = Math.sin(o * .23) * .55 * idle, up = 3.6 + 2.6 * smooth(o / 4.5) + Math.sin(o * .31) * .25 * idle;
       for (let i = 0; i < 3; i++) V.a.setComponent(i, g.p[i] + g.r[i] * a + g.u[i] * up); const e = P.at(this.camEnd + 40, this.f3); for (let i = 0; i < 3; i++) V.b.setComponent(i, e.p[i] + e.r[i] * a * .4 + e.u[i] * (tall ? 2 : 6.5));
-      V.b.lerp(V.l, 1 - smooth((o - .3) / 2.6)); V.p.lerp(V.a, w); V.l.copy(V.b); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base - fov) * w; this.camH = Math.max(P.hOf(go), this.world.gateH);
+      V.b.lerp(V.l, 1 - smooth((o - .3) / 2.6)); V.p.lerp(V.a, w); V.l.copy(V.b); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base - fov) * w; this.camH = Math.max(P.hOf(go), this.world.gateH || 0);
     }
     // Anfang: durch das O zum Roboter, um ihn herum und hinterher
-    const tau = this.t - P.t0 + WAIT; if (tau < 3.7) {
+    const tau = this.t - P.t0 + WAIT; if (tau < 3.7 && !this.open) {
       const w = 1 - smooth((tau - 2.7) / 1), q = P.at(TITLE_S, C), at = j => { const [x, y, z] = spline(INTRO, tau, j); return [0, 1, 2].map(i => q.p[i] + q.r[i] * x + q.u[i] * y + q.t[i] * (z - TITLE_S)); }, near = 1 - smooth(tau / .5), a = still ? 0 : this.time;
       A3(V.a, at(1)); A3(V.b, at(2)); if (!tall) V.a.lerp(V.b, near * .22); V.a.x += Math.sin(a * .5) * .55 * near; V.a.y += Math.sin(a * .37) * .2 * near; V.p.lerp(V.a, w); V.l.lerp(V.b, w); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base + spline(INTRO, tau, 3) * (tall ? .7 : 1) - fov) * w; this.camH = P.hOf(S0);
     }

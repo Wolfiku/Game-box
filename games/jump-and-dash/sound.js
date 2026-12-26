@@ -14,8 +14,24 @@ const MIX = [
 ];
 const LEAD = [[0, 77], [3, 76], [6, 74], [8, 72], [14, 74], [16, 74], [22, 70], [24, 72], [32, 72], [35, 74], [38, 77], [40, 79], [46, 77], [48, 76], [54, 72], [56, 74]];
 
+// Die Brücke: treibender, e-Moll, am Ende hell. Beim Sprung über die Klappbrücke bleibt nur der Wind
+const SONG = {
+  werk: { dark: DARK, light: LIGHT, bright: [5, 7], mix: MIX, lead: LEAD, low: -5, end: [41, [65, 69, 72, 77]], still: n => n >= 384 && n < 416 },
+  bruecke: {
+    dark: [[40, [59, 64, 67]], [36, [60, 64, 67]], [43, [59, 62, 67]], [38, [57, 62, 66]]], light: [[36, [64, 67, 72]], [38, [66, 69, 74]], [40, [64, 67, 71]], [43, [62, 67, 71]]], bright: [7], low: 0, end: [43, [67, 71, 74, 79]],
+    lead: [[0, 76], [4, 79], [6, 78], [8, 76], [12, 74], [14, 76], [20, 71], [24, 72], [32, 74], [36, 79], [38, 81], [40, 83], [46, 81], [48, 79], [52, 78], [56, 74], [60, 71]],
+    mix: [
+      { kick: 1, snare: .6, hat: 1, bass: 2, arp: .7, pad: .9, lead: 0, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: .9, pad: .5, lead: .6, metal: 0 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .5, pad: .4, lead: .8, metal: .7 }, { kick: 1, snare: 1, hat: 1, bass: 1, arp: 1, pad: 1, lead: 0, metal: .3 },
+      { kick: .9, snare: .5, hat: 2, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .4, pad: .8, lead: 0, metal: .5 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .8, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .3 }],
+    still: n => n >= 448 && n < 466 || n >= 992 && n < 1005
+  }
+};
+
 export class Sound {
   constructor() { this.on = true; this.step = null; this.clock = 0; this.combo = 0; this.comboAt = 0; }
+  setSong(id) { this.song = SONG[id] || SONG.werk; }
   // Browser geben den Ton erst nach einer Berührung frei
   unlock() {
     if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { this.build(new C({ latencyHint: 'interactive' })); } catch { return; } }
@@ -49,19 +65,20 @@ export class Sound {
   }
   menu(dt) { this.clock += dt * 128 / 60 * .75; if (!this.ctx || this.ctx.state !== 'running') return; this.lp.frequency.setTargetAtTime(9000, this.ctx.currentTime, .3); const n = Math.floor(this.clock * 2); if (n === this.mstep) return; this.mstep = n; const at = this.ctx.currentTime + .03, [root, ch] = LIGHT[(n >> 4) % 4]; if (n % 16 === 0) { this.pad(at, root + 12, ch, 5.6, .7); } if ([0, 3, 6, 8, 11, 13].includes(n % 16)) this.pluck(at, ch[(n * 5) % 3] + 12 * ((n % 5) % 2), .1, .9); }
   tick(n, at) {
+    const S = this.song ??= SONG.werk;
     if (n < 0) { if (n === -46 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n === -36) this.noise(at, 1, .16, 'bandpass', 220, 1.1, this.drums, 4200); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
-    const bar = n >> 4, q = n & 15, z = Math.min(7, n >> 7), m = MIX[z], pos = (n >> 5) & 3, zoneStep = n & 127, chords = z === 5 || z === 7 ? LIGHT : DARK, [root, ch] = chords[pos];
-    if (n >= 1024) { if (n === 1024) { this.impact(at); this.pad(at, 41, [65, 69, 72, 77], 9, 1.2); } return; }
-    const fill = zoneStep >= 120, open = z === 3 && zoneStep < 32; // im Kern setzt das Schlagzeug kurz aus
+    const bar = n >> 4, q = n & 15, z = Math.min(7, n >> 7), m = S.mix[z], pos = (n >> 5) & 3, zoneStep = n & 127, bright = S.bright.includes(z), chords = bright ? S.light : S.dark, [root, ch] = chords[pos];
+    if (n >= 1024) { if (n === 1024) { this.impact(at); this.pad(at, ...S.end, 9, 1.2); } return; }
+    const fill = zoneStep >= 120, open = S.still(n); // im Kern setzt das Schlagzeug kurz aus
     if (zoneStep === 0) this.impact(at); if (zoneStep === 96) this.noise(at, 3.6, .13, 'bandpass', 250, 1.5, this.drums, 7000);
     if (q % 4 === 0 && m.kick && !open && !(fill && q > 7)) this.kick(at, m.kick);
     if (q % 8 === 4 && m.snare && !open) this.snare(at, m.snare); if (fill && q >= 8) this.snare(at, .3 + (q - 8) * .08);
     if (m.hat && (q % 4 === 2 || (m.hat > 1 && q % 2 === 0) || (m.hat > 1 && bar % 2 && q % 2))) this.noise(at, q % 4 === 2 ? .09 : .03, q % 4 === 2 ? .17 : .08, 'highpass', 8200, .7, this.drums);
     if (m.metal && [3, 6, 11, 14].includes(q) && (bar + q) % 2 === 0) this.clank(at, m.metal * .13);
-    const B = [[], [0, 3, 6, 8, 11, 14], [2, 3, 6, 7, 10, 11, 14, 15], [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]][m.bass]; if (B.includes(q) && !open) this.bass(at, root + (q === 14 || q === 7 ? 12 : 0), .42, m.bass > 2);
+    const B = [[], [0, 3, 6, 8, 11, 14], [2, 3, 6, 7, 10, 11, 14, 15], [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]][m.bass]; if (S !== SONG.werk && n === 466) this.impact(at); if (B.includes(q) && !open) this.bass(at, root + (q === 14 || q === 7 ? 12 : 0), .42, m.bass > 2);
     if (m.arp && (q % 2 === 0 || m.arp > .7)) this.pluck(at, ch[[0, 1, 2, 1, 2, 0, 1, 2][(n * 3) & 7]] + (n % 3 === 0 ? 12 : 0), .085 * m.arp, .22 + m.arp * .1);
     if (m.pad && (n & 31) === 0) this.pad(at, root + 12, ch, 3.7, .5 * m.pad);
-    if (m.lead) { const l = LEAD.find(l => l[0] === (n & 63)); if (l) this.lead(at, l[1] + (z === 5 || z === 7 ? 0 : -5), .11 * m.lead); }
+    if (m.lead) { const l = S.lead.find(l => l[0] === (n & 63)); if (l && !(open && S !== SONG.werk)) this.lead(at, l[1] + (bright ? 0 : S.low), .11 * m.lead); }
   }
   kick(at, v) { this.osc('sine', 165, at, .3, this.env(at, .95 * v, .3, this.drums, .001), 42, .09); this.noise(at, .012, .3 * v, 'highpass', 3000, .5, this.drums); const g = this.duck.gain; g.cancelScheduledValues(at); g.setValueAtTime(.3, at); g.linearRampToValueAtTime(1, at + .22); }
   snare(at, v) { this.noise(at, .17, .42 * v, 'bandpass', 1900, .6, this.drums); this.osc('triangle', 210, at, .1, this.env(at, .3 * v, .1, this.drums, .001), 130); this.noise(at, .2, .12 * v, 'highpass', 5000, .5, this.verb); }
@@ -89,6 +106,12 @@ export class Sound {
     else if (name === 'tor') { this.osc('sine', 88, t, .4, E(.7, .4, .001), 34); this.noise(t, .3, .4, 'lowpass', 1800, .6, F, 140); this.clank(t, .28); this.noise(t + .2, .5, .2, 'bandpass', 420, .9, F, 2400); }
     else if (name === 'portal') this.noise(t, .5, .3 * v, 'bandpass', 400, .8, F, 3200);
     else if (name === 'gate') { this.osc('sawtooth', 48, t, 3.4, E(.16, 3.4, .5), 62); this.noise(t, 3.4, .22, 'lowpass', 260, 1, F); }
+    else if (name === 'dach') { this.osc('sine', 120, t, .14, E(.4, .14, .001), 60); this.clank(t, .1 * v); this.noise(t, .1, .16, 'bandpass', 700, 1.2, F); }
+    else if (name === 'hupe') for (const f of v > .9 ? [155, 196, 233] : [392, 494]) { const e = this.ctx.createBiquadFilter(); e.type = 'lowpass'; e.frequency.value = v > .9 ? 1300 : 2200; e.connect(E(v > .9 ? .24 : .34, v > .9 ? .8 : .34, .02)); this.osc('sawtooth', f * 1.03, t, v > .9 ? .8 : .34, e, f * .97); }
+    else if (name === 'wusch') { this.noise(t, .42, .5 * v, 'bandpass', 2600, .8, F, 240); this.osc('sawtooth', 210, t, .4, E(.11, .4, .02), 82); }
+    else if (name === 'donner') { this.noise(t, 2.4, .55 * v, 'lowpass', 900, .5, F, 60); this.noise(t, .16, .3 * v, 'highpass', 1800, .5, F); this.osc('sine', 62, t, 1.6, E(.4, 1.6, .01), 26); }
+    else if (name === 'bruch') { this.noise(t, .7, .5, 'lowpass', 1500, .7, F, 110); for (let i = 0; i < 4; i++) this.noise(t + i * .07, .08, .3, 'bandpass', 500 + Math.random() * 900, 1.4, F, 200); this.osc('sine', 70, t, .6, E(.6, .6, .002), 30); }
+    else if (name === 'sturz') { this.noise(t, 1.2, .3, 'bandpass', 1800, .9, F, 260); this.osc('triangle', 620, t, 1.1, E(.16, 1.1, .02), 110); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }

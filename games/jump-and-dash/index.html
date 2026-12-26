@@ -14,7 +14,7 @@
 <canvas id="view" aria-label="Spielfeld"></canvas>
 
 <div id="hud">
-  <div id="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100"><i></i><b id="best" hidden></b></div>
   <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 3h10l5 9-5 9H7l-5-9zm5 4.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400z"/></svg><b id="nuts">0</b></div>
   <button id="btn-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
 </div>
@@ -38,6 +38,14 @@
     <button id="map-go" type="button" class="main"><strong>Spielen</strong><em id="map-nuts"></em></button>
     <p id="map-lock" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19.500v-8A1.500 1.500 0 0 1 5.500 10zm2.600 0h4.800V7.500a2.400 2.400 0 0 0-4.800 0z"/></svg>Noch im Bau</p>
   </div>
+</section>
+
+<div id="fail" role="status"></div>
+<section id="done" aria-label="Geschafft" hidden>
+  <h2>Geschafft!</h2>
+  <p><b id="d-nuts"></b><span id="d-tries"></span></p>
+  <button type="button" id="d-map" class="main"><strong>Zur Karte</strong></button>
+  <button type="button" id="d-again">Nochmal rennen</button>
 </section>
 
 <section id="pause" aria-label="Pause" hidden>
