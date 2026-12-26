@@ -33,4 +33,4 @@ test('Die Strecke ist überall glatt', () => {
 });
 
 // Diese Zahl steht auch in app.js und stats.js der Game-Box
-test('397 Muttern', () => assert.equal(data.nuts.length, 397));
+test('398 Muttern', () => assert.equal(data.nuts.length, 398));

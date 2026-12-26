@@ -5,7 +5,7 @@
 const GAME_STATS = {
   'games/jump-and-dash/index.html': read => {
     const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {};
-    return [['Tutorial', s.done && 'geschafft'], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 397`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')],
+    return [['Tutorial', s.done && 'geschafft'], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 398`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')],
       ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries]];
   },
   'games/kesselwerk/index.html': read => {

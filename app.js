@@ -346,7 +346,7 @@ const SAVE_INFO = {
     const facts = [['Tutorial', s.done ? 'geschafft' : 'noch offen']];
     if (s.done) facts.push(['Wenigste Stürze', s.fewest ? String(s.fewest) : 'keiner']);
     const b = s.levels?.bruecke; if (b?.tries) facts.push(['Brücke', b.done ? `${b.best} von 384 Muttern` : `${Math.floor(b.far * 100)} % geschafft`]);
-    return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 397 } };
+    return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 398 } };
   },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1'); if (!s || !(s.playTime > 5)) return null;

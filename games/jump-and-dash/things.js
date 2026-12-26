@@ -112,14 +112,14 @@ function trail(level, path, { rows, decks, gaps, flights }, jam) {
   for (let b = 3; b < level.gate - 1; b += .5) {
     const fl = flights.find(f => b > f.beat - .2 && b < f.end + .2); if (fl) { const u = (b - fl.beat) / (fl.end - fl.beat); if (u > 0 && u < 1) add(b, FLUG[Math.floor(u * FLUG.length)], .75 + flightY(u)); continue; }
     const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1], want = r => r.code[0] === 'F' ? 1 : r.line;
-    const lane = next && next.beat - b < 1.9 ? want(next) : prev ? want(prev) : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8), on = decks.find(d => d.lane === lane && b >= d.beat && b <= d.end), old = decks.find(d => b >= d.beat && b <= d.end);
+    const wave = level.slalom?.find(w => b > w[0] && b < w[1]), lane = wave ? [2, 2, 1, 0, 0, 1][Math.floor((b - wave[0]) / .75) % 6] : next && next.beat - b < 1.9 ? want(next) : prev ? want(prev) : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8), on = decks.find(d => d.lane === lane && b >= d.beat && b <= d.end), old = decks.find(d => b >= d.beat && b <= d.end);
     const jump = decks.find(d => !d.ramp && b > d.beat - .95 && b < d.beat + .35), hole = gaps.find(g => b > g.beat - .3 && b < g.end + .3);
     if (jump) { const p = (b - jump.beat + .3) / .65; add(b, jump.lane, TOP + .95 + 1.1 * Math.max(0, 1 - p * p), jump.v); continue; }
     if (hole) { const p = (b - (hole.beat + hole.end) / 2) / .66; add(b, lane, .85 + 1.65 * Math.max(0, 1 - p * p)); continue; }
     if (old && !on) continue; const up = on ? on.ramp ? TOP * Math.min(1, (path.B(b) - on.s0 - on.v * (b - on.beat) * BEAT) / on.ramp) : TOP : 0;
     if (!near && next && next.beat - b < 2.6 && next.beat - b > 1.4 && prev && want(prev) !== want(next)) continue;
     const what = near && near.code[near.line]; let y = .75; if (what === 'j' || what === 'c') y += 1.75 * (1 - ((near.beat - b) / .8) ** 2); else if (what === 'r' || what === 'd') y = .55;
-    if (!near && !on && (b * 2 | 0) % 14 > 10) continue; add(b, lane, up + y, on ? on.v : 0);
+    if (!near && !on && !wave && (b * 2 | 0) % 14 > 10) continue; add(b, lane, up + y, on ? on.v : 0);
   }
   return nuts;
 }
