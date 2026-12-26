@@ -224,6 +224,7 @@
     {
       "index": 8,
       "name": "Kesselwerk",
+      "hidden": true,
       "description": "Du erbst ein stillgelegtes Werk am Fuß der Berge. Heiz die Kessel an, zieh Förderbänder mit dem Finger und bring Halle für Halle wieder zum Laufen, bis zur Großen Maschine.",
       "icon": "games/kesselwerk/icon.svg",
       "screenshot": "games/kesselwerk/menu-hero.jpg",

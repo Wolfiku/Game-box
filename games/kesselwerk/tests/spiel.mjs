@@ -19,7 +19,7 @@ async function box(name, neu) {
   return { ctx, page };
 }
 async function start(page) {
-  await page.evaluate(p => launchGame({ ..._startGamesList.find(g => g.path === p), soon: false }), PATH);
+  await page.evaluate(p => launchGame({ name: 'Kesselwerk', path: p, menuLook: 'kesselwerk' }), PATH);
   const f = await (await page.waitForSelector('#game-frame')).contentFrame(); await f.waitForSelector('#load.off', { state: 'attached', timeout: 40000 }); return f;
 }
 const save = p => p.evaluate(() => JSON.parse(localStorage.kesselwerk_v1 || 'null'));

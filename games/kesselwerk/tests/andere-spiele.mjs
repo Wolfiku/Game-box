@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 
 const out = process.argv[2];
 const env = await starte(), b = await browser();
-const games = JSON.parse(await readFile(ROOT + 'games/gamelist.json', 'utf8')).games;
+const games = JSON.parse(await readFile(ROOT + 'games/gamelist.json', 'utf8')).games.filter(g => !g.hidden);
 let bad = 0;
 await Promise.all([0, 1, 2].map(async lane => {
   const ctx = await b.newContext({ viewport: { width: 412, height: 860 }, hasTouch: true, serviceWorkers: 'block' });

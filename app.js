@@ -144,7 +144,7 @@ function show(id) {
 async function loadGames() {
   try {
     const r = await fetch(BASE + 'games/gamelist.json', { cache: 'no-store' });
-    return (await r.json()).games || [];
+    return ((await r.json()).games || []).filter(g => !g.hidden); // "hidden": Spiel liegt im Repo, taucht aber nirgends auf
   } catch { return []; }
 }
 let _fsAction = null, _fsGame = null;

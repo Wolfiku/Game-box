@@ -72,6 +72,7 @@ Edit `games/gamelist.json`:
 
 Optional: `"scene": "games/my-game/index.html?szene="` shows a live scene instead of the screenshot on the start page (`start`) and in the fullscreen card (`voll`). The page posts `{ gamebox: 'szene-da' }` once it is ready; until then the screenshot stays visible. See Tag & Tal.
 Optional: `"soon": true` shows the game greyed out at the bottom with "Releasing soon". It cannot be started.
+Optional: `"hidden": true` keeps the game in the repo but removes it from the whole app (start page, all games, menu, stats, leaderboards, settings). Saves are kept. Remove the line to bring the game back.
 Optional: `"menuLook": "tal"` gives the menu button inside a game its own place and design (`.game-menu-btn[data-look]` in `style.css`).
 
 > **Important:** All paths in `gamelist.json` are relative to the **Game-Box root**, not the game folder. Inside your game's own HTML files, paths like `/images/x.png` are still resolved from the game file's own location inside its iframe — they work normally.
