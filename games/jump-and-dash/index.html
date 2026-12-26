@@ -25,11 +25,20 @@
 <main id="menu">
   <h1>Jump &amp; Dash</h1>
   <nav>
-    <button id="go" type="button" class="main"><span>Tutorial</span><strong id="go-label">Spielen</strong><em id="go-info">Das Werk</em></button>
-    <p id="next">Level 1 ist noch in Arbeit.</p>
+    <button id="go" type="button" class="main"><strong>Los geht's</strong></button>
     <button id="btn-sound" type="button" aria-pressed="true">Ton an</button>
   </nav>
 </main>
+
+<section id="map" aria-label="Weltkarte">
+  <div id="rail"></div>
+  <button id="map-back" type="button" aria-label="Zurück zum Hauptmenü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 3.500L7 12l8.500 8.500" fill="none" stroke="currentColor" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div id="map-info">
+    <div aria-live="polite"><h2><b id="map-no">1</b><span id="map-name"></span></h2><p id="map-text"></p></div>
+    <button id="map-go" type="button" class="main"><strong>Spielen</strong><em id="map-nuts"></em></button>
+    <p id="map-lock" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19.500v-8A1.500 1.500 0 0 1 5.500 10zm2.600 0h4.800V7.500a2.400 2.400 0 0 0-4.800 0z"/></svg>Noch im Bau</p>
+  </div>
+</section>
 
 <section id="pause" aria-label="Pause" hidden>
   <h2>Pause</h2>

@@ -46,8 +46,24 @@ h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden
 .main { width: 100%; padding: 15px 24px 17px; background: var(--orange); color: var(--ink); border-radius: 20px; box-shadow: 0 6px 0 #a63505, 0 16px 34px #2a0d0480; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; transition: transform .1s, box-shadow .1s; }
 .main:active { transform: translateY(5px); box-shadow: 0 1px 0 #a63505, 0 6px 14px #2a0d0480; }
 .main strong { font: 30px/1.1 Dela, sans-serif; font-weight: 400; } .main span { grid-column: 1 / -1; font-size: 17px; } .main em { font-style: normal; font-size: 18px; text-align: right; }
-#next { margin: 6px 0 0; font-size: 17px; text-shadow: 0 1px 8px #000a; }
+#menu .main { grid-template-columns: 1fr; text-align: center; }
+#menu .main strong { font-size: min(32px, 9vw); white-space: nowrap; }
 #btn-sound { padding: 0 22px; text-shadow: 0 1px 8px #000a; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+
+/* Weltkarte: #rail ist eine unsichtbare Leiste, die der Browser scrollt; die 3D-Kamera folgt ihr */
+#map { position: fixed; inset: 0; opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+body[data-screen="map"] #map { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .6s .25s; }
+#rail { position: absolute; inset: 0; display: flex; padding: 0 var(--pad, 0); overflow: scroll hidden; scroll-snap-type: x mandatory; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; cursor: grab; } #rail::-webkit-scrollbar { display: none; }
+#rail:active { cursor: grabbing; }
+.stop { flex: 0 0 var(--step, 80vw); height: 100%; scroll-snap-align: center; touch-action: pan-x; cursor: inherit; } .stop:focus-visible { outline-offset: -8px; }
+#map-back { position: absolute; top: var(--t); left: calc(var(--l) - 8px); width: 52px; height: 52px; display: grid; place-items: center; } #map-back svg { width: 30px; filter: drop-shadow(0 2px 5px #000a); }
+#map-info { position: absolute; inset: auto 0 0; padding: 90px var(--r) calc(var(--b) + 12px) var(--l); display: grid; grid-template-columns: minmax(0, 400px); justify-content: center; gap: 16px; background: linear-gradient(#0a071000, #0a0710b0 46%, #0a0710e0); pointer-events: none; }
+#map-info > * { width: 100%; } #map-info .main { pointer-events: auto; }
+#map-info h2 { margin: 0; display: flex; align-items: center; gap: 12px; font: 400 clamp(20px, 7.4vw, 34px)/1.1 Dela, sans-serif; white-space: nowrap; } #map-info h2 b { flex: none; font-weight: 400; color: var(--orange); }
+#map-info p { margin: 6px 0 0; font-size: 18px; min-height: 1.4em; text-wrap: balance; }
+#map-info #map-lock { margin: 0; min-height: 0; height: 66px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; background: #fff3df24; font-size: 20px; } #map-lock svg { width: 24px; fill: currentColor; }
+#map-info.neu > div { animation: neu .3s cubic-bezier(.2, .8, .3, 1); } @keyframes neu { from { opacity: 0; transform: translateY(10px); } }
+body.zu #menu, body.zu #map { opacity: 0 !important; pointer-events: none !important; transition: opacity .16s !important; } body.zu #rail { overflow: hidden; }
 
 #pause { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #150c06c9; }
 #pause h2 { margin: 0 0 12px; font: 46px/1 Dela, sans-serif; }
@@ -60,8 +76,9 @@ body:not([data-screen="load"]) #load { opacity: 0; visibility: hidden; pointer-e
 /* Querformat: Schriftzug links, Knöpfe rechts */
 @media (orientation: landscape) {
   #menu { flex-direction: row; justify-content: flex-end; align-items: flex-end; padding: var(--t) calc(var(--r) + 3vw) calc(var(--b) + 3vh) calc(var(--l) + 3vw); } #menu nav { width: min(44vw, 380px); }
+  #map-info { grid-template-columns: minmax(0, 1fr) min(40vw, 330px); align-items: center; padding: 70px calc(var(--r) + 2vw) calc(var(--b) + 3vh) calc(var(--l) + 2vw); } #map-info p { min-height: 0; } #map-info h2 { font-size: 28px; }
   #credit { inset-block-start: 74%; font-size: clamp(24px, 4.4vw, 64px); } #hint { bottom: 8%; } #tap { padding-bottom: calc(var(--b) + 4vh); }
 }
-@media (max-width: 760px) { #menu { padding-bottom: calc(var(--b) + 56px); } } /* Platz für den Menüknopf der Game-Box unten links */
-@media (orientation: landscape) and (max-height: 500px) { #menu { padding-bottom: calc(var(--b) + 6px); } .main { padding: 9px 20px 11px; } }
-@media (prefers-reduced-motion: reduce) { #tap, #count.pop svg { animation: none; } }
+@media (max-width: 760px) { #menu, #map-info { padding-bottom: calc(var(--b) + 56px); } } /* Platz für den Menüknopf der Game-Box unten links */
+@media (orientation: landscape) and (max-height: 500px) { #menu, #map-info { padding-bottom: calc(var(--b) + 6px); } #map-info #map-lock { height: 48px; } .main { padding: 9px 20px 11px; } }
+@media (prefers-reduced-motion: reduce) { #tap, #count.pop svg, #map-info.neu > div { animation: none; } }

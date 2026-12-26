@@ -11,7 +11,8 @@ export const U = {
   uKey: { value: V3(.3, .8, .5) }, uKeyC: C(), uEnvC: C(), uEnvR: { value: new THREE.Vector2(1, 0) }, uAccent: C(),
   uHero: { value: V3() }, uHeroC: C(), uHeroS: { value: 0 }, uSun: { value: V3(0, .2, -1) }, uSunC: C(), uRim: C(),
   uCeil: C(), uWall: C(), uBox: { value: new THREE.Vector4(20, -10, 24, 16) }, uTex: { value: null }, uEnv: { value: null }, uNoise: { value: null },
-  uVel: { value: V3() }, uWake: { value: new THREE.Vector2(-1e9, 0) }, uFan: { value: new THREE.Vector4(0, 7, 14, 0) }
+  uVel: { value: V3() }, uWake: { value: new THREE.Vector2(-1e9, 0) }, uFan: { value: new THREE.Vector4(0, 7, 14, 0) },
+  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uNight: { value: 0 }, uZen: C() // nur Weltkarte
 };
 
 const COMMON = /* glsl */`
@@ -27,6 +28,13 @@ const WAKE = /* glsl */`
 uniform vec2 uWake;
 float wake(float z) { float q = floor(z / 16.) * 16. - uWake.x; return q < 0. ? uWake.y : 1. + 1.5 * exp(-q * .055); }`;
 
+// Weltkarte: Die Sonne steht dort fest, darum wird ihr Schatten nur einmal gezeichnet und dann nur noch nachgeschlagen
+const SCHATTEN = /* glsl */`
+precision highp sampler2DShadow; uniform sampler2DShadow uShadow; uniform mat4 uShadowM;
+float schatten(vec3 w) {
+  vec3 q = (uShadowM * vec4(w, 1.)).xyz; if (q.x < .001 || q.x > .999 || q.y < .001 || q.y > .999) return 1.; vec2 p = .75 / vec2(2048., 1024.);
+  return .25 * (texture(uShadow, q + vec3(p.x, p.y * .4, 0.)) + texture(uShadow, q + vec3(-p.x, -p.y * .4, 0.)) + texture(uShadow, q + vec3(-p.x * .4, p.y, 0.)) + texture(uShadow, q + vec3(p.x * .4, -p.y, 0.)));
+}`;
 const WERK_V = /* glsl */`
 attribute vec4 tone, surf, lit;
 #ifdef USE_INSTANCING
@@ -50,6 +58,10 @@ uniform sampler2DArray uTex; uniform sampler2D uEnv; uniform vec2 uEnvR;
 varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTone, vSurf, vLit; uniform float uHot;
 ${COMMON}
 ${WAKE}
+#ifdef KARTE
+uniform float uNight;
+${SCHATTEN}
+#endif
 void main() {
   vec3 N = normalize(vN), V = normalize(-vP);
   float layer = floor(vSurf.g * 15. + .5);
@@ -58,6 +70,9 @@ void main() {
   vec3 T = q1 * s2.y - q2 * s1.y, B = q2 * s1.x - q1 * s2.x; float il = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12);
   if (layer > .5) N = normalize(N + (T * (d.b - .5) + B * (d.a - .5)) * il * 1.7);
   vec3 alb = vTone.rgb * vTone.rgb * (d.r * 1.6);
+#ifdef KARTE
+  if (abs(layer - 8.) < .5 && vSurf.a < .25) { vec2 c = floor(vUv * 8. + .01); alb *= .16 + step(.56, fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453)); } // nicht hinter jedem Fenster brennt Licht
+#endif
   vec3 L = vLit.rgb * vLit.rgb * 5.; float on = 1.;
 #ifndef FREI
   on = wake(vP.z + cameraPosition.z); L *= on;
@@ -65,8 +80,12 @@ void main() {
 #ifdef TITEL
   L *= uHot;
 #endif
+  float sun = max(dot(N, uKey), 0.);
+#ifdef KARTE
+  L *= uNight; if (sun > 0.) sun *= schatten(vP + cameraPosition + N * .22);
+#endif
   vec3 amb = mix(uGround, uSky, N.y * .5 + .5) * vLit.a;
-  vec3 dif = L + amb + uKeyC * max(dot(N, uKey), 0.) * vLit.a;
+  vec3 dif = L + amb + uKeyC * sun * vLit.a;
   vec3 hd = uHero - vP; float h2 = dot(hd, hd);
   dif += uHeroC * max(dot(N, hd) * inversesqrt(h2) * .8 + .2, 0.) / (1. + h2 * .22);
   float gloss = clamp(vSurf.r * (.45 + d.g), 0., 1.), nv = max(dot(N, V), 0.);
@@ -80,6 +99,9 @@ void main() {
   float pulse = exp(-3.2 * fract(uBeat - vSurf.a)), e = vTone.a * mix(1., .18 + 1.9 * pulse, vSurf.b);
 #ifdef TITEL
   e *= uHot;
+#endif
+#ifdef KARTE
+  e *= .5 + .5 * uNight; 
 #endif
   col += alb * e * e * 5.2 * on;
   gl_FragColor = vec4(fog(col, vP), 1.);
@@ -147,8 +169,13 @@ void main() {
 const GLOW_F = /* glsl */`
 precision highp float; varying vec4 vC; varying vec3 vP; uniform float uFogD;
 ${WAKE}
+#ifdef KARTE
+uniform float uNight;
+#endif
 void main() { float d = length(vP), on = 1.;
-#ifndef FREI
+#ifdef KARTE
+  on = uNight;
+#elif !defined(FREI)
   on = wake(vP.z + cameraPosition.z);
 #endif
   gl_FragColor = vec4(vC.rgb * vC.a * vC.a * 2.4 * on * smoothstep(1., 9., d) * exp(-pow(d * uFogD, 1.5)), 1.); }`;
@@ -244,6 +271,44 @@ const MOTE_F = `precision highp float; varying vec2 vUv; varying float vA; unifo
 const TRAIL_V = `attribute float a; varying float vA; varying float vX; varying vec3 vP; void main() { vA = a; vX = uv.x; vP = position - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const TRAIL_F = `precision highp float; varying float vA; varying float vX; varying vec3 vP; uniform vec3 uTrail; void main() { float x = min(abs(vX * 2. - 1.), 1.), k = (1. - x * x); gl_FragColor = vec4(uTrail * vA * (k * .22 + pow(k, 10.) * .7) * smoothstep(1., 6., length(vP)), 1.); }`;
 
+// ── Weltkarte: Wasser, Fallwasser, Himmel, Tiefe ─────────────────────────────
+const WASSER_V = `attribute float tief; varying float vT; varying vec3 vP; void main() { vT = tief; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const WASSER_F = /* glsl */`
+precision highp float; uniform sampler2D uNoise; uniform vec3 uZen; uniform float uNight; varying vec3 vP; varying float vT;
+${COMMON}
+${SCHATTEN}
+void main() {
+  vec3 w = vP + cameraPosition, V = normalize(-vP); float t = uTime * .012, dist = length(vP);
+  vec2 a = texture2D(uNoise, w.xz * .021 + vec2(t, t * .6)).rg, b = texture2D(uNoise, w.xz * .057 + vec2(-t * 1.3, t)).gb;
+  vec3 N = normalize(vec3((a.x + b.x - 1.) * .24, 1., (a.y + b.y - 1.) * .24)); float sh = schatten(w + vec3(0., .1, 0.));
+  float shal = exp(-max(vT, 0.) * .85), F = .05 + .75 * pow(1. - max(dot(N, V), 0.), 4.);
+  vec3 body = mix(vec3(.012, .085, .13), vec3(.09, .42, .40), shal) * (uSky * 1.1 + uKeyC * .55 * (sh * .7 + .3));
+  vec3 R = reflect(-V, N), refl = mix(uFogB, uZen, smoothstep(0., .55, R.y));
+  vec3 col = mix(body, refl, F) + uKeyC * pow(max(dot(normalize(R + vec3(0., 0., .0)), normalize(vec3(uKey.x, uKey.y * .8, -abs(uKey.z)))), 0.), 60.) * .8 * sh;
+  // Schaumkante: zwei Linien laufen auf den Strand zu
+  float n = a.x * .5 + b.y * .5, wave = fract(vT * .9 + uTime * .16 + n * .8), foam = smoothstep(.86, .97, wave) * smoothstep(1.5, .1, vT) + smoothstep(.24, .05, vT + (n - .5) * .3);
+  col = mix(col, (uSky + uKeyC * .5 * sh) * .95, clamp(foam, 0., 1.) * .75 * step(-.4, vT));
+  gl_FragColor = vec4(fog(col, vP), 1.);
+}`;
+const FALL_V = `varying vec3 vP; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const FALL_F = /* glsl */`
+precision highp float; uniform sampler2D uNoise; varying vec3 vP; varying vec2 vUv; ${COMMON}
+void main() { float n = texture2D(uNoise, vec2(vUv.x * .5, vUv.y * .09 + uTime * .16)).r * .6 + texture2D(uNoise, vec2(vUv.x * 1.3, vUv.y * .16 + uTime * .27)).g * .4;
+  vec3 c = mix(vec3(.25, .55, .62), vec3(1.05), smoothstep(.36, .62, n + vUv.y * .004)) * (uSky * 1.2 + uKeyC * .45); gl_FragColor = vec4(fog(c, vP), 1.); }`;
+const HIMMEL_F = /* glsl */`
+precision highp float; uniform sampler2D uNoise; uniform vec3 uFogB, uZen; uniform float uNight, uTime; varying vec3 vD;
+void main() {
+  vec3 d = normalize(vD); float y = max(d.y, 0.); vec3 c = mix(uFogB, uZen, smoothstep(0., .42, y));
+  vec2 p = d.xz / (d.y + .2) * .09; float n = texture2D(uNoise, p + uTime * .0006).r * .6 + texture2D(uNoise, p * 2.6).g * .4; c = mix(c, uFogB * 1.25, smoothstep(.5, .75, n) * smoothstep(0., .12, d.y) * .55);
+  vec2 g = d.xy / max(-d.z, .2) * 46., i = floor(g); float h = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453); c += vec3(1., .95, .85) * smoothstep(.12, .0, length(fract(g) - .5)) * step(.93, h) * (.5 + .5 * sin(uTime * 2. + h * 400.)) * clamp(uNight * 1.6 - .8, 0., 1.) * step(.01, d.y);
+  gl_FragColor = vec4(c, 1.);
+}`;
+const TIEFE_V = `void main() { mat4 m = modelMatrix;
+#ifdef USE_INSTANCING
+  m = m * instanceMatrix;
+#endif
+  gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.); }`;
+
 const mat = (vertexShader, fragmentShader, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...extra });
 const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
 export const M = {
@@ -253,6 +318,8 @@ export const M = {
   mote: mat(MOTE_V, MOTE_F, ADD, { uMoteC: { value: V3(1, 1, 1) }, uMoteDir: { value: V3(0, .3, 0) }, uSize: { value: 1 } }),
   frei: mat(WERK_V, '#define FREI\n' + WERK_F), glowFrei: mat(GLOW_V, '#define FREI\n' + GLOW_F, ADD),
   titel: mat(WERK_V, '#define FREI\n#define TITEL\n' + WERK_F, {}, { uHot: { value: 1 } }), mirror: mat(MIRROR_V, MIRROR_F, { ...ADD, transparent: false, side: THREE.BackSide }, { uHot: { value: 1 } }),
+  karte: mat(WERK_V, '#define FREI\n#define KARTE\n' + WERK_F), glowKarte: mat(GLOW_V, '#define KARTE\n' + GLOW_F, ADD), wasser: mat(WASSER_V, WASSER_F), fall: mat(FALL_V, FALL_F, { side: THREE.DoubleSide }),
+  himmel: mat(SKY_V, HIMMEL_F, { side: THREE.BackSide, depthWrite: false }), tiefe: mat(TIEFE_V, 'void main() { gl_FragColor = vec4(1.); }', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 }),
   trail: mat(TRAIL_V, TRAIL_F, ADD, { uTrail: { value: V3(1, 1, 1) } })
 };
 
@@ -353,7 +420,7 @@ void main() {
   gl_FragColor = vec4(c / 12. * amt, 1.);
 }`;
 const OUT_F = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tex, glow; uniform vec2 mid; uniform float speed, bloom, flash, dark, glitch, t, asp, wipe; uniform vec3 tint;
+precision highp float; varying vec2 vUv; uniform sampler2D tex, glow; uniform vec2 mid; uniform float speed, bloom, flash, dark, glitch, t, asp, wipe, tilt; uniform vec3 tint;
 vec3 aces(vec3 x) { x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -362,8 +429,8 @@ void main() {
   vec2 d = uv - mid; float r = length(d * vec2(asp, 1.) / max(asp, 1.)), k = speed * smoothstep(.16, .75, r);
   vec3 c = vec3(0.);
 #ifdef BLUR
-  float j = hash(uv * 311. + t) * .8;
-  for (int i = 0; i < 6; i++) { float q = (float(i) + j) / 6.; c += texture2D(tex, uv - d * q * k * .11).rgb * vec3(1.3 - q * .6, 1., .7 + q * .6); } // außen rot, innen blau
+  float j = hash(uv * 311. + t) * .8, tl = tilt * smoothstep(.2, .55, abs(uv.y - .56)); // Miniatur: oben und unten unscharf
+  for (int i = 0; i < 6; i++) { float q = (float(i) + j) / 6.; float an = (float(i) + j) * 2.4; c += texture2D(tex, uv - d * q * k * .11 + vec2(cos(an) / asp, sin(an)) * tl * sqrt(q)).rgb * vec3(1.3 - q * .6, 1., .7 + q * .6); } // außen rot, innen blau
   c /= 6.;
 #else
   c = texture2D(tex, uv).rgb;
@@ -387,7 +454,7 @@ export class Post {
     const m = (f, uniforms, extra) => new THREE.ShaderMaterial({ vertexShader: QUAD_V, fragmentShader: f, uniforms, depthTest: false, depthWrite: false, ...extra });
     this.down = m(DOWN_F, { tex: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
     this.up = m(UP_F, { tex: { value: null }, px: { value: new THREE.Vector2() }, amt: { value: 1 } }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true });
-    this.u = { tex: { value: null }, glow: { value: null }, mid: { value: new THREE.Vector2(.5, .5) }, speed: { value: 0 }, bloom: { value: .85 }, flash: { value: 0 }, dark: { value: 0 }, glitch: { value: 0 }, wipe: { value: 0 }, t: { value: 0 }, asp: { value: 1 }, tint: { value: V3(1, 1, 1) } };
+    this.u = { tex: { value: null }, glow: { value: null }, mid: { value: new THREE.Vector2(.5, .5) }, speed: { value: 0 }, bloom: { value: .85 }, flash: { value: 0 }, dark: { value: 0 }, glitch: { value: 0 }, wipe: { value: 0 }, tilt: { value: 0 }, t: { value: 0 }, asp: { value: 1 }, tint: { value: V3(1, 1, 1) } };
     this.out = m(OUT_F, this.u, { defines: { BLUR: 1 } });
     this.mips = [];
   }

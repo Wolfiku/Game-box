@@ -38,6 +38,17 @@ export class Trail {
   }
 }
 
+// Ein Zeichen als Körper mit leuchtender Fase. glow: Leuchten von Fase, Vorderseite, Seite
+export function letterGeo(c, k, color, glow = [205, 58, 84]) {
+  const S = new THREE.ShapePath(), t = LETTERS[c][1].match(/[MLQCZ]|-?\d+/g); let i = 0; const n = () => +t[i++];
+  while (i < t.length) { const op = t[i++]; if (op === 'M') S.moveTo(n(), n()); else if (op === 'L') S.lineTo(n(), n()); else if (op === 'Q') S.quadraticCurveTo(n(), n(), n(), n()); }
+  const g = new THREE.ExtrudeGeometry(S.toShapes(false), { depth: 330, bevelEnabled: true, bevelThickness: 24, bevelSize: 20, bevelOffset: -20, bevelSegments: 2, curveSegments: 9 });
+  g.scale(k, k, k); g.translate(-LETTERS[c][0] * k / 2, -370 * k, -190 * k); const N = g.attributes.position.count, tone = new Uint8Array(N * 4), surf = new Uint8Array(N * 4), lit = new Uint8Array(N * 4), P = g.attributes.position.array, O = g.attributes.normal.array;
+  for (let j = 0; j < N; j++) { const z = Math.abs(O[j * 3 + 2]), rim = z > .12 && z < .97, q = Math.min(255, Math.max(0, 150 + P[j * 3 + 1] / k / 5)); tone.set([...color, rim ? glow[0] : z > .5 ? glow[1] : glow[2]], j * 4); surf.set([190, 0, 0, 0], j * 4); lit.set([78, 68, 56, q], j * 4); }
+  for (const [name, a] of [['tone', tone], ['surf', surf], ['lit', lit]]) g.setAttribute(name, new THREE.BufferAttribute(a, 4, true));
+  return g;
+}
+
 // Schriftzug JUMP / AND / ROLL aus echten Körpern mit leuchtenden Kanten.
 // Am Anfang läuft der Roboter mittendurch, am Ende schlagen die Buchstaben über der Straße wieder ein
 export class Title {
@@ -50,15 +61,7 @@ export class Title {
     this.top = y; this.reset();
   }
   set hot(v) { M.titel.uniforms.uHot.value = M.mirror.uniforms.uHot.value = v; }
-  letter(c, k, color) {
-    const S = new THREE.ShapePath(), t = LETTERS[c][1].match(/[MLQCZ]|-?\d+/g); let i = 0; const n = () => +t[i++];
-    while (i < t.length) { const op = t[i++]; if (op === 'M') S.moveTo(n(), n()); else if (op === 'L') S.lineTo(n(), n()); else if (op === 'Q') S.quadraticCurveTo(n(), n(), n(), n()); }
-    const g = new THREE.ExtrudeGeometry(S.toShapes(false), { depth: 330, bevelEnabled: true, bevelThickness: 24, bevelSize: 20, bevelOffset: -20, bevelSegments: 2, curveSegments: 9 });
-    g.scale(k, k, k); g.translate(-LETTERS[c][0] * k / 2, -370 * k, -190 * k); const N = g.attributes.position.count, tone = new Uint8Array(N * 4), surf = new Uint8Array(N * 4), lit = new Uint8Array(N * 4), P = g.attributes.position.array, O = g.attributes.normal.array;
-    for (let j = 0; j < N; j++) { const z = Math.abs(O[j * 3 + 2]), rim = z > .12 && z < .97, q = Math.min(255, Math.max(0, 150 + P[j * 3 + 1] / k / 5)); tone.set([...color, rim ? 205 : z > .5 ? 58 : 84], j * 4); surf.set([190, 0, 0, 0], j * 4); lit.set([78, 68, 56, q], j * 4); }
-    for (const [name, a] of [['tone', tone], ['surf', surf], ['lit', lit]]) g.setAttribute(name, new THREE.BufferAttribute(a, 4, true));
-    const m = new THREE.Mesh(g, M.titel); m.renderOrder = 2; return m;
-  }
+  letter(c, k, color) { const m = new THREE.Mesh(letterGeo(c, k, color), M.titel); m.renderOrder = 2; return m; }
   mirror(on) { for (const q of this.mirrors) q.visible = on; }
   reset() { this.hit = false; this.mirror(true); for (const m of this.parts) { m.position.set(...m.home); m.rotation.set(0, Math.PI, 0); m.position.x *= -1; m.v = null; m.visible = true; } }
   // Der Roboter bricht durch: alles fliegt nach außen, die Kamera taucht mitten durch die Trümmer

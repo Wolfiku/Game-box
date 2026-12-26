@@ -86,6 +86,7 @@ export class Sound {
     else if (name === 'start') { this.noise(t, .9, .8, 'bandpass', 500, .7, F, 4200); this.osc('sawtooth', 70, t, .7, E(.22, .7, .01), 240); this.osc('sine', 120, t, .4, E(.8, .4, .001), 36); }
     else if (name === 'land2') { this.osc('sine', 120, t, .6, E(.75, .6, .001), 32); this.noise(t, .5, .32, 'lowpass', 2600, .6, F, 120); this.clank(t, .3); this.clank(t + .05, .16); }
     else if (name === 'boot') [62, 69, 74, 81].forEach((n, i) => this.osc('square', hz(n), t + i * .07, .1, this.env(t + i * .07, .07, .1, F)));
+    else if (name === 'tor') { this.osc('sine', 88, t, .4, E(.7, .4, .001), 34); this.noise(t, .3, .4, 'lowpass', 1800, .6, F, 140); this.clank(t, .28); this.noise(t + .2, .5, .2, 'bandpass', 420, .9, F, 2400); }
     else if (name === 'portal') this.noise(t, .5, .3 * v, 'bandpass', 400, .8, F, 3200);
     else if (name === 'gate') { this.osc('sawtooth', 48, t, 3.4, E(.16, 3.4, .5), 62); this.noise(t, 3.4, .22, 'lowpass', 260, 1, F); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
