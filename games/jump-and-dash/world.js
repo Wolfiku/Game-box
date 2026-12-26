@@ -184,7 +184,7 @@ export class World {
       const len = this.hz[z + 1] - this.hz[z], n = Math.round(len / 16), L = len / n;
       for (let i = 0; i < n; i += 4) { this.chunk(names[z], z, this.hz[z] + i * L, L, i, Math.min(4, n - i), i === 0, z === names.length - 1 && i + 4 >= n); yield (z + i / n) / names.length * .8; }
     }
-    for (let s = this.path.sMin; s < this.path.sMax - 1; s += 72) { this.road(s, Math.min(s + 72, this.path.sMax - 1)); }
+    const out = this.path.total + 10; for (let s = this.path.sMin; s < out; s += 72) this.road(s, Math.min(s + 72, out)); for (let s = out; s < this.path.sMax - 1; s += 180) this.road(s, Math.min(s + 180, this.path.sMax - 1), true);
     yield .9;
     for (const st of this.path.level.strands) { const a = this.path.B(st.radius[0][0]), b = this.path.B(st.radius.at(-1)[0]); for (let s = a; s < b; s += 96) this.strand(st, s, Math.min(b, s + 96), a, b); }
     yield 1;
@@ -226,8 +226,8 @@ export class World {
     this.doors = [-1, 1].map(s => { const k = new Kit(); k.set('#a98a52', { l: T.blech, g: .7, uv: .13 }).box(s * 5, 9, 0, 10, 28, 1.2); k.set('#e8b23a', { l: T.warn, g: .6, uv: .2 }).box(s * .5, 9, 0, 1, 28, 1.4); k.set('#6b5632', { l: T.technik, g: .7 }); for (const y of [0, 9, 18]) k.box(s * 5.5, y, .3, 7, 5, 1); const m = k.mesh(); m.matrixAutoUpdate = false; this.group.add(m); m.s = s; return m; });
   }
 
-  road(s0, s1) {
-    const n = Math.ceil((s1 - s0) / 1.2), F = newFrame(), H = newFrame(), P = [], N = [], V = [], TN = [], HP = [], HN = [], HF = [], HU = [], I = [], path = this.path;
+  road(s0, s1, far) {
+    const n = Math.ceil((s1 - s0) / (far ? 1.8 : 1.2)), F = newFrame(), H = newFrame(), P = [], N = [], V = [], TN = [], HP = [], HN = [], HF = [], HU = [], I = [], path = this.path;
     // Querschnitt: Deck, Seiten, Unterseite. [x, y, nx, ny, u, oben?]
     const Q = [-W, -W / 2, 0, W / 2, W], c = [...Q.slice(1).flatMap((x, i) => [[Q[i], 0, 0, 1, 1], [x, 0, 0, 1, 1]]), [W, 0, 1, 0, 0], [W, -.42, 1, 0, 0], [W, -.42, 0, -1, 0], [-W, -.42, 0, -1, 0], [-W, -.42, -1, 0, 0], [-W, 0, -1, 0, 0]];
     for (let i = 0; i <= n; i++) {
@@ -241,7 +241,7 @@ export class World {
     }
     const G = new THREE.BufferGeometry(), A = (k, a, z) => G.setAttribute(k, new THREE.Float32BufferAttribute(a, z)); A('position', P, 3); A('normal', N, 3); A('uv', V, 2); A('hp', HP, 3); A('hn', HN, 3); A('hf', HF, 3); A('hu', HU, 3); G.setAttribute('tone', new THREE.BufferAttribute(new Uint8Array(TN), 4, true)); G.setIndex(I); G.computeBoundingSphere();
     // Unterbau: Träger, Geländerpfosten mit Lichtern
-    const k = new Kit(4000), step = 6; for (let s = Math.ceil(s0 / step) * step; s < s1; s += step) { const z = -(s - s0); k.set('#3d444b', { g: .5, l: T.blech }).box(0, -.72, z, 6.2, .5, .5); for (const q of [-1, 1]) { k.set('#30363c', { g: .6 }).box(q * (W + .12), -.1, z, .22, .7, .7); } } k.seg = 3; k.set('#434b53', { g: .6, l: T.blech }); for (const q of [-1, 1]) k.box(q * 2.3, -.95, -(s1 - s0) / 2, .5, .9, s1 - s0, 'fb');
+    const k = new Kit(4000), step = far ? 12 : 6; for (let s = Math.ceil(s0 / step) * step; s < s1; s += step) { const z = -(s - s0); k.set('#3d444b', { g: .5, l: T.blech }).box(0, -.72, z, 6.2, .5, .5); for (const q of [-1, 1]) { k.set('#30363c', { g: .6 }).box(q * (W + .12), -.1, z, .22, .7, .7); } } k.seg = 3; k.set('#434b53', { g: .6, l: T.blech }); for (const q of [-1, 1]) k.box(q * 2.3, -.95, -(s1 - s0) / 2, .5, .9, s1 - s0, 'fb');
     const add = (g, m) => { const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.visible = false; this.group.add(q); this.chunks.push({ mesh: q, a: path.hOf(s0), b: path.hOf(s1), s0, s1 }); };
     add(G, M.road); add(k.finish((s, f) => path.at(s, f), s0), M.werk);
   }

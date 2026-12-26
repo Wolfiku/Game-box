@@ -256,9 +256,10 @@
           "version": "1.0",
           "changes": [
             "Neu: ein schneller 3D-Läufer mit Wischsteuerung auf drei Bahnen",
-            "Level 1, das Werk: zwei Minuten durch acht Hallen ohne einen einzigen Schnitt",
+            "Tutorial im Werk: zwei Minuten durch acht Hallen ohne einen einzigen Schnitt",
             "Die Strecke dreht sich um 360 Grad, fliegt durch einen Looping und windet sich um sich selbst",
-            "397 Muttern zum Einsammeln, Musik im Takt der Strecke"
+            "397 Muttern zum Einsammeln, Musik im Takt der Strecke",
+            "Zum Schluss rennt der Roboter über den Wolken dem Sonnenuntergang entgegen"
           ]
         }
       ],

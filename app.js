@@ -343,7 +343,7 @@ const SAVE_ICONS = {
 const SAVE_INFO = {
   'games/jump-and-dash/index.html': read => {
     const s = read('jumpanddash_v1'); if (!s?.runs) return null;
-    const facts = [['Level geschafft', s.done || 0]];
+    const facts = [['Tutorial', s.done ? 'geschafft' : 'noch offen']];
     if (s.done) facts.push(['Wenigste Stürze', s.fewest ? String(s.fewest) : 'keiner']);
     return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 397 } };
   },

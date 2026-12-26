@@ -74,12 +74,27 @@ export class Kit {
       this.room(N * N, N * N * 6); const st = this.n, flip = (ic === 2 ? sg : -sg) < 0;
       for (const [sb, tb] of pts) for (const [sa, ta] of pts) {
         const n = [0, 0, 0]; n[ia] = Math.tan(ta); n[ib] = Math.tan(tb); n[ic] = sg; const l = Math.hypot(...n), p = [0, 0, 0];
-        for (let k = 0; k < 3; k++) n[k] /= l; p[ia] = sa * (half[ia] - r) + n[ia] * r; p[ib] = sb * (half[ib] - r) + n[ib] * r; p[ic] = sg * (half[ic] - r) + n[ic] * r;
+        for (let k = 0; k < 3; k++) n[k] = Math.round(n[k] / l * 1e6) / 1e6; p[ia] = sa * (half[ia] - r) + n[ia] * r; p[ib] = sb * (half[ib] - r) + n[ib] * r; p[ic] = sg * (half[ic] - r) + n[ic] * r;
         this.v(x + p[0], y + p[1], z + p[2], n[0], n[1], n[2], (p[ia] + half[ia]) * this.us, (p[ib] + half[ib]) * this.us);
       }
       for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const q = st + j * N + i; flip ? (this.tri(q, q + N, q + 1), this.tri(q + 1, q + N, q + N + 1)) : (this.tri(q, q + 1, q + N), this.tri(q + 1, q + N + 1, q + N)); }
     }
     return this;
+  }
+  // Weich geformte Hülle um y. rings: [[halbe Breite, halbe Tiefe, Höhe, Versatz nach z, Farbe ab hier], …] von unten nach oben.
+  // p: 2 = Ellipse, 4 = fast eckig. Knicke über 50 Grad bleiben hart
+  hull(x, y, z, rings, p = 3.2, n = 26) {
+    const m = rings.length, S = [], pw = (v, e) => Math.sign(v) * Math.abs(v) ** e; this.push().move(x, y, z);
+    for (let i = 0; i <= n; i++) { const a = (i % n) / n * Math.PI * 2, c = pw(Math.cos(a), 2 / p), s = -pw(Math.sin(a), 2 / p); S.push([c, s]); }
+    const col = this.c, at = (j, [c, s]) => { const [w, d, h, o = 0] = rings[j]; return [w * c, h, d * s + o]; };
+    const side = (j, [c, s]) => { const w = Math.max(rings[j][0], rings[j + 1][0]), d = Math.max(rings[j][1], rings[j + 1][1]); let a = pw(c, p - 1) / w, b = pw(s, p - 1) / d; const l = Math.hypot(a, b); a /= l; b /= l; const P = at(j, [c, s]), Q = at(j + 1, [c, s]), dr = (Q[0] - P[0]) * a + (Q[2] - P[2]) * b, dy = Q[1] - P[1], k = Math.hypot(dr, dy) || 1; return [a * dy / k, -dr / k, b * dy / k]; };
+    const avg = (A, B) => A[0] * B[0] + A[1] * B[1] + A[2] * B[2] < .64 ? A : A.map((v, i) => v + B[i]);
+    for (let j = 0; j < m - 1; j++) {
+      if (rings[j][4]) this.c = rgb(rings[j][4]); this.room(n * 2 + 2, n * 6); const st = this.n;
+      for (const e of [0, 1]) for (const q of S) { const N = side(j, q), o = e ? j < m - 2 ? side(j + 1, q) : N : j ? side(j - 1, q) : N, P = at(j + e, q); this.v(...P, ...avg(N, o), (P[0] + P[2]) * this.us, P[1] * this.us); }
+      for (let i = 0; i < n; i++) { const q = st + i; this.tri(q, q + 1, q + n + 2); this.tri(q, q + n + 2, q + n + 1); }
+    }
+    this.c = col; return this.pop();
   }
   // Drehkörper um y. profile: [[Radius, Höhe], …] von unten nach oben; flat = harte Kanten
   lathe(profile, n = 12, flat = true, a0 = 0, a1 = Math.PI * 2) {

@@ -1,5 +1,6 @@
 // ── Jump & Dash ───────────────────────────────────────────────────────────────
-// Ablauf ohne Schnitt: Schriftzug → Roboter erwacht und rennt los → Level → Kamera fliegt aus dem Werk → Hauptmenü.
+// Ablauf ohne Schnitt: dunkle Halle, Schriftzug → Kamera taucht durch das O → Roboter erwacht, das Licht geht an, er bricht
+// durch die Schrift → Tutorial im Werk → hinaus auf die Straße, er rennt davon → Schriftzug schlägt ein → Hauptmenü.
 // Nur wer einen Fehler macht, sieht einen Schnitt.
 import { THREE, U, M, makeTextures, Post } from './gl.js';
 import { Path, BEAT, curve, smooth, clamp, newFrame, dot } from './path.js';
@@ -11,12 +12,19 @@ import { Things, layout, LANE } from './things.js';
 import { Sparks, Trail, Title, motes } from './fx.js';
 import { Sound } from './sound.js';
 import { setLook, tint } from './look.js';
+import { Stage, spline, TITLE_S, WAIT } from './stage.js';
 
 const $ = id => document.getElementById(id), body = document.body, KEY = 'jumpanddash_v1';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const calm = () => read('gamebox_settings')?.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JUMP_T = .62, JUMP_H = 2.3, G = 8 * JUMP_H / JUMP_T ** 2, V0 = 4 * JUMP_H / JUMP_T, ROLL_T = .62;
 const HINTS = { lane: 'Zur Seite wischen', jump: 'Nach oben wischen', roll: 'Nach unten wischen' };
+// Kamerafahrt am Anfang: [Sekunde, Ort, Blick, Öffnung]. x = rechts, y = oben, z = Weg entlang der Bahn
+const O = [.765, .79], S0 = -LEVEL.runUp, T1 = TITLE_S, INTRO = [
+  [0, [0, 1.15, T1 + 10.4], [0, 3, T1], 0], [.5, [.35, .95, T1 + 6.2], [.6, 1.3, T1], 4], [.92, [O[0], O[1], T1 + 1], [.4, .95, T1 - 9], 16], [1.08, [O[0], O[1], T1 - 1.2], [.2, 1.05, S0], 16],
+  [1.62, [.42, 1.12, S0 + 3.1], [0, 1.18, S0], -8], [1.95, [1.0, 1.2, S0 + 2.5], [0, 1.2, S0], -10], [2.35, [2.7, 1.1, S0 + .5], [0, 1, S0 + .4], 0], [2.75, [2.3, 1.0, S0 - 2.6], [0, 1.1, S0 + 3], 8], [3.2, [1.3, 1.15, S0 - 3.2], [0, 1.2, S0 + 9], 9]];
+// Ende: Sekunden nach dem letzten Schlag, in denen JUMP, AND, ROLL einschlagen – genau auf den Taktschlägen
+const LAND = [9, 10, 11].map(b => b * BEAT), CREDIT = [6.3, 10.3, 10.9], ROUND = 27;
 const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 
 class Game {
@@ -37,9 +45,9 @@ class Game {
     this.level = LEVEL; this.path = new Path(LEVEL); this.data = layout(LEVEL, this.path);
     this.world = new World(this.scene, this.path); await run(this.world.build(), .1, .75); this.world.makeDoors();
     const at = this.gate = this.world.at(this.world.gateH, 0, 0); this.gateF = this.path.hall(this.world.gateH, newFrame());
-    this.outside = new Outside(this.scene); await run(this.outside.build(at), .75, .95);
+    this.outside = new Outside(this.scene); await run(this.outside.build(at, this.path, this.path.B(LEVEL.gate)), .75, .95);
     this.things = new Things(this.scene, this.path, this.data); this.robot = new Robot(); this.scene.add(this.robot.root); this.sparks = new Sparks(this.scene); this.trail = new Trail(this.scene); motes(this.scene);
-    this.title = new Title(this.scene); this.titleS = -36; this.things.place(this.titleS, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true;
+    this.title = new Title(this.scene); this.stage = new Stage(this.scene, this.path);
     // Rücksetzpunkte: nahe an jedem 16. Schlag, aber nie kurz vor einem Hindernis
     this.points = []; for (let b = 0; b < LEVEL.beats - 8; b += LEVEL.checkpointEvery) { let q = b; while (q > 0 && LEVEL.rows.some(([x]) => x > q - .5 && x < q + 1.9)) q -= .5; this.points.push(q); }
     this.warm(); show(1); await document.fonts?.ready;
@@ -64,15 +72,18 @@ class Game {
   // ── Zustände ────────────────────────────────────────────────────────────────
   screen(n) { this.state = n; body.dataset.screen = n; }
   reset(wait) {
-    Object.assign(this, { t: this.path.t0 - 4.6, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: false, zone: 0 });
-    this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; }); this.title.reset(); this.sparks.clear(); this.trail.reset(); this.sound.step = null;
+    Object.assign(this, { t: this.path.t0 - WAIT, o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: false, zone: 0 });
+    this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; }); this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; this.sparks.clear(); this.trail.reset(); this.sound.step = null;
     $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); this.post.u.dark.value = 0;
   }
   start() { if (this.state !== 'title' || !this.hold) return; this.hold = false; this.sound.unlock(); this.sound.sfx('tap'); body.dataset.screen = 'intro'; }
   toMenu(cold) {
-    if (cold) { this.reset(false); this.t = this.path.t1 + 30; this.title.group.visible = false; }
+    if (cold) { this.reset(false); this.t = this.path.end + 9; this.o = 14; this.title.hit = false; this.placeTitle(); this.title.land(this.o, LAND); }
     this.screen('menu'); this.labels();
   }
+  // Der Schriftzug vom Anfang, jetzt groß über der Straße. Im Querformat links, damit rechts die Knöpfe Platz haben
+  placeTitle() { const tall = this.asp < 1, m = this.title.group.matrix; this.things.place(this.camEnd + 11.6, tall ? 0 : -4.6, tall ? 7.2 : 5.2, m); m.scale(this.v.a.setScalar(tall ? 1 : .92)); this.title.group.matrixWorldNeedsUpdate = true; }
+  get camEnd() { return this.path.total + 52; }
   labels() {
     const s = this.save, n = this.data.nuts.length; $('go-label').textContent = s.done ? 'Nochmal' : 'Spielen'; $('go-info').textContent = s.done ? `${s.best} von ${n} Muttern` : this.level.name;
     for (const b of [$('btn-sound'), $('p-sound')]) { b.textContent = s.sound ? 'Ton an' : 'Ton aus'; b.setAttribute('aria-pressed', s.sound); }
@@ -90,8 +101,8 @@ class Game {
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
     addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
-    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => { this.title.group.visible = true; this.reset(false); body.dataset.screen = 'intro'; }); }); on('p-menu', () => { this.resume(); this.wipe(() => this.toMenu(true)); });
-    on('go', () => { this.sound.sfx('tap'); this.wipe(() => { this.title.group.visible = true; this.reset(false); body.dataset.screen = 'intro'; }); });
+    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => { this.reset(false); body.dataset.screen = 'intro'; }); }); on('p-menu', () => { this.resume(); this.wipe(() => this.toMenu(true)); });
+    on('go', () => { this.sound.sfx('tap'); this.wipe(() => { this.reset(false); body.dataset.screen = 'intro'; }); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.hold(true); } else if ($('pause').hidden) this.sound.hold(false); this.last = performance.now(); });
@@ -117,13 +128,14 @@ class Game {
   }
   step(dt) {
     const P = this.path;
-    if (this.hold) { this.waited += dt; if (this.waited > 7) this.hold = false, body.dataset.screen = 'intro'; else return; }
+    if (this.hold) { this.waited += dt; if (this.waited > 9) this.hold = false, body.dataset.screen = 'intro'; else return; }
     if (this.dead) { this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45) / .3)); if (this.dead > .8) this.respawn(); return; }
     this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); const d = dt * this.slow, t0 = this.t; this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
     if (this.state === 'title' && this.t > -.9) { this.screen('play'); }
-    if (!this.booted && this.t > P.t0 - 1.25) { this.booted = true; this.sound.sfx('boot'); }
-    if (!this.title.hit && s > this.titleS - 1 && this.t < 5) { this.title.smash(P.v0 * .6); this.sound.sfx('title'); this.shake = 1; for (let i = 0; i < 46; i++) this.burstAt(s + 1, (Math.random() - .5) * 6, Math.random() * 5, i % 2 ? [6, 2.2, .5] : [4, 3.6, 3], 13, .6); }
-    this.title.update(d);
+    if (!this.booted && this.t > P.t0 - 1.1) { this.booted = true; this.sound.sfx('boot'); }
+    if (!this.launched && this.t > P.t0) { this.launched = true; this.sound.sfx('start'); this.shake = .55; this.kick = .5; for (let i = 0; i < 40; i++) this.burstAt(s - .4, (Math.random() - .5) * .8, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 9, .6, -7); this.puff(20, 7); }
+    if (!this.title.hit && s > TITLE_S - .9 && this.t < 5) { this.title.smash(P.v0 * .62); this.sound.sfx('title'); this.shake = 1.3; this.kick = 1; this.bullet = calm() ? 0 : .5; for (let i = 0; i < 90; i++) this.burstAt(s + 1, (Math.random() - .5) * 7, Math.random() * 5.5, i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], 13, .8); }
+    if (this.state !== 'outro' && this.state !== 'menu') this.title.update(d);
     // Bewegung
     const tx = (this.lane - 1) * LANE, px = this.x; this.x += (tx - this.x) * (1 - Math.exp(-19 * d)); this.side += ((this.x - px) / Math.max(d, 1e-5) / 16 - this.side) * (1 - Math.exp(-20 * d));
     if (this.y > 0 || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= 0) { this.y = this.vy = this.flip = 0; this.sound.sfx('land'); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } }
@@ -133,10 +145,20 @@ class Game {
     const z = Math.min(7, Math.floor(beat / 32)); if (z > this.zone && beat > 0) { this.zone = z; this.sound.sfx('portal'); this.kick = 1; }
     if (!this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
     if (this.t > P.end && this.state === 'play') this.finish();
-    if (this.state === 'outro') { const o = this.t - P.end, c = $('credit'); if (o > 5 && !c.className) c.className = 'on'; if (o > 10.2 && c.className === 'on') { c.className = 'on off'; } if (o > 10.6) this.toMenu(false); }
+    if (this.state === 'outro' || this.state === 'menu') {
+      this.o += d; const o = this.o, c = $('credit');
+      if (o > 1.2) { if (!this.title.placed) { this.title.placed = true; this.placeTitle(); } const hits = this.title.land(o, LAND); if (hits.length && o < 9) this.thump(hits); }
+      if (this.state === 'outro') { if (o > CREDIT[0] && !c.className) c.className = 'on'; if (o > CREDIT[1] && c.className === 'on') c.className = 'on off'; if (o > CREDIT[2]) this.toMenu(false); }
+      if (this.t > P.end + ROUND) { this.t = P.end + .05; this.trail.reset(); } // im Menü rennt er immer wieder unter der Schrift durch
+    } else this.title.placed = false;
+  }
+  thump(hits) { // Buchstaben schlagen ein: Funken entlang der Kanten
+    const m = this.title.group.matrix.elements, first = hits.some(h => !h.i); if (first) { this.sound.sfx('land2'); this.shake = .6; this.kick = .5; }
+    for (const h of hits) for (let i = 0; i < 12; i++) { const x = h.home[0] + (Math.random() - .5) * h.wide, y = h.home[1] + (Math.random() - .5) * 1.4, q = [0, 1, 2].map(k => m[12 + k] + m[k] * x + m[4 + k] * y + m[8 + k] * .3); this.sparks.add(q, [0, 1, 2].map(() => (Math.random() - .5) * 13), i % 2 ? [8, 2.8, .6] : [6, 5, 3.6], .05 + Math.random() * .06, .5 + Math.random() * .5, .03, [0, -16, 0]); }
   }
   // Tempo der Level-Uhr. Beim allerersten Hindernis jeder Art wartet das Spiel, bis man richtig gewischt hat
-  want() {
+  want(dt) {
+    if (this.bullet > 0) { this.bullet -= dt; return .17; }
     const h = $('hint'); let need = null;
     if (this.state === 'play' && !this.save.done) for (const o of this.rowsAhead ??= this.data.rows) {
       const t = this.path.B2T(o.beat) - this.t; if (t < 0 || t > .62) continue; const c = o.code[this.lane];
@@ -165,11 +187,11 @@ class Game {
     const b = this.t / BEAT; this.lane = this.data.rows.find(r => r.beat > b)?.line ?? 1; this.x = (this.lane - 1) * LANE; for (const o of this.data.obstacles) if (o.beat > b) o.gone = false; this.zone = Math.min(7, Math.floor(b / 32)); if (b < this.level.gate - 17) this.doorsDone = false; this.lookP = null;
   }
   finish() {
-    this.screen('outro'); const s = this.save, n = this.data.nuts.length; s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
+    this.screen('outro'); this.o = 0; const s = this.save, n = this.data.nuts.length; s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
   }
 
   // ── Zeichnen ────────────────────────────────────────────────────────────────
-  burstAt(s, x, y, col, speed, life) { const { p, t, u, r } = this.path.at(s, this.f3), a = Math.random() * 6.283, b = Math.random() * speed, c = (Math.random() * .9 + .1) * speed, v = this.path.level ? 20 * (this.dead ? 0 : 1) : 0; this.sparks.add([0, 1, 2].map(i => p[i] + r[i] * x + u[i] * (y + .1)), [0, 1, 2].map(i => r[i] * Math.cos(a) * b + u[i] * c + t[i] * (Math.sin(a) * b + v)), col, .05 + Math.random() * .09, life * (.5 + Math.random() * .7), .028, u.map(q => q * -26)); }
+  burstAt(s, x, y, col, speed, life, fwd = 20) { const { p, t, u, r } = this.path.at(s, this.f3), a = Math.random() * 6.283, b = Math.random() * speed, c = (Math.random() * .9 + .1) * speed, v = this.dead ? 0 : fwd; this.sparks.add([0, 1, 2].map(i => p[i] + r[i] * x + u[i] * (y + .1)), [0, 1, 2].map(i => r[i] * Math.cos(a) * b + u[i] * c + t[i] * (Math.sin(a) * b + v)), col, .05 + Math.random() * .09, life * (.5 + Math.random() * .7), .028, u.map(q => q * -26)); }
   puff(n, sp) { if (this.s === undefined) return; for (let i = 0; i < n; i++) { const { p, t, u, r } = this.path.at(this.s, this.f3), a = Math.random() * 6.283; this.sparks.add([0, 1, 2].map(k => p[k] + r[k] * (this.x + Math.cos(a) * .3) + u[k] * .12), [0, 1, 2].map(k => r[k] * Math.cos(a) * sp + u[k] * (1 + Math.random() * 2.5) + t[k] * (14 + Math.sin(a) * sp)), [1.4, 1.1, .8], .16, .34, .012, u.map(q => q * -6), .55); } }
   flare = (p, up) => { for (let i = 0; i < (up ? 5 : 16); i++) { const a = Math.random() * 6.283, v = up ? 5 : 15, u = up || 0; this.sparks.add(p, [Math.cos(a) * v * Math.random(), 3 + u * 2 + Math.random() * v, Math.sin(a) * v * Math.random()], [8, 2.8, .5], .07 + Math.random() * .1, .5 + Math.random() * .6, .035, [0, -24, 0]); } };
 
@@ -177,10 +199,11 @@ class Game {
     const P = this.path, W = this.world, t = this.t, beat = t / BEAT, s = this.s = P.S(t), h = P.hOf(s), still = calm(), end = t - P.end, menu = this.state === 'menu';
     U.uTime.value = this.time; U.uBeat.value = ((beat % 64) + 64) % 64; U.uHeroS.value = s;
     // Roboter
-    const run = clamp(t < 0 ? (t - P.t0) / 1.1 : (P.t1 - t) / .7), R = this.robot, wave = smooth((t - P.t1 - .25) / .4), on = clamp((t - (P.t0 - 1.3)) / .25);
+    const run = clamp(t < 0 ? (t - P.t0) / .7 : 1), R = this.robot, tau = t - P.t0 + WAIT, on = clamp((tau - 1.4) / .2);
+    if (t < 5) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); // in die Knie vor dem Start
     this.things.place(s, this.x, 0, R.root.matrix); if (this.dead) { const d = this.dead, a = this.v.a; R.root.matrix.multiply(this.tmp ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(0, d * 9 - d * d * 13, d * 7)); R.root.matrix.multiply(new THREE.Matrix4().makeRotationX(d * 7)); void a; }
     if (menu || end > 0) this.x *= Math.exp(-3 * dt); R.root.matrixWorldNeedsUpdate = true;
-    R.update(dt * Math.max(.15, this.slow), { run, y: this.y, vy: this.vy, rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, wave, happy: end > 0, on, shadow: this.dead ? 0 : 1 });
+    R.update(dt * Math.max(.15, this.slow), { run, y: this.y, vy: this.vy, rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead ? 0 : 1 });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9));
     this.rig(dt, s, beat, F, hero, still);
     // Tore des Werks
@@ -188,20 +211,28 @@ class Game {
     // Lichtstimmung: Halle, Übergang, draußen
     const g = this.gateF, cam = this.cam.position, away = dot([cam.x - g.p[0], cam.y - g.p[1], cam.z - g.p[2]], g.t), outer = clamp((away + 4) / 46), camH = this.camH ?? h, z = W.zoneAt(h), zf = this.level.zones;
     const near = z < 7 ? clamp((h - W.hz[z + 1] + 16) / 16) * .5 : 0, back = z ? .5 + clamp((h - W.hz[z]) / 18) * .5 : 1, hf = P.hall(Math.min(h, W.gateH), this.f2), rot = Math.atan2(hf.t[0], -hf.t[2]);
-    if (outer > 0 && beat > 220) setLook('tor', 'draussen', outer, rot, this.outside.sunW); else if (back < 1) setLook(zf[z - 1], zf[z], back, rot); else if (near) setLook(zf[z], zf[z + 1], near, rot); else setLook(zf[z], zf[z], 0, rot);
-    const showOut = beat > this.level.gate - 17, far = away > 60; this.outside.show(showOut, away); W.update(h, this.time, beat, camH, !far, this.flare); if (far) for (const c of W.chunks) if (c.s0 === undefined && c.b > W.gateH - 125) c.mesh.visible = true; this.things.update(s, this.time, beat, t < P.end + 1);
-    this.title.group.visible = t < 9;
+    if (t < 2 && tau < WAIT + 1.4) setLook('nacht', 'montage', clamp((tau - WAIT + .1) / 1.4), rot); else if (outer > 0 && beat > 220) setLook('tor', 'draussen', outer, rot, this.outside.sunW); else if (back < 1) setLook(zf[z - 1], zf[z], back, rot); else if (near) setLook(zf[z], zf[z + 1], near, rot); else setLook(zf[z], zf[z], 0, rot);
+    this.outside.show(beat > this.level.gate - 17, away); W.update(h, this.time, beat, camH, away < 24, this.flare); this.things.update(s, this.time, beat, t < P.end + 1); this.stage.update(dt * this.slow, s);
+    this.title.group.visible = t < 9 || (end > 0 && this.o > 1.2); if (end > 0) this.title.hot = .62 + .22 * Math.exp(-3 * ((this.o / BEAT) % 2));
     // Spur, Funken, Uniformen relativ zur Kamera
-    const spd = clamp((P.S(t + .01) - P.S(t - .01)) / .02 / 46), pow = run * (this.dead ? 0 : 1) * spd; if (t > P.t0) this.trail.update([0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + (this.rollT > 0 ? .5 : .95)) - F.t[i] * .45), F.r, this.rollT > 0 ? .34 : .17, pow * .95, .55);
+    const spd = clamp((P.S(t + .01) - P.S(t - .01)) / .02 / 46), pow = run * (this.dead ? 0 : 1) * spd; if (t > P.t0) this.trail.update([0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + (this.rollT > 0 ? .5 : .95)) - F.t[i] * .45), F.r, (this.rollT > 0 ? .34 : .17) + clamp(end / 6) * .55, pow * (.95 + clamp(end / 4) * .25), .55 + clamp(end / 4) * 1.9); // draußen wird die Spur lang, damit man ihn weit weg noch sieht
     M.trail.uniforms.uTrail.value.set(4.2, 1.5, .35); if (this.rollT > 0 && !this.dead && Math.random() < .7) this.burstAt(s, this.x, .05, [6, 2.6, .6], 5, .25);
     this.sparks.update(dt * Math.max(.05, this.slow)); U.uHero.value.set(hero[0] - cam.x, hero[1] - cam.y, hero[2] - cam.z); A3(U.uVel.value, F.t).multiplyScalar(this.dead ? 0 : spd * 46 * this.slow);
     // Nachbearbeitung
     const u = this.post.u, v = this.v.a.set(...P.at(s + 34, this.f3).p).project(this.cam); u.mid.value.lerp(this.v.b.set(v.z < 1 ? clamp(v.x * .5 + .5, .2, .8) : .5, v.z < 1 ? clamp(v.y * .5 + .5, .25, .8) : .5, 0), .12);
-    this.kick = (this.kick ?? 0) * Math.exp(-3.2 * dt); if (!this.dead) this.glitch *= Math.exp(-9 * dt); u.speed.value = still ? 0 : (pow * (end > 0 ? 0 : 1) * (.55 + .45 * smooth((spd - .6) / .4)) + this.kick * .7) * this.slow; u.flash.value = still ? 0 : this.kick * .1; u.glitch.value = still ? 0 : this.glitch; u.dark.value = still ? this.glitch : 0; u.t.value = this.time % 100; u.tint.value.copy(tint); u.bloom.value = .5; this.r.setClearColor(this.back_ ??= new THREE.Color()); this.back_.setRGB(...U.uFogB.value.toArray()); this.r.setClearColor(this.back_, 1);
+    this.kick = (this.kick ?? 0) * Math.exp(-3.2 * dt); if (!this.dead) this.glitch *= Math.exp(-9 * dt); u.speed.value = still ? 0 : (pow * (1 - smooth(end / 1.6)) * (.55 + .45 * smooth((spd - .6) / .4)) + this.kick * .7) * this.slow; u.flash.value = still ? 0 : this.kick * .1; u.glitch.value = still ? 0 : this.glitch; u.dark.value = still ? this.glitch : 0; u.t.value = this.time % 100; u.tint.value.copy(tint); u.bloom.value = .5; this.r.setClearColor(this.back_ ??= new THREE.Color()); this.back_.setRGB(...U.uFogB.value.toArray()); this.r.setClearColor(this.back_, 1);
     if (this.wiping) { const w = this.wiping; w.a += dt / .55; if (w.a >= 1 && w.fn) { w.fn(); w.fn = null; } u.wipe.value = w.a < 1 ? smooth(w.a) : Math.max(1e-4, smooth(2.25 - w.a)); if (w.a >= 2.25) { this.wiping = null; u.wipe.value = 0; } }
     // Ton und Anzeige
-    if (menu || end > 8) this.sound.menu(dt); else if (!this.dead && !this.hold) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
+    if (menu || this.o > 9.5) this.sound.menu(dt); else if (!this.dead && !this.hold) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
     this.r.info.reset(); this.post.render(this.scene, this.cam);
+  }
+
+  // Dunkle Halle: Schrift flackert an, dann springen die Lampen Feld für Feld vor dem Roboter an
+  opening(dt, tau, s) {
+    this.lit += dt; const l = this.lit, x = tau - WAIT + .15, front = -80 + 130 * x + 60 * x * x, all = front > 420; U.uWake.value.set(x < 0 ? 1e8 : all ? -1e9 : -(front - this.path.sMin), .012);
+    this.title.hot = calm() ? 1 : l < .9 ? (Math.sin(l * 71) + Math.sin(l * 43) > .2 ? smooth(l / .7) * 1.4 : .12) : 1.15 + .08 * Math.sin(l * 2.1) + (x > 0 ? -.45 * smooth(x) : 0);
+    if (x > 0) for (const n = Math.min(17, Math.floor((front + 80) / 16)); this.bays < n; this.bays++) { this.sound.sfx('licht', 1 - this.bays * .045); }
+    if (x < .3 && Math.random() < dt * 5) { const a = (Math.random() - .5) * 13, z = this.path.at(TITLE_S - 3 - Math.random() * 6, this.f3).p; for (let i = 0; i < 9; i++) this.sparks.add([z[0] + a, 15, z[2]], [(Math.random() - .5) * 5, -Math.random() * 5, (Math.random() - .5) * 5], [7, 3, .8], .04 + Math.random() * .05, 1 + Math.random() * .8, .035, [0, -15, 0]); }
   }
 
   // ── Kamera ──────────────────────────────────────────────────────────────────
@@ -214,11 +245,17 @@ class Game {
     // Vom Seitenblick: "oben" zwischen Kamera- und Roboterplatz mitteln, damit nichts kippt
     if (focus > 0) V.u.lerp(V.c.set(F.u[0], F.u[1], F.u[2]), focus * .5).normalize(); if (up) V.u.lerp(V.c.set(0, 1, 0), up).normalize();
     let fov = clamp(2 * Math.atan(Math.tan(.405) / this.asp) * 57.3, 57, 86) + wide * (tall ? .62 : 1) + (still ? 0 : (this.kick || 0) * 9);
-    // Schluss: weg vom Roboter, aus dem Tor hinaus und hoch über die Klippe
-    const o = this.t - (P.end - 1.2); if (o > 0) {
-      const w = smooth(o / 3.2), T = this.menuT = o, tallK = tall ? 1 : .82, pts = [[0, [2, 5, 96], [0, 2, 60]], [3.2, [4, 7, 142], [0, 3, 90]], [6.5, [34, 30, 205], [0, 14, 20]], [11, [74, 74, 330 * tallK], [-4, 34, -70]], [17, [56, 96, 470 * tallK], [-6, tall ? 62 : 48, -120]]], at = j => { const n = clamp(T, 0, 17); let i = 1; while (i < pts.length - 1 && n > pts[i][0]) i++; const p0 = pts[Math.max(0, i - 2)], p1 = pts[i - 1], p2 = pts[i], p3 = pts[Math.min(pts.length - 1, i + 1)], u = clamp((n - p1[0]) / (p2[0] - p1[0])), h = p2[0] - p1[0]; return [0, 1, 2].map(q => { const m1 = p0 === p1 ? 0 : (p2[j][q] - p0[j][q]) / (p2[0] - p0[0]) * h, m2 = p3 === p2 ? 0 : (p3[j][q] - p1[j][q]) / (p3[0] - p1[0]) * h, a = p1[j][q], b = p2[j][q]; return (2 * u ** 3 - 3 * u * u + 1) * a + (u ** 3 - 2 * u * u + u) * m1 + (3 * u * u - 2 * u ** 3) * b + (u ** 3 - u * u) * m2; }); };
-      const a = at(1), b = at(2), idle = smooth((T - 12) / 6), sw = still ? 0 : idle; a[0] += Math.sin((T - 12) * .07) * 74 * sw; a[1] += Math.sin((T - 12) * .11) * 9 * sw;
-      const put = (v, q) => v.set(q[0], q[1], -q[2]).applyMatrix4(this.gate); put(V.a, a); put(V.b, b); const wl = smooth((o - 1.5) / 5.5); V.b.lerp(V.c.set(hero[0], hero[1] + .4, hero[2]), 1 - wl); V.p.lerp(V.a, w); V.l.lerp(V.b, w); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (clamp(2 * Math.atan(Math.tan(.36) / this.asp) * 57.3, 44, 78) - fov) * w; this.camH = Math.max(this.camH, this.world.gateH);
+    // Schluss: hinaus auf die Straße, die Kamera bleibt stehen und der Roboter rennt davon
+    const base = clamp(2 * Math.atan(Math.tan(.405) / this.asp) * 57.3, 57, 82);
+    if (this.t > P.end || this.state === 'menu') {
+      const o = this.o, T = 1.34, w = smooth(o / 1.6), go = P.total - 9.4 + 46 * T * (1 - Math.exp(-o / T)), idle = still ? 0 : smooth((o - 5) / 6), g = P.at(go, C), a = Math.sin(o * .23) * .55 * idle, up = 3.6 + 2.6 * smooth(o / 4.5) + Math.sin(o * .31) * .25 * idle;
+      for (let i = 0; i < 3; i++) V.a.setComponent(i, g.p[i] + g.r[i] * a + g.u[i] * up); const e = P.at(this.camEnd + 40, this.f3); for (let i = 0; i < 3; i++) V.b.setComponent(i, e.p[i] + e.r[i] * a * .4 + e.u[i] * (tall ? 2 : 6.5));
+      V.b.lerp(V.l, 1 - smooth((o - .3) / 2.6)); V.p.lerp(V.a, w); V.l.copy(V.b); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base - fov) * w; this.camH = Math.max(P.hOf(go), this.world.gateH);
+    }
+    // Anfang: durch das O zum Roboter, um ihn herum und hinterher
+    const tau = this.t - P.t0 + WAIT; if (tau < 3.7) {
+      const w = 1 - smooth((tau - 2.7) / 1), q = P.at(TITLE_S, C), at = j => { const [x, y, z] = spline(INTRO, tau, j); return [0, 1, 2].map(i => q.p[i] + q.r[i] * x + q.u[i] * y + q.t[i] * (z - TITLE_S)); }, near = 1 - smooth(tau / .5), a = still ? 0 : this.time;
+      A3(V.a, at(1)); A3(V.b, at(2)); if (!tall) V.a.lerp(V.b, near * .22); V.a.x += Math.sin(a * .5) * .55 * near; V.a.y += Math.sin(a * .37) * .2 * near; V.p.lerp(V.a, w); V.l.lerp(V.b, w); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base + spline(INTRO, tau, 3) * (tall ? .7 : 1) - fov) * w; this.camH = P.hOf(S0);
     }
     this.shake *= Math.exp(-5.5 * dt); const q = still ? 0 : this.shake * .22; if (q > .001) { V.p.x += Math.sin(this.time * 91) * q; V.p.y += Math.sin(this.time * 77 + 1) * q; V.l.x += Math.sin(this.time * 83 + 2) * q; }
     this.cam.position.copy(V.p); this.cam.up.copy(V.u); this.cam.lookAt(V.l); if (roll || this.side) this.cam.rotateZ((roll * .0175) - this.side * .035 * k); this.cam.fov = fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();

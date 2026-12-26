@@ -11,7 +11,7 @@ export const U = {
   uKey: { value: V3(.3, .8, .5) }, uKeyC: C(), uEnvC: C(), uEnvR: { value: new THREE.Vector2(1, 0) }, uAccent: C(),
   uHero: { value: V3() }, uHeroC: C(), uHeroS: { value: 0 }, uSun: { value: V3(0, .2, -1) }, uSunC: C(), uRim: C(),
   uCeil: C(), uWall: C(), uBox: { value: new THREE.Vector4(20, -10, 24, 16) }, uTex: { value: null }, uEnv: { value: null }, uNoise: { value: null },
-  uVel: { value: V3() }, uFwd: { value: V3(0, 0, -1) }
+  uVel: { value: V3() }, uWake: { value: new THREE.Vector2(-1e9, 0) }, uFan: { value: new THREE.Vector4(0, 7, 14, 0) }
 };
 
 const COMMON = /* glsl */`
@@ -22,6 +22,10 @@ vec3 fog(vec3 c, vec3 p) {
   fc += uSunC * pow(max(dot(p / d, uSun), 0.), 6.);
   return mix(c, fc, f);
 }`;
+// Anfang: Die Lampen der ersten Halle springen Feld für Feld an. uWake.x ist die Front (Welt-z), davor ist es noch dunkel
+const WAKE = /* glsl */`
+uniform vec2 uWake;
+float wake(float z) { float q = floor(z / 16.) * 16. - uWake.x; return q < 0. ? uWake.y : 1. + 1.5 * exp(-q * .055); }`;
 
 const WERK_V = /* glsl */`
 attribute vec4 tone, surf, lit;
@@ -43,17 +47,24 @@ void main() {
 const WERK_F = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray uTex; uniform sampler2D uEnv; uniform vec2 uEnvR;
-varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTone, vSurf, vLit;
+varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTone, vSurf, vLit; uniform float uHot;
 ${COMMON}
+${WAKE}
 void main() {
   vec3 N = normalize(vN), V = normalize(-vP);
   float layer = floor(vSurf.g * 15. + .5);
   vec4 d = texture(uTex, vec3(vUv, layer));
   vec3 q1 = dFdx(vP), q2 = dFdy(vP); vec2 s1 = dFdx(vUv), s2 = dFdy(vUv);
   vec3 T = q1 * s2.y - q2 * s1.y, B = q2 * s1.x - q1 * s2.x; float il = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12);
-  N = normalize(N + (T * (d.b - .5) + B * (d.a - .5)) * il * 1.7);
+  if (layer > .5) N = normalize(N + (T * (d.b - .5) + B * (d.a - .5)) * il * 1.7);
   vec3 alb = vTone.rgb * vTone.rgb * (d.r * 1.6);
-  vec3 L = vLit.rgb * vLit.rgb * 5.;
+  vec3 L = vLit.rgb * vLit.rgb * 5.; float on = 1.;
+#ifndef FREI
+  on = wake(vP.z + cameraPosition.z); L *= on;
+#endif
+#ifdef TITEL
+  L *= uHot;
+#endif
   vec3 amb = mix(uGround, uSky, N.y * .5 + .5) * vLit.a;
   vec3 dif = L + amb + uKeyC * max(dot(N, uKey), 0.) * vLit.a;
   vec3 hd = uHero - vP; float h2 = dot(hd, hd);
@@ -64,10 +75,13 @@ void main() {
   vec2 ou = R.y >= 0. ? R.xz : (1. - abs(R.zx)) * vec2(R.x >= 0. ? 1. : -1., R.z >= 0. ? 1. : -1.);
   float env = texture2D(uEnv, ou * .5 + .5, (1. - gloss) * 5.).r;
   float F = mix(.06, .5, gloss * gloss) + .6 * pow(1. - nv, 5.) * gloss;
-  vec3 col = alb * dif * (1. - F * .5) + (uEnvC * env * 3.2 * (vLit.a * .75 + .25) + L * .12) * F * mix(vec3(1.), alb * 2.2 + .15, .55);
+  vec3 col = alb * dif * (1. - F * .5) + (uEnvC * env * 3.2 * min(on, 1.4) * (vLit.a * .75 + .25) + L * .12) * F * mix(vec3(1.), alb * 2.2 + .15, .55);
   col += uRim * pow(1. - nv, 3.) * (.25 + gloss) * vLit.a;
   float pulse = exp(-3.2 * fract(uBeat - vSurf.a)), e = vTone.a * mix(1., .18 + 1.9 * pulse, vSurf.b);
-  col += alb * e * e * 5.2;
+#ifdef TITEL
+  e *= uHot;
+#endif
+  col += alb * e * e * 5.2 * on;
   gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
 
@@ -82,9 +96,10 @@ void main() {
 // Die Fahrbahn spiegelt die Lampen der Halle wirklich mit: der gespiegelte Blick wird mit Decke und Wänden geschnitten
 const ROAD_F = /* glsl */`
 precision highp float; precision highp sampler2DArray;
-uniform sampler2DArray uTex; uniform vec3 uCeil, uWall; uniform vec4 uBox;
+uniform sampler2DArray uTex; uniform vec3 uCeil, uWall; uniform vec4 uBox, uFan;
 varying vec3 vP, vN, vHp, vHn, vHv; varying vec2 vUv; varying vec4 vTone;
 ${COMMON}
+${WAKE}
 float band(float x, float a, float b, float s) { return smoothstep(a - s, a + s, x) * smoothstep(b + s, b - s, x); }
 void main() {
   vec3 N = normalize(vN), V = normalize(-vP); float x = vUv.x, s = vUv.y, ax = abs(x), dist = length(vP);
@@ -102,14 +117,16 @@ void main() {
     if (r.y > 0.) refl += uCeil * band(z, uBox.w * .3, uBox.w * .7, blur) * (band(abs(p.x), 0., 1.6, blur) + band(abs(p.x), uBox.x * .45, uBox.x * .6, blur));
     else refl += uGround * .6;
   } else { vec3 p = vHp + r * tx; float z = fract(p.z / uBox.w + .25) * uBox.w; refl += uWall * band(z, uBox.w * .36, uBox.w * .64, blur) * smoothstep(uBox.y, uBox.y * .3, p.y); }
+  float on = wake(vP.z + cameraPosition.z); refl *= on;
+  if (uFan.w > 0. && r.z < 0.) { float k = (uFan.x - vHp.z) / r.z; vec2 p = vHp.xy + r.xy * k - vec2(0., uFan.y); float l = length(p); refl += vec3(2.3, 1.0, .36) * uFan.w * smoothstep(uFan.z + 3., 2., l) * (.55 + .45 * sin(atan(p.y, p.x) * 9. - uTime * 4.95)) * step(0., k); }
   float F = .1 + .9 * pow(1. - nv, 4.);
-  col += refl * F * (.35 + d.g) * top;
+  col += refl * F * (.35 + d.g) * top + uSunC * (pow(max(dot(reflect(-V, normalize(N + vec3(d.b - .5, 0., d.a - .5) * .12)), uSun), 0.), 90.) * 1.1) * top;
   // Leuchtlinien: Kanten, Spurteiler, Pfeile, dazu eine Welle, die im Takt vorausläuft
   float w = .025 + dist * .0009, wave = exp(-7. * fract(uBeat * .5 - (s - uHeroS) / 88.));
   float edge = band(ax, 3.3, 3.42, w), lane = band(ax, 1.15 - .02, 1.15 + .02, w) * step(.32, fract(s / 4.));
   float zz = fract((s - abs(x) * .8) / 24.) * 24., arrow = band(zz, 0.2, .75, .06 + dist * .003) * step(ax, .62) + band(zz, 1.4, 1.95, .06 + dist * .003) * step(ax, .62);
   float tint = edge * (.75 + 2.2 * wave) + lane * (.4 + .6 * wave) + arrow * (.05 + .45 * wave);
-  col += uAccent * tint * top / (1. + dist * .012);
+  col += uAccent * tint * top * min(on, 2.) / (1. + dist * .012);
   gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
 
@@ -129,7 +146,22 @@ void main() {
 }`;
 const GLOW_F = /* glsl */`
 precision highp float; varying vec4 vC; varying vec3 vP; uniform float uFogD;
-void main() { float d = length(vP); gl_FragColor = vec4(vC.rgb * vC.a * vC.a * 2.4 * smoothstep(1., 9., d) * exp(-pow(d * uFogD, 1.5)), 1.); }`;
+${WAKE}
+void main() { float d = length(vP), on = 1.;
+#ifndef FREI
+  on = wake(vP.z + cameraPosition.z);
+#endif
+  gl_FragColor = vec4(vC.rgb * vC.a * vC.a * 2.4 * on * smoothstep(1., 9., d) * exp(-pow(d * uFogD, 1.5)), 1.); }`;
+
+// Schriftzug, der sich in der dunklen Bahn spiegelt: gleiche Buchstaben, nach unten geklappt, nur dort sichtbar, wo wirklich Bahn ist
+const MIRROR_V = `attribute vec4 tone; varying vec3 vP, vW; varying vec4 vTone; void main() { vec4 w = modelMatrix * vec4(position, 1.); w.y = -w.y; vW = w.xyz; vP = w.xyz - cameraPosition; vTone = tone; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const MIRROR_F = /* glsl */`
+precision highp float; varying vec3 vP, vW; varying vec4 vTone; uniform float uHot; uniform sampler2D uNoise;
+void main() {
+  float k = -cameraPosition.y / vP.y; vec2 h = cameraPosition.xz + vP.xz * k; if (k < 0. || k > 1. || abs(h.x) > 3.3) discard;
+  float n = texture2D(uNoise, h * vec2(.16, .05)).r, e = .12 + vTone.a;
+  gl_FragColor = vec4(vTone.rgb * vTone.rgb * e * e * uHot * uHot * 1.5 * (.35 + n) * exp(vW.y * .2), 1.);
+}`;
 
 const LAVA_V = `varying vec3 vP; varying vec2 vUv; void main() { vUv = uv; vP = position - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const LAVA_F = /* glsl */`
@@ -149,12 +181,13 @@ const SKY_F = /* glsl */`
 precision highp float; uniform sampler2D uNoise; uniform float uTime; uniform vec3 uSun; varying vec3 vD;
 void main() {
   vec3 d = normalize(vD); float y = max(d.y, 0.), s = max(dot(d, uSun), 0.);
-  vec3 c = mix(vec3(1.25, .62, .34), vec3(.62, .5, .56), smoothstep(0., .16, y)); c = mix(c, vec3(.13, .27, .47), smoothstep(.1, .62, y));
-  c = mix(c, vec3(.52, .56, .68), (1. - smoothstep(-.4, .7, dot(d.xz, uSun.xz))) * (1. - smoothstep(0., .4, y)) * .65);
-  c += vec3(1.5, .62, .2) * pow(s, 5.) * .55 + vec3(3., 1.7, .8) * pow(s, 90.) + vec3(26., 17., 9.) * smoothstep(.9994, .9998, s);
+  vec3 c = mix(vec3(1.25, .40, .13), vec3(.62, .17, .20), smoothstep(0., .13, y)); c = mix(c, vec3(.20, .085, .24), smoothstep(.08, .32, y)); c = mix(c, vec3(.035, .045, .14), smoothstep(.26, .75, y));
+  c = mix(c, vec3(.20, .13, .30), (1. - smoothstep(-.5, .75, dot(d.xz, uSun.xz))) * (1. - smoothstep(0., .4, y)) * .8);
+  // Die Sonne steht groß und tief, unten schon im Dunst
+  c += vec3(1.3, .42, .10) * pow(s, 9.) * .7 + vec3(1.6, .66, .2) * pow(s, 160.) + vec3(5.2, 2.3, .75) * smoothstep(.99835, .99865, s) * smoothstep(-.02, .10, d.y);
   vec2 p = d.xz / (d.y + .13) * .06; float t = uTime * .0012;
   float n = texture2D(uNoise, p + t).r * .65 + texture2D(uNoise, p * 2.7 - t * 1.7).g * .35, k = smoothstep(.5, .78, n) * smoothstep(.02, .2, d.y);
-  c = mix(c, vec3(1.15, .78, .62) + vec3(1.7, .8, .3) * pow(s, 3.), k * .7);
+  c = mix(c, vec3(.62, .24, .26) + vec3(1.5, .5, .14) * pow(s, 3.), k * .7);
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -166,7 +199,7 @@ void main() {
   vec2 p = vUv; float t = uTime * .002;
   float n = texture2D(uNoise, p * 1.3 + t).r * .6 + texture2D(uNoise, p * 3.7 - t * 1.4).g * .3 + texture2D(uNoise, p * 9. + t).b * .1;
   float a = smoothstep(.38, .62, n) * .92, l = texture2D(uNoise, p * 1.3 + t + uSun.xz * .02).r;
-  vec3 c = mix(vec3(.5, .47, .6), vec3(1.5, 1.02, .78), smoothstep(-.06, .08, n - l + .02));
+  vec3 c = mix(vec3(.15, .10, .24), vec3(1.15, .46, .26), smoothstep(-.06, .08, n - l + .02));
   gl_FragColor = vec4(fog(c, vP), a);
 }`;
 const SMOKE_V = /* glsl */`
@@ -195,7 +228,7 @@ void main() {
   vec4 p = mix(a, b, position.y + .5); p.xy += vec2(-d.y, d.x) * position.x * ip.w + d * position.y * ip.w;
   vUv = uv; vC = ic; gl_Position = projectionMatrix * p;
 }`;
-const SPARK_F = `precision highp float; varying vec2 vUv; varying vec4 vC; void main() { vec2 c = abs(vUv * 2. - 1.); float a = (1. - c.x * c.x) * (1. - c.y * c.y * c.y); gl_FragColor = vec4(vC.rgb * vC.a * a * a, 1.); }`;
+const SPARK_F = `precision highp float; varying vec2 vUv; varying vec4 vC; void main() { vec2 c = min(abs(vUv * 2. - 1.), 1.); float a = (1. - c.x * c.x) * (1. - c.y * c.y * c.y); gl_FragColor = vec4(vC.rgb * vC.a * a * a, 1.); }`;
 // Schwebeteilchen, die um die Kamera herum endlos wiederkehren
 const MOTE_V = /* glsl */`
 attribute vec4 seed; varying vec2 vUv; varying float vA; uniform vec3 uVel, uMoteDir; uniform float uTime, uSize;
@@ -206,10 +239,10 @@ void main() {
   vec4 p = mix(a, b, position.y + .5); p.xy += vec2(-d.y, d.x) * position.x * r + d * position.y * r;
   vA = smoothstep(28., 12., length(o)) * smoothstep(1.5, 5., length(o)) * (.4 + .6 * sin(uTime * 3. * seed.w + seed.x * 40.)); vUv = uv; gl_Position = projectionMatrix * p;
 }`;
-const MOTE_F = `precision highp float; varying vec2 vUv; varying float vA; uniform vec3 uMoteC; void main() { vec2 c = abs(vUv * 2. - 1.); float a = (1. - c.x * c.x) * (1. - c.y * c.y); gl_FragColor = vec4(uMoteC * a * max(vA, 0.), 1.); }`;
+const MOTE_F = `precision highp float; varying vec2 vUv; varying float vA; uniform vec3 uMoteC; void main() { vec2 c = min(abs(vUv * 2. - 1.), 1.); float a = (1. - c.x * c.x) * (1. - c.y * c.y); gl_FragColor = vec4(uMoteC * a * max(vA, 0.), 1.); }`;
 // Lichtspur hinter dem Roboter
 const TRAIL_V = `attribute float a; varying float vA; varying float vX; varying vec3 vP; void main() { vA = a; vX = uv.x; vP = position - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
-const TRAIL_F = `precision highp float; varying float vA; varying float vX; varying vec3 vP; uniform vec3 uTrail; void main() { float x = abs(vX * 2. - 1.), k = (1. - x * x); gl_FragColor = vec4(uTrail * vA * (k * .22 + pow(k, 10.) * .7) * smoothstep(1., 6., length(vP)), 1.); }`;
+const TRAIL_F = `precision highp float; varying float vA; varying float vX; varying vec3 vP; uniform vec3 uTrail; void main() { float x = min(abs(vX * 2. - 1.), 1.), k = (1. - x * x); gl_FragColor = vec4(uTrail * vA * (k * .22 + pow(k, 10.) * .7) * smoothstep(1., 6., length(vP)), 1.); }`;
 
 const mat = (vertexShader, fragmentShader, extra = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...extra });
 const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
@@ -218,6 +251,8 @@ export const M = {
   sky: mat(SKY_V, SKY_F, { side: THREE.BackSide, depthWrite: false }), cloud: mat(CLOUD_V, CLOUD_F, { transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   smoke: mat(SMOKE_V, SMOKE_F, { transparent: true, depthWrite: false }), spark: mat(SPARK_V, SPARK_F, ADD),
   mote: mat(MOTE_V, MOTE_F, ADD, { uMoteC: { value: V3(1, 1, 1) }, uMoteDir: { value: V3(0, .3, 0) }, uSize: { value: 1 } }),
+  frei: mat(WERK_V, '#define FREI\n' + WERK_F), glowFrei: mat(GLOW_V, '#define FREI\n' + GLOW_F, ADD),
+  titel: mat(WERK_V, '#define FREI\n#define TITEL\n' + WERK_F, {}, { uHot: { value: 1 } }), mirror: mat(MIRROR_V, MIRROR_F, { ...ADD, transparent: false, side: THREE.BackSide }, { uHot: { value: 1 } }),
   trail: mat(TRAIL_V, TRAIL_F, ADD, { uTrail: { value: V3(1, 1, 1) } })
 };
 

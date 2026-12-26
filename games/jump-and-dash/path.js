@@ -37,7 +37,7 @@ export class Path {
     this.dt = 1 / 240; this.S_ = [0];
     for (let t = 0; t < this.end; t += this.dt) this.S_.push(this.S_.at(-1) + curve(level.speed, (t + this.dt / 2) / BEAT) * this.dt);
     this.total = this.S(this.end);
-    this.sMin = -level.runUp - 220; this.sMax = this.total + level.runOut + 120;
+    this.sMin = -level.runUp - 44; this.sMax = this.total + level.runOut + 120;
     this.n = Math.ceil((this.sMax - this.sMin) / DS) + 1;
     this.build();
   }

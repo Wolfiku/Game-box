@@ -49,7 +49,7 @@ export class Sound {
   }
   menu(dt) { this.clock += dt * 128 / 60 * .75; if (!this.ctx || this.ctx.state !== 'running') return; this.lp.frequency.setTargetAtTime(9000, this.ctx.currentTime, .3); const n = Math.floor(this.clock * 2); if (n === this.mstep) return; this.mstep = n; const at = this.ctx.currentTime + .03, [root, ch] = LIGHT[(n >> 4) % 4]; if (n % 16 === 0) { this.pad(at, root + 12, ch, 5.6, .7); } if ([0, 3, 6, 8, 11, 13].includes(n % 16)) this.pluck(at, ch[(n * 5) % 3] + 12 * ((n % 5) % 2), .1, .9); }
   tick(n, at) {
-    if (n < 0) { if (n === -48 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
+    if (n < 0) { if (n === -46 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n === -36) this.noise(at, 1, .16, 'bandpass', 220, 1.1, this.drums, 4200); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
     const bar = n >> 4, q = n & 15, z = Math.min(7, n >> 7), m = MIX[z], pos = (n >> 5) & 3, zoneStep = n & 127, chords = z === 5 || z === 7 ? LIGHT : DARK, [root, ch] = chords[pos];
     if (n >= 1024) { if (n === 1024) { this.impact(at); this.pad(at, 41, [65, 69, 72, 77], 9, 1.2); } return; }
     const fill = zoneStep >= 120, open = z === 3 && zoneStep < 32; // im Kern setzt das Schlagzeug kurz aus
@@ -82,6 +82,9 @@ export class Sound {
     else if (name === 'smash') { this.noise(t, .3, .4, 'bandpass', 900, .7, F, 200); this.clank(t, .3); this.osc('square', 130, t, .18, E(.2, .18), 50); }
     else if (name === 'crash') { this.noise(t, .8, .6, 'lowpass', 5000, .6, F, 120); this.clank(t, .5); this.clank(t + .07, .3); this.osc('sawtooth', 190, t, .5, E(.35, .5, .001), 32); }
     else if (name === 'title') { this.noise(t, 1, .5, 'lowpass', 3000, .6, F, 90); for (let i = 0; i < 6; i++) this.clank(t + i * .06 + Math.random() * .03, .28); this.osc('sine', 110, t, .7, E(.6, .7, .001), 30); }
+    else if (name === 'licht') { this.osc('sine', 74, t, .2, E(.85, .2, .001), 38); this.noise(t, .09, .55 * v, 'bandpass', 1500, .8, F, 500); this.clank(t, .1 * v); this.osc('sawtooth', 100, t, .35, E(.03, .35, .02)); }
+    else if (name === 'start') { this.noise(t, .9, .8, 'bandpass', 500, .7, F, 4200); this.osc('sawtooth', 70, t, .7, E(.22, .7, .01), 240); this.osc('sine', 120, t, .4, E(.8, .4, .001), 36); }
+    else if (name === 'land2') { this.osc('sine', 120, t, .6, E(.75, .6, .001), 32); this.noise(t, .5, .32, 'lowpass', 2600, .6, F, 120); this.clank(t, .3); this.clank(t + .05, .16); }
     else if (name === 'boot') [62, 69, 74, 81].forEach((n, i) => this.osc('square', hz(n), t + i * .07, .1, this.env(t + i * .07, .07, .1, F)));
     else if (name === 'portal') this.noise(t, .5, .3 * v, 'bandpass', 400, .8, F, 3200);
     else if (name === 'gate') { this.osc('sawtooth', 48, t, 3.4, E(.16, 3.4, .5), 62); this.noise(t, 3.4, .22, 'lowpass', 260, 1, F); }
