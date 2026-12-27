@@ -48,6 +48,17 @@ const SONG = {
       { kick: 1, snare: .7, hat: 1, bass: 2, arp: 1, pad: 1, lead: 0, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .6, pad: .4, lead: .6, metal: 1 },
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .7, lead: .5, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .3 }],
     still: n => n >= 310 && n < 329 || n >= 502 && n < 558 || n >= 992 && n < 1006, hits: [329, 558]
+  },
+  // Der Freizeitpark: D-Dur und Drehorgel im Kopf. Oben auf dem Lift, im Kanonenrohr und in der Luft hält alles kurz inne
+  park: {
+    dark: [[35, [59, 62, 66]], [31, [59, 62, 67]], [38, [57, 62, 66]], [33, [57, 61, 64]]], light: [[38, [62, 66, 69]], [33, [61, 64, 69]], [35, [62, 66, 71]], [31, [62, 67, 71]]], bright: [0, 2, 3, 7], low: 0, end: [38, [62, 66, 69, 74]],
+    lead: [[0, 78], [2, 81], [4, 86], [6, 85], [8, 81], [12, 78], [16, 76], [18, 79], [20, 85], [22, 83], [24, 79], [28, 76], [32, 74], [34, 78], [36, 83], [38, 81], [40, 78], [44, 74], [48, 79], [50, 83], [52, 86], [54, 85], [56, 83], [58, 81], [60, 79], [62, 76]],
+    mix: [
+      { kick: 1, snare: .8, hat: 2, bass: 2, arp: .8, pad: .7, lead: .8, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .6, lead: .5, metal: .4 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .8, lead: 1, metal: 0 }, { kick: 1, snare: .7, hat: 1, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .4, lead: .3, metal: .8 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .6, lead: .7, metal: .5 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .8, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .2 }],
+    still: n => n >= 134 && n < 150 || n >= 896 && n < 906 || n >= 908 && n < 926 || n >= 1004 && n < 1012, hits: [150, 926]
   }
 };
 
@@ -147,6 +158,8 @@ export class Sound {
     else if (name === 'schwall') { this.noise(t, 2.2, .5, 'bandpass', 700, .5, F, 2400); this.osc('sine', 70, t, 1.2, E(.4, 1.2, .02), 34); }
     else if (name === 'stromaus') { this.osc('sawtooth', 220, t, 1.5, E(.3, 1.5, .01), 24); this.osc('square', 110, t, 1.2, E(.14, 1.2, .01), 20); this.noise(t, .5, .4, 'lowpass', 2400, .7, F, 90); this.clank(t, .3); }
     else if (name === 'stroman') { this.osc('sine', 60, t, 1.1, E(.7, 1.1, .01), 40); this.osc('sawtooth', 55, t, 1.2, E(.16, 1.2, .3), 440); this.noise(t, 1, .3, 'bandpass', 500, .8, F, 6000); }
+    else if (name === 'rakete') { const d = Math.random() * .03; this.osc('sine', 96, t + d, .5, E(.26, .5, .002), 34); this.noise(t + d, .5, .16 * v, 'lowpass', 1300, .5, F, 120); for (let i = 0; i < 5; i++) this.noise(t + .24 + i * .06 + Math.random() * .05, .035, .05 * v, 'highpass', 3600, .6, F); }
+    else if (name === 'kanone') { this.osc('sine', 130, t, 1.3, E(.95, 1.3, .001), 24); this.noise(t, 1.4, .8, 'lowpass', 3200, .6, F, 70); this.noise(t, .12, .4, 'highpass', 1500, .6, F); this.clank(t, .3); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }

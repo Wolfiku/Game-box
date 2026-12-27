@@ -12,6 +12,8 @@ import { Bridge, Traffic } from './bruecke.js';
 import { Dam, Treibgut } from './staudamm.js';
 import { LEVEL4 } from './level4.js';
 import { City, Verkehr } from './stadt.js';
+import { LEVEL5 } from './level5.js';
+import { Park, Rummel } from './park.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -35,7 +37,7 @@ const O = [.765, .79], S0 = -LEVEL.runUp, T1 = TITLE_S, INTRO = [
   [1.62, [.42, 1.12, S0 + 3.1], [0, 1.18, S0], -8], [1.95, [1.0, 1.2, S0 + 2.5], [0, 1.2, S0], -10], [2.35, [2.7, 1.1, S0 + .5], [0, 1, S0 + .4], 0], [2.75, [2.3, 1.0, S0 - 2.6], [0, 1.1, S0 + 3], 8], [3.2, [1.3, 1.15, S0 - 3.2], [0, 1.2, S0 + 9], 9]];
 // Ende: Sekunden nach dem letzten Schlag, in denen JUMP, AND, ROLL einschlagen – genau auf den Taktschlägen
 const LAND = [9, 10, 11].map(b => b * BEAT), CREDIT = [6.3, 10.3, 10.9], ROUND = 27;
-const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr] }; // Level, Kulisse, Hindernisse
+const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr], park: [LEVEL5, Park, Rummel] }; // Level, Kulisse, Hindernisse
 const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 
 class Game {

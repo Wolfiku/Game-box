@@ -2,7 +2,7 @@
 // Kein Fenster ist ein eigenes Teil: Die Fassaden rechnen Raster, Licht und Neonkanten selbst aus Metern an der Wand aus.
 import { THREE, mat, COMMON, WAKE } from './gl.js';
 
-const HASH = /* glsl */`
+export const HASH = /* glsl */`
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 bunt(float h) { vec3 c = clamp(abs(fract(h + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.); return c * c * .95 + .05; }`;
 
@@ -99,7 +99,7 @@ ${COMMON}
 ${WAKE}
 void main() { vec3 s = texture2D(uSchrift, vUv).rgb; float on = wake(vP.z + cameraPosition.z), z = vT.a * 40., fl = sin(uTime * 47. + z) * sin(uTime * 13. + z * 3.) > .93 ? .35 : 1.; if (on < .9) on = .03; vec3 c = vT.rgb * vT.rgb; gl_FragColor = vec4(fog(vec3(.008, .008, .014) + (c * (s.r * 2.6 + s.g * 1.1) + vec3(1.) * s.b * 1.1) * min(on, 1.6) * fl * (.85 + .3 * exp(-3. * fract(uBeat + vT.a))), vP), 1.); }`;
 
-const SKY_V = `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
+export const SKY_V = `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
 export const S = {
   fassade: mat(FASSADE_V, FASSADE_F), netz: mat(FLACH_V, NETZ_F, {}, { uRegen: { value: 0 } }), nacht: mat(SKY_V, NACHT_F, { side: THREE.BackSide, depthWrite: false }, { uStrom: { value: 1 }, uMond: { value: new THREE.Vector4(-.2, .33, -.92, .06) } }),
   wand: mat(WAND_V, WAND_F, { side: THREE.DoubleSide }), schrift: mat(SCHRIFT_V, SCHRIFT_F, { side: THREE.DoubleSide }, { uSchrift: { value: null } })

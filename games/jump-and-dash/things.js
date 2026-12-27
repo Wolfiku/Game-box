@@ -82,7 +82,7 @@ export function layout(level, path) {
   const jam = b => { const j = level.jam?.find(([, a, z]) => b >= a && b <= z); return j && j[0] * BEAT; };
   const put = o => { o.s = o.s0 = path.B(o.beat); o.T = o.beat * BEAT; if (o.v > 0) o.go = jam(o.beat); obstacles.push(o); };
   const single = (beat, i, c, x) => {
-    if (c === 't' || c === 'T' || c === 'f') { const T = beat * BEAT, s0 = path.B(beat), v = x.v ?? (c === 'f' ? level.floss : LKW), len = path.B(beat + x.d) - s0 - v * x.d * BEAT; decks.push({ beat, end: beat + x.d, s: s0, s0, T, v, len, lane: i, x: (i - 1) * LANE, top: level.deckTop ?? TOP, ramp: c === 'T' ? len / 3 : 0, type: c, go: jam(beat) }); }
+    if (c === 't' || c === 'T' || c === 'f') { const T = beat * BEAT, s0 = path.B(beat), v = x.v ?? (c === 'f' ? level.floss : LKW), len = path.B(beat + x.d) - s0 - v * x.d * BEAT; decks.push({ beat, end: beat + x.d, s: s0, s0, T, v, len, lane: i, x: (i - 1) * LANE, top: c === 'f' ? level.deckTop ?? TOP : TOP, ramp: c === 'T' ? len / 3 : 0, type: c, go: jam(beat) }); }
     else put({ beat, x: (i - 1) * LANE, lane: i, type: c, ...KIND[c] });
   };
   for (const row of rows) {
