@@ -1,0 +1,108 @@
+// ── Weltkarte 2: Eis und Feuer ────────────────────────────────────────────────
+// Dieselbe Bedienung wie karte.js, eigene Insel: links ewiges Eis unterm Polarlicht, rechts der Vulkan.
+import { THREE, M, U, TEX as T, rng } from './gl.js';
+import { Kit, Glow, Pool } from './kit.js';
+import { smooth, clamp } from './path.js';
+import { WorldMap, fbm, ridge, along } from './karte.js';
+import { GAP, plane } from './orte.js';
+import * as Z from './schneeteile.js';
+
+const { EIS, EIS2, SCHNEE, BASALT, GLUT, FEUER, WARM, PI } = Z, { sin, cos, abs, max, min } = Math, N = 7, ss = (x, a, b) => smooth(clamp((x - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
+export const ORTE2 = [
+  { name: 'Absturz im Schnee', text: 'Raus aus dem Wrack, über den Eissee und vor der Lawine davon. Am Horizont glüht der Vulkan.', open: true, id: 'absturz', nuts: 522 },
+  { name: 'Der Eisfall', text: 'Ein Wasserfall, mitten im Sturz gefroren. Es geht senkrecht hinauf.' },
+  { name: 'Die Kristallhöhle', text: 'Tief im Berg leuchtet jeder Schritt.' },
+  { name: 'Die Gletscherbahn', text: 'Von Gondel zu Gondel, weit über den Spalten.' },
+  { name: 'Die heißen Quellen', text: 'Hier taut das Eis. Achtung, die Geysire haben ihren eigenen Takt.' },
+  { name: 'Die Lavahöhlen', text: 'Auf Steinplatten den glühenden Fluss hinunter.' },
+  { name: 'Der Vulkan', text: 'Das Finale: einmal quer durch den Ausbruch.' }
+];
+const L2 = [
+  { fogA: [.09, .15, .27], fogB: [.30, .44, .66], zen: [.03, .07, .22], sky: [.34, .46, .70], ground: [.16, .20, .28], keyC: [.80, .92, 1.25], env: [.7, .85, 1], rim: [.08, .13, .22], night: .95, tint: [.99, 1, 1.03] },
+  { fogA: [.06, .14, .25], fogB: [.20, .42, .58], zen: [.02, .06, .19], sky: [.30, .46, .68], ground: [.13, .20, .27], keyC: [.66, .90, 1.20], env: [.6, .88, 1], rim: [.07, .14, .22], night: 1.05, tint: [.98, 1, 1.03] },
+  { fogA: [.10, .10, .28], fogB: [.34, .28, .62], zen: [.05, .04, .21], sky: [.34, .36, .70], ground: [.17, .15, .28], keyC: [.72, .70, 1.20], env: [.72, .7, 1], rim: [.11, .09, .23], night: 1.1, tint: [1, .99, 1.03] },
+  { fogA: [.18, .18, .34], fogB: [.66, .46, .66], zen: [.10, .12, .34], sky: [.44, .42, .66], ground: [.22, .19, .26], keyC: [1.50, .98, 1.05], env: [.9, .8, 1], rim: [.13, .10, .18], night: .75, tint: [1.01, 1, 1.02] },
+  { fogA: [.22, .14, .24], fogB: [.80, .40, .44], zen: [.14, .08, .26], sky: [.40, .36, .54], ground: [.22, .16, .19], keyC: [1.50, .82, .74], env: [1, .75, .8], rim: [.14, .09, .12], night: .85, tint: [1.02, 1, 1] },
+  { fogA: [.18, .07, .09], fogB: [.62, .19, .13], zen: [.09, .04, .11], sky: [.33, .24, .33], ground: [.32, .12, .08], keyC: [1.15, .52, .38], env: [1, .62, .5], rim: [.18, .07, .05], night: 1.1, tint: [1.03, .99, .98] },
+  { fogA: [.17, .05, .05], fogB: [.62, .15, .07], zen: [.07, .03, .08], sky: [.32, .22, .28], ground: [.38, .12, .06], keyC: [1.15, .46, .30], env: [1, .58, .44], rim: [.22, .08, .05], night: 1.25, tint: [1.04, .99, .97] }
+];
+const VX = 6 * GAP + 2, VZ = -21.5, HV = 15.5; // der Vulkan
+const strasse = new THREE.CatmullRomCurve3([[-4, 2, 2.6], [0, 2, 3.4], [14, 2.1, 4.4], [28, 2, 3.6], [42, 2.1, 4.6], [56, 2, 3.8], [70, 2.2, 3], [84, 2.1, 4], [98, 2, 4.8], [112, 2, 3.8], [126, 2.1, 3], [140, 2, 3.8], [154, 2.1, 4.6], [168, 2, 3.6], [176, 2, 3]].map(p => new THREE.Vector3(...p)), false, 'centripetal');
+const TAB = (() => { const n = 720, p = strasse.getPoints(2400), o = []; let j = 0; for (let i = 0; i <= n; i++) { const x = -4 + 180 * i / n; while (j < p.length - 2 && p[j + 1].x < x) j++; const a = p[j], b = p[j + 1], f = clamp((x - a.x) / max(1e-6, b.x - a.x)); o.push([lerp(a.y, b.y, f), lerp(a.z, b.z, f)]); } return o; })();
+const road = x => { const u = clamp((x + 4) / 180) * (TAB.length - 1), i = min(TAB.length - 2, u | 0), f = u - i; return [lerp(TAB[i][0], TAB[i + 1][0], f), lerp(TAB[i][1], TAB[i + 1][1], f)]; };
+const AMP = [17, 26, 20, 24, 12, 13, 9], START = [21, 23, 24, 18, 24, 23, 30];
+function height(x, z) {
+  const c = 12.4 + 1.6 * sin(x * .17 + 1) + 1.4 * sin(x * .39 + 4), wob = (fbm(x * .06 + 9, z * .06, 3) - .45) * 14, d = min(c - z, x + 25 + wob, 207 - x + wob, z + 88 + wob), land = ss(d, -2.2, 1.8); let h = 1.62 + (fbm(x * .11 + 5, z * .11, 3) - .45) * .7;
+  const st = along(x, START), m = ss(-z, st, st + 26); if (m > 0) h += m * along(x, AMP) * (.3 + 1.25 * ridge(x * .046 + 13, z * .046 + 2, 5)) * ss(z, -90, -62);
+  const v = Math.hypot(x - VX, z - VZ); { const q = clamp(1 - v / 23); let e = HV * q ** 1.55 * (1 + .10 * sin(Math.atan2(z - VZ, x - VX) * 9 + v * .2)); if (v < 4) e = min(e, HV * .76 - 2.4 * ss(v, 4, 2)); h = max(h * ss(v, 13, 26) + 1.62 * (1 - ss(v, 13, 26)), 1.4 + e); }
+  h = lerp(-3.2, h, land); const [ry, rz] = road(x), q = abs(z - rz); if (x > -7 && x < 179) h = lerp(ry - .16, h, ss(q, 2.1, 4.6));
+  return h;
+}
+const br = (k, x, y, z, w, h, d, s) => Z.brocken(k, x, y, z, w, h, d, abs(s | 0) + 1, 6, 3), auf = (k, x, z, g, fn, d = 0) => { k.push().move(x, 0, z).turn('y', d).scale(g); fn(k); k.pop(); };
+
+// ── Die sieben Orte ───────────────────────────────────────────────────────────
+function wrack(k, add) {
+  k.push().move(-2, 1.7, -8).turn('y', 1.05).turn('z', .10).turn('x', .06).scale(1.75); plane(k, '#ff6a1f'); k.pop();
+  k.set('#7d9cc4', { g: .3 }); for (let i = 0; i < 9; i++) br(k, 5 + i * 1.5, .1, -10.6 - i * 1.1, 1.8, .9, 1.4, i); k.set('#59616b', { l: T.fels, uv: .4 }); for (const [x, z, s] of [[-12, -7, 2], [10, -4, 1.6], [-9.5, .5, 1.1]]) br(k, x, .5, z, s * 1.6, s, s * 1.3, x);
+  k.set('#b98a52', { l: T.kiste, uv: .6 }); for (const [x, z] of [[3.4, -2.4], [4.8, -3], [-6.8, -3.2]]) k.push().move(x, .5, z).turn('y', x).box(0, 0, 0, 1, 1, 1).pop(); k.set('#ffb74a', { e: 1, p: .5 }); for (const [x, y, z] of [[-6.6, 2.5, -5.4], [3.2, 2.7, -11.4]]) k.push().move(x, y, z).lathe([[.7, 0], [.5, .8], [0, 2.4]], 7, false).pop(); k.light(-6.6, 3, -5, FEUER, 8, 9); k.light(3.2, 3, -11, FEUER, 7, 8);
+  const f = new Kit(); f.set('#ff3a20', { e: 1 }).ball(0, 0, 0, .16, 6); const r = add(f.mesh(), false); return (t, dt, g) => { r.position.set(6.6, .6, -.6); r.visible = t % 1 < .5; g.rauch(-6.6, 5, -5.4, 0, .30, [.16, .17, .20]); g.rauch(3.2, 5.2, -11.4, 0, .34, [.16, .17, .20]); };
+}
+function eisfall(k, add) {
+  k.set('#7f93ad', { l: T.fels, uv: .12, g: .3 }); const r = rng(3); for (let i = 0; i < 15; i++) { const x = (i - 7) * 1.75; br(k, x, 4.6 + 2.2 * r() - abs(x) * .16, -16 - r() * 1.6, 3.6, 12 + r() * 3 - abs(x) * .3, 4.4, i); } k.set(SCHNEE); for (let i = 0; i < 11; i++) br(k, (i - 5) * 2.2, 10.7 - abs(i - 5) * .35, -16.4, 3.4, 1.3, 4, i + 40);
+  for (let i = 0; i < 15; i++) { const x = (i - 7) * .82, h = 7 + r() * 3.4 - abs(x) * .24; k.set(i % 2 ? EIS : EIS2, { g: 1, e: .10 }); k.push().move(x, 10.4, -13.2 + r() * 1.1).lathe([[.05, -h], [.42 + r() * .22, -h * .55], [.6, -1], [.5, 0]], 8, false).pop(); k.push().move(x * 1.1, 0, -12.4 + r() * 1.4).lathe([[.8, 0], [.42, 1.6], [0, 3.2 + r() * 1.6]], 7, false).pop(); }
+  k.set('#4fc4ef', { g: 1, e: .07 }).push().move(0, .1, -7.8).scale(1, .06, .62).ball(0, 0, 0, 7.6, 18).pop(); k.light(0, 5, -9, '#7fe4ff', 9, 12); const f = new Kit(); for (let i = 0; i < 12; i++) f.set('#dff6ff', { e: 1 }).ball((i * 5 % 11) - 5, 1 + (i * 7 % 9), -10.6, .09, 4); const m = add(f.mesh(), false); return t => { m.visible = sin(t * 3) > -.2; m.position.y = .2 * sin(t); };
+}
+function kristall(k, add) {
+  k.set('#5f6f92', { l: T.fels, uv: .1, g: .3 }); for (let i = 0; i <= 12; i++) { const w = -.05 + i / 12 * (PI + .1); br(k, cos(w) * 7.6, sin(w) * 7 + .3, -11, 5, 4.6, 7, i); } for (let i = 0; i <= 8; i++) { const w = i / 8 * PI; br(k, cos(w) * 11, sin(w) * 9, -15, 6.4, 6, 6, i + 30); } k.set('#0c1230').push().move(0, 2.4, -13).scale(1, .9, .1).ball(0, 0, 0, 6.6, 18).pop(); k.set(SCHNEE); for (let i = 2; i < 9; i++) { const w = i / 10 * PI; br(k, cos(w) * 9.4, sin(w) * 9.6 + .6, -12, 5, 1.6, 6, i + 60); }
+  const C = ['#7fe8ff', '#b08cff', '#ff8ae0', '#8affd8'], r = rng(6); for (let i = 0; i < 20; i++) { const x = (r() - .5) * 11, z = -8.4 - r() * 3.4, h = 1.2 + r() * 3.6; k.set(C[i % 4], { g: 1, e: .26, p: i / 20 }); k.push().move(x, 0, z).turn('z', (r() - .5) * .8).lathe([[.34, 0], [.42, h * .7], [0, h]], 6, false).pop(); } for (const x of [-9, 9.6]) { k.set(C[x > 0 ? 1 : 0], { g: 1, e: .24 }); for (let i = 0; i < 4; i++) k.push().move(x + (i - 1.5) * .8, 0, -4 - i % 2).turn('z', (i - 1.5) * -.24).lathe([[.3, 0], [.36, 1.6 + i % 3], [0, 2.4 + i % 3]], 6, false).pop(); }
+  k.light(0, 3, -8.5, '#8fb4ff', 8, 13); k.light(-3, 1, -6, '#7fe8ff', 6, 8); const f = new Kit(); for (let i = 0; i < 9; i++) f.set(C[i % 4], { e: 1 }).ball(cos(i) * 4, 0, sin(i * 1.7) * 1.6, .12, 5); const m = add(f.mesh(), false); return t => { m.position.set(0, 4 + .6 * sin(t * .8), -8.6); m.rotation.y = t * .3; };
+}
+function bahn(k, add) {
+  const A = [-12.6, 1.2, -3.6], B = [13, 12.6, -17], at = u => [lerp(A[0], B[0], u), lerp(A[1] + 3.6, B[1] + 3, u) - 2.2 * sin(u * PI), lerp(A[2], B[2], u)]; for (const [p, h] of [[A, 0], [B, 0]]) { k.set('#c9d2da', { g: .4 }).box(p[0], p[1] + .9, p[2], 3.4, 2.6, 3); k.set('#ff6a1f').box(p[0], p[1] + 2.4, p[2], 3.8, .4, 3.4); k.set('#ffd9a0', { e: .7 }).box(p[0], p[1] + 1, p[2] + 1.52, 2.4, 1, .06); k.light(p[0], p[1] + 1, p[2] + 2.4, WARM, 4, 5); void h; }
+  k.set('#8fa0b4', { l: T.fels, uv: .2 }); br(k, 13, 6, -18.4, 9, 13, 7, 4); br(k, 8, 3, -20, 8, 9, 7, 9); k.set(SCHNEE); br(k, 13, 11.6, -18.4, 7, 2, 6, 5); br(k, 8.4, 7, -20, 6, 1.6, 5, 7); for (const u of [.34, .68]) { const p = at(u); k.set('#7f8a92', { g: .6 }).beam([p[0], 0, p[2]], [p[0], p[1] + .5, p[2]], .34); k.beam([p[0] - .2, p[1] + .5, p[2] - 1.5], [p[0] + .2, p[1] + .5, p[2] + 1.5], .2); }
+  k.set('#2a3036'); for (const z of [-1.2, 1.2]) for (let i = 0; i < 16; i++) { const p = at(i / 16), q = at((i + 1) / 16); k.beam([p[0], p[1] + .5, p[2] + z], [q[0], q[1] + .5, q[2] + z], .06); } k.set(EIS2, { g: 1, l: T.fels, uv: .2 }); for (let i = 0; i < 9; i++) br(k, -4 + i * 1.7, .2, -9 + (i % 3) * 2, 1.8, 1.1, 1.3, i);
+  const C = ['#e8395a', '#ffc21a', '#35c8ff', '#8a5cff'], G = C.map(c => { const f = new Kit(); f.set(c, { g: .6 }).rbox(0, -1.5, 0, 1.7, 1.5, 1.2, .2, 2); f.set('#ffe2a8', { e: .7 }).box(0, -1.3, .62, 1.3, .6, .04).box(0, -1.3, -.62, 1.3, .6, .04); f.set('#2a3036').box(0, -.4, 0, .08, .9, .08); return add(f.mesh(), false); }); return t => G.forEach((g, i) => { const u = (t * .05 + i / 4) % 1, hin = u < .5, w = hin ? u * 2 : 2 - u * 2, p = at(w); g.position.set(p[0], p[1] + .5, p[2] + (hin ? -1.2 : 1.2)); g.rotation.z = .05 * sin(t * 2 + i); });
+}
+function quellen(k, add) {
+  const r = rng(12); for (const [x, y, z, R, c] of [[-6, 3.3, -15, 4.6, 0], [2, 2.2, -12.6, 4.8, 1], [-3.4, 1.2, -8, 4, 2], [7.6, 1, -8, 4, 1], [3, .35, -4.4, 2.8, 2]]) { k.set(c === 1 ? '#e2c7a4' : '#efe2cf', { l: T.fels, uv: .25, g: .4 }); k.push().move(x, 0, z).lathe([[R * 1.12, 0], [R * 1.05, y * .8], [R, y + .3], [R * .9, y + .3], [R * .88, y]], 22, true).pop(); k.set(['#1fd0e0', '#25e6c8', '#37b8ff'][c], { g: 1, e: .32 }).cyl(x, y + .06, z, R * .9, .1, 'y', 22); k.light(x, y + 1, z, ['#1fd0e0', '#25e6c8', '#37b8ff'][c], 4, 6); for (let i = 0; i < 9; i++) { const w = i / 9 * 2 * PI; k.set(i % 2 ? '#d99a5a' : '#c9b49a', { l: T.fels, uv: .4 }); br(k, x + cos(w) * R * 1.1, .2, z + sin(w) * R * 1.1, 1.2, .8 + r(), 1.1, i); } }
+  k.set('#7a5236', { l: T.kiste, uv: .4 }).box(11.4, 1, -3, 3, 2, 2.4); k.set(SCHNEE).box(11.4, 2.2, -3, 3.6, .5, 3); k.set('#ffd08a', { e: .9 }).box(11, 1.1, -1.77, .9, .8, .05); k.light(11, 1, -.6, WARM, 3, 4); void add;
+  return (t, dt, g) => { for (const [x, y, z, o] of [[-6, 3.6, -15, 0], [2, 2.6, -12.6, 1.3], [7.6, 1.4, -8, 2.6]]) { g.rauch(x, y, z, o, .20, [.62, .68, .74]); if ((t + o * 1.7) % 5 < 1.1 && Math.random() < dt * 60) g.funken([x, y, z], [(Math.random() - .5) * 1.6, 11 + Math.random() * 4, (Math.random() - .5) * 1.6], [1.4, 2.6, 3], .16, 1.4, -14); } };
+}
+function lavahoehle(k, add) {
+  k.set(BASALT, { l: T.fels, uv: .14, g: .4 }); for (let i = 0; i <= 12; i++) { const w = -.05 + i / 12 * (PI + .1); br(k, cos(w) * 7.4, sin(w) * 6.4 + .3, -11, 5, 4.6, 7, i + 3); } k.set('#4a403c', { l: T.fels, uv: .14 }); for (let i = 0; i <= 8; i++) { const w = i / 8 * PI; br(k, cos(w) * 11, sin(w) * 8, -15.4, 6.6, 6, 6, i + 31); } k.set('#d8300a', { e: .34 }).push().move(0, 2.2, -13).scale(1, .86, .08).ball(0, 0, 0, 6.2, 18).pop();
+  for (let i = 0; i < 16; i++) { const z = -11.6 + i * .86, x = 1.4 * sin(i * .55); k.set(i % 3 ? '#f2500c' : '#ff9a2a', { e: .50, p: i / 16 }).push().move(x, .12, z).turn('y', i).scale(1, .08, .8).ball(0, 0, 0, 2.2 - i * .07, 10).pop(); } for (const v of [-1, 1]) for (let i = 0; i < 9; i++) { k.set(i % 2 ? BASALT : '#38322f', { l: T.fels, uv: .3, g: .4 }); br(k, 1.4 * sin(i * .98) + v * 3.2, .2, -11 + i * 1.5, 1.7, 1.3, 1.7, i); } k.light(0, 2, -9, FEUER, 13, 13); k.light(0, 1.4, -3, FEUER, 8, 8);
+  k.set('#2b2726', { l: T.fels, uv: .3, g: .5 }); for (const x of [-10.6, 10.4]) for (let i = 0; i < 7; i++) k.cyl(x + (i % 3) * .95, 1 + (i * 5 % 4) * .5, -4 - (i / 3 | 0) * .9, .55, 2.4 + (i * 5 % 4), 'y', 6); const G = [0, 1, 2].map(i => { const f = new Kit(); f.set('#3a3432', { l: T.fels, uv: .5 }); br(f, 0, 0, 0, 1.7, .5, 1.4, i); return add(f.mesh(), false); });
+  return (t, dt, g) => { G.forEach((m, i) => { const u = (t * .12 + i / 3) % 1; m.position.set(1.4 * sin(u * 8.8), .28 + .06 * sin(t * 3 + i), -11 + u * 12); m.scale.setScalar(smooth(min(u, 1 - u) * 8)); }); if (Math.random() < dt * 14) g.funken([(Math.random() - .5) * 3, .4, -10 + Math.random() * 9], [(Math.random() - .5) * 2, 2 + Math.random() * 3, 0], [7, 2, .3], .12, 1.2, -2); };
+}
+function vulkan(k, add, y0) {
+  const h = HV * .72 + 1.4 - y0; for (let j = 0; j < 7; j++) { const w0 = [.2, .75, 1.25, 1.7, 2.2, 2.75, -.4][j], n = 30; let last = null; for (let i = 0; i <= n; i++) { const u = i / n, R = 3.2 + 17.5 * u ** 1.15 * (j % 2 ? .82 : 1), w = w0 + .12 * sin(i * .5 + j * 2) + .16 * u * sin(j * 3), x = VX + cos(w) * R, z = VZ + sin(w) * R, p = [x - 6 * GAP, height(x, z) - y0 + .12, z]; if (last && p[2] < 1.5) k.set(i % 5 ? '#ff6a14' : '#ffc04a', { e: i % 5 ? .55 : .8, p: (i * .04 + j * .3) % 1 }).beam(last, p, 1.0 - .55 * u); last = p; } }
+  k.set('#ff8a2a', { e: .7 }).push().move(VX - 6 * GAP, h - .6, VZ).scale(1, .12, 1).ball(0, 0, 0, 3.3, 16).pop(); k.light(VX - 6 * GAP, h + 2, VZ + 3, FEUER, 30, 22); k.set(BASALT, { l: T.fels, uv: .2, g: .4 }); for (const [x, z, s] of [[-11, -5, 2.2], [10.4, -3.6, 1.8], [-8, 0, 1], [8, -9, 2]]) br(k, x, s * .4, z, s * 1.7, s * 1.5, s * 1.5, x + 20); void add;
+  return (t, dt, g) => { const p = t % 6 < 1.6; if (Math.random() < dt * (p ? 120 : 26)) { const w = Math.random() * 6.28, v = 2 + Math.random() * 4; g.funken([VX - 6 * GAP + cos(w) * 1.6, h, VZ + sin(w) * 1.6], [cos(w) * v, (p ? 13 : 7) + Math.random() * 7, sin(w) * v], Math.random() < .4 ? [9, 5, 1.2] : [9, 2.6, .4], p ? .34 : .24, 2.4, -11); } for (let i = 0; i < 3; i++) g.rauch(VX - 6 * GAP, h + 1, VZ, i * 1.7, 1.0, [.20, .13, .13], 3); };
+}
+
+export class Eiskarte extends WorldMap {
+  welten() { this.nr = 2; this.P = ORTE2; this.L = L2; this.B = [wrack, eisfall, kristall, bahn, quellen, lavahoehle, vulkan].map(f => (k, add, y0) => { const fn = f(k, add, y0); return (t, dt) => { this.mitte = f; fn(t, dt, this.helfer(f)); }; }); this.road = road; this.height = height; this.rq = []; this.hf = new Map(); }
+  tief() { return 0; }
+  // Rauch und Funken der Orte, Ortskoordinaten
+  helfer(f) { let h = this.hf.get(f); if (!h) { const X = [wrack, eisfall, kristall, bahn, quellen, lavahoehle, vulkan].indexOf(f) * GAP; h = { rauch: (x, y, z, ph, g, c, lang = 1) => this.rq.push([X + x, 1.72 + y, z, ph, g, c, lang]), funken: (p, v, c, s, l, gr) => this.sparks.add([X + p[0], 1.72 + p[1], p[2]], v, c, s, l, .05, [0, gr, 0]) }; this.hf.set(f, h); } return h; }
+  farbe(mix, x, y, z, n, q) {
+    const u = ss(x + (q - .45) * 40, 104, 134), v = Math.hypot(x - VX, z - VZ); let c = mix([206, 219, 240], [236, 242, 252], ss(q, .3, .62)); c = mix(c, [104, 124, 160], ss(n, .80, .56) * .9); if (y < 1.25) c = mix(c, [150, 196, 226], ss(1.25 - y, 0, .5)); const la = mix(mix([58, 50, 52], [86, 74, 72], ss(q, .3, .6)), [44, 36, 38], ss(n, .85, .6)); c = mix(c, la, max(u, ss(v, 40, 26))); if (x > 100 && q > .56) c = mix(c, [226, 226, 236], ss(q, .56, .62) * ss(x, 150, 118) * .8 * ss(n, .7, .85)); if (y < 0) c = mix(c, [60, 90, 120], ss(-y, 0, 2)); return c;
+  }
+  water() {
+    super.water(); const r = rng(8), k = new Kit(9000); for (let i = 0; i < 120; i++) { const x = -46 + r() * 260, z = 14.5 + r() ** 1.4 * 20, s = .8 + r() * 2.6; if (height(x, z) > -.5 || x > 128 && r() < .8) continue; k.set(r() < .5 ? '#e9f3fc' : '#cfe4f5', { g: .3 }); br(k, x, .06, z, s * 1.5, .34, s, i); } for (const [x, z, s] of [[-14, 22, 3], [22, 25, 2.2], [44, 20, 1.6], [74, 24, 3], [104, 22, 1.7]]) { k.set(EIS2, { g: 1, l: T.fels, uv: .14 }); br(k, x, s * .5, z, s * 1.5, s * 1.9, s * 1.2, x); k.set(SCHNEE); br(k, x + .2, s * 1.35, z, s, s * .5, s * .8, x + 3); } this.solid(k, this.wurf = []);
+  }
+  trees(cast) {
+    cast.push(...this.wurf); const r = rng(15), M4 = new THREE.Matrix4(), kinds = [Z.tanne(0), Z.tanne(2)];
+    kinds.forEach((make, t) => { const k = new Kit(); make(k); const g = k.geometry(), mx = [640, 90][t], m = new THREE.InstancedMesh(g, M.karte, mx), tint = new Float32Array(mx * 4); let n = 0; for (let i = 0; i < 16000 && n < mx; i++) { const x = t ? 104 + r() * 84 : -24 + r() * 156, z = 11 - r() ** 1.1 * 70, y = height(x, z), dx = abs(x - Math.round(x / GAP) * GAP); if (y < 1.3 || y > 15 || abs(z - road(x)[1]) < 3.4 || fbm(x * .07 + 3, z * .07, 3) < .42 || dx < 14 && z > -20 && !(z > 7.4 && dx > 7) || Math.hypot(height(x + .8, z) - y, height(x, z + .8) - y) > .9 || Math.hypot(x - VX, z - VZ) < 27) continue; const s = (.24 + r() * .20) * (t ? .8 : 1), w = .8 + r() * .4; M4.makeRotationY(r() * 6).scale(this.v[0].set(s, s * (.9 + r() * .3), s)).setPosition(x, y - .1, z); m.setMatrixAt(n, M4); tint.set([w, w, w * 1.05, 1], n++ * 4); } m.count = n; g.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 4)); m.frustumCulled = false; this.scene.add(m); cast.push(m); });
+    // Rauchballen und Polarlicht
+    { const k = new Kit(); k.set('#ffffff', { g: 0 }).ball(0, 0, 0, 1, 9); this.qualm = new Pool(k.geometry(), 100, M.karte); this.scene.add(this.qualm.mesh); }
+    const V = `attribute float hoch; varying vec2 vU; uniform float uTime; void main() { vec3 p = position; p.z += 6. * sin(p.x * .05 + uTime * .22) + 3. * sin(p.x * .13 - uTime * .31); vU = vec2(position.x, hoch); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, F = `precision highp float; varying vec2 vU; uniform float uTime, uNight; uniform sampler2D uNoise; void main() { float n = texture2D(uNoise, vec2(vU.x * .011 + uTime * .006, .3)).r, f = texture2D(uNoise, vec2(vU.x * .060 - uTime * .010, .7)).g, s = smoothstep(0., .10, vU.y) * pow(1. - vU.y, 1.7), a = smoothstep(.34, .66, n) * (.45 + .9 * f) * s * smoothstep(122., 70., vU.x) * smoothstep(-70., -20., vU.x); gl_FragColor = vec4(mix(vec3(.10, 1., .55), vec3(.55, .22, 1.), smoothstep(.1, .75, vU.y)) * a * .95 * uNight, 1.); }`;
+    const mat = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: { uTime: U.uTime, uNight: U.uNight ??= { value: 1 }, uNoise: U.uNoise }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); for (const [z, y, h] of [[-120, 14, 60], [-150, 30, 72]]) { const n = 120, P = [], H = [], I = []; for (let i = 0; i <= n; i++) for (const q of [0, 1]) { P.push(-110 + 260 * i / n, y + h * q, z - q * 8); H.push(q); if (i && q) { const c = i * 2; I.push(c - 2, c, c - 1, c, c + 1, c - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('hoch', new THREE.Float32BufferAttribute(H, 1)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -4; this.scene.add(m); }
+  }
+  shine() { const g = new Glow(); for (const p of this.lamps) g.disc(p, [2.3, 0, 0], [0, 0, 2], '#ffb765', .42, 14); g.disc([0, 1.86, .6], [3, 0, 0], [0, 0, 3.4], '#ff8a2a', .7); g.disc([5 * GAP, 1.95, -3], [6, 0, 0], [0, 0, 8], GLUT, .5); g.disc([VX, HV * .74 + 4, VZ + 5], [12, 0, 0], [0, 10, 0], '#ff5a1a', .42, 24); g.disc([2 * GAP, 5, -6], [8, 0, 0], [0, 7, 0], '#6a8cff', .28, 20); for (let i = 0; i < 10; i++) g.band([VX - 14 + i * 3.4, .06, 13.4], [VX - 14 + i * 3.4, .06, 20 + i % 3 * 2], [.8, 0, 0], [1.2, 0, 0], '#ff6a1f', .34, 0); const m = new THREE.Mesh(g.finish(), M.glowKarte); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); }
+  extra(t, dt, cx) {
+    const m = this.m4, Q = this.qualm; Q.begin(); for (const [x, y, z, ph, g, c, lang] of this.rq) for (let i = 0; i < 9; i++) { const u = (t * .13 / lang ** .5 + i / 9 + ph * .37) % 1, s = g * (1.5 + 4.6 * u + .7 * sin(i * 5.1)) * smooth(u * 7) * smooth((1 - u) * 4); m.makeScale(s, s * .92, s).setPosition(x + u * u * 5 * g + sin(i * 2.4 + ph) * g * (.7 + 2.2 * u), y + u * 9 * (.4 + g) * (lang > 1 ? 1.1 : 1), z + cos(i * 2.4) * g * .6); Q.add(m, ...c.map(v => v * (1.3 + .5 * u)), 1); } Q.end(); this.rq.length = 0;
+    // Schnee über dem Eis, Asche über dem Vulkan
+    if (Math.random() < dt * 70) { const x = cx + (Math.random() - .5) * 60, e = x > 118; this.sparks.add([x, e ? 3 + Math.random() * 10 : 14 + Math.random() * 8, -14 + Math.random() * 24], [e ? 1 : -2 - Math.random() * 2, e ? 1.5 + Math.random() * 2 : -3, 0], e ? [3.4, .9, .16] : [.9, 1.05, 1.25], .07, 3.4, .02, [0, 0, 0]); }
+  }
+}

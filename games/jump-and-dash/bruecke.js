@@ -3,7 +3,7 @@
 import { THREE, M, U, TEX as T, rng } from './gl.js';
 import { Kit, Glow, Pool } from './kit.js';
 import { newFrame, curve, smooth, clamp, BEAT } from './path.js';
-import { LANE, crawler, saw, drone, blades, nut, pool, spot } from './things.js';
+import { LANE, crawler, saw, drone, drohne, blades, nut, pool, spot } from './things.js';
 import * as F from './fahrzeuge.js';
 import { letterGeo } from './fx.js';
 import { setLook } from './look.js';
@@ -34,7 +34,7 @@ export class Traffic {
         const d = o.s - s; if (d < -18 || d > (this.weit ?? 290) || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, o.h || 0, X); const col = o.col;
         if (this.extra?.(o, X, k, beat * BEAT)) continue; // Eigenes der Stadt
         if (o.type === 'c') { X.multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s0)) * .07, 0)); P.c.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .72, .4, .5)).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(B); } P.gj.add(o.m ??= this.place(o.s, o.x, 0), 1, 1, 1, k); }
-        else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); X.multiply(A.makeTranslation(sin(time * 2.4 + o.s0) * .12, 1.95 + sin(time * 4 + o.s0) * .07, 0)); P.d.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
+        else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); drohne(P, X, time, o.s0); }
         else if (o.type === 'a' || o.type === 'w') { dark(X, .94, 4.4); P.a.add(X, col[0], col[1], col[2], 1); const w = o.type === 'w'; P.hl.add(X, 1, 1, 1, w ? .6 : 1); P.gx.add(X, 1, 1, 1, k * (w ? .8 : 1.15)); }
         else if (o.type === 'L') { dark(X, 1.05, 15); P[o.pool || 'L'].add(X); P.hL.add(X); P.gx.add(X, 1, 1, 1, k * 1.15); }
         else if (o.type === 'v') { dark(X, 1, 4.6); P.v.add(X, col[0] * .5 + .5, col[1] * .5 + .5, col[2] * .5 + .5, 1); P.tl.add(X); P.gx.add(X, 1, 1, 1, k); }

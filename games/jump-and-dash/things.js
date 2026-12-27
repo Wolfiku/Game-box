@@ -39,11 +39,19 @@ export const crawler = k => {
   k.set(YELLOW, { e: .5, p: .5 }).ball(0, .84, 0, .1, 10);
 };
 export const saw = k => { k.set('#c6ccd2', { g: .95 }).gear(0, 0, 0, .52, .06, 13, .2); k.set(RED, { e: .5 }).cyl(0, 0, 0, .13, .1, 'z', 14); };
-export const drone = k => {
-  k.set(EVIL, { g: .85 }).rbox(0, 0, 0, .95, .62, .8, .26, 4); k.set(DARK, { g: .9 }).rbox(0, -.02, .34, .66, .36, .2, .1, 3);
-  k.set(RED, { e: 1 }).cyl(0, -.02, .45, .11, .04, 'z', 16); k.set(DARK, { g: .6 }).rbox(0, -.36, 0, .4, .16, .4, .06, 2); k.set(CYAN, { e: .85 }).rbox(0, -.46, 0, .9, .06, .5, .02, 1);
-  for (const s of [-1, 1]) { k.set(STEEL, { g: .8 }).beam([s * .4, .1, 0], [s * .8, .34, 0], .06, 8); k.set(DARK, { g: .6 }).ring(s * .82, .38, 0, .001, .001, 3, 3); k.push().move(s * .82, .38, 0).turn('x', Math.PI / 2).set(DARK, { g: .6 }).ring(0, 0, 0, .34, .05, 22, 6).pop(); }
+// Sperrdrohne: spurbreit und höher als jeder Sprung. Alles an ihr zeigt nach unten: Pfeile, leuchtende Unterkante, Auge in Türkis
+export const drone = k => { // Nullpunkt 1,95 m über der Bahn, Unterkante bei 1,4 m, oben 4,6 m
+  const w = 2.12, Z = .3;
+  k.set(DARK, { g: .55, l: 9 }).rbox(0, .62, 0, w, 2.24, .52, .12, 3); k.set('#0b2a33', { g: .7 }).rbox(0, .66, .27, w - .3, 1.86, .08, .05, 2);
+  k.set(CYAN, { e: .5 }); for (const s of [-1, 1]) k.rbox(s * (w / 2 - .06), .62, .26, .08, 2.1, .1, .03, 1); k.rbox(0, 1.68, .26, w - .1, .07, .1, .03, 1);
+  k.set(CYAN, { e: 1 }).rbox(0, -.5, .06, w + .04, .17, .56, .06, 2); // Unterkante
+  k.set('#4feaff', { e: .8, p: .4 }); for (const [y, q] of [[1.12, 1], [.3, 1.16]]) for (const s of [-1, 1]) k.group(s * .33 * q, y, Z + .05, () => k.turn('z', s * .78).box(0, 0, 0, .98 * q, .25 * q, .07)); // Pfeile
+  k.set(EVIL, { g: .85 }).rbox(0, 2.12, 0, 1.36, .78, .92, .28, 4); k.set(DARK, { g: .9 }).rbox(0, 2.1, .4, .98, .44, .2, .12, 3); k.set(CYAN, { e: 1 }); for (const s of [-1, 1]) k.group(s * .24, 2.08, .51, () => k.turn('z', s * .32).rbox(0, 0, 0, .3, .14, .05, .04, 2)); // Kopf schaut nach unten
+  for (const s of [-1, 1]) { k.set(STEEL, { g: .8 }).beam([s * .5, 2.2, 0], [s * .98, 2.5, 0], .1, 8); k.set(DARK, { g: .6 }).push().move(s * .98, 2.56, 0).turn('x', Math.PI / 2).ring(0, 0, 0, .56, .07, 24, 6).pop(); k.set(DARK, { g: .6 }).cyl(s * .98, 2.5, 0, .13, .2, 'y', 10); }
 };
+// X: Platz des Hindernisses. Schwebt nur leicht, damit die Unterkante immer gleich hoch wirkt
+const DB = new THREE.Matrix4(), DA = new THREE.Matrix4();
+export const drohne = (P, X, time, q) => { X.multiply(DA.makeTranslation(Math.sin(time * 2.1 + q) * .05, 1.97 + Math.sin(time * 4 + q) * .05, 0)); P.d.add(X); for (const x of [-1, 1]) { DB.copy(X).multiply(DA.makeTranslation(x * .98, 2.62, 0)).multiply(DA.makeRotationY(time * 40 * x)).multiply(DA.makeScale(1.7, 1.7, 1.7)); P.blade.add(DB); } };
 export const blades = k => { k.set('#aeb6be', { g: .8 }); for (let i = 0; i < 3; i++) k.group(0, 0, 0, () => k.turn('y', i * 2.094).box(.16, 0, 0, .3, .02, .07)); };
 const stomper = k => { // Stampfer: ein Fuß mit Auge, der im Takt aufschlägt
   k.set(EVIL, { g: .8, l: 1 }).rbox(0, 1.7, 0, 1.7, 1.5, 1.4, .3, 4); k.set(DARK, { g: .8 }).rbox(0, 1.85, .66, 1.2, .5, .16, .14, 3);
@@ -162,7 +170,7 @@ export class Things {
         const d = o.s - s; if (d < -14 || d > 250) continue; if (o.gone) continue;
         const wide = o.wide, near = Math.min(1, Math.max(0, (d + 14) / 14)), k = near;
         if (o.type === 'c') { T.copy(o.m).multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s)) * .07, 0)); P.c.add(T); for (const x of [-1, 1]) { const M1 = A.makeTranslation(x * .72, .4, .5); T.copy(o.m).multiply(M1).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(T); } }
-        else if (o.type === 'd') { T.copy(o.m).multiply(A.makeTranslation(sin(time * 2.4 + o.s) * .12, 1.95 + sin(time * 4 + o.s) * .07, 0)); P.d.add(T); const B = this.b ??= new THREE.Matrix4(); for (const x of [-1, 1]) { B.copy(T).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
+        else if (o.type === 'd') drohne(P, T.copy(o.m), time, o.s);
         else if (o.type === 's') { const h = Math.max(0, sin((beat - o.beat) * Math.PI)) ** 1; T.copy(o.m).multiply(A.makeTranslation(0, Math.abs(h) * .8, 0)); P.s.add(T); }
         else P[wide ? o.type.toUpperCase() : o.type].add(o.m);
         const g = o.act === 'jump' ? 'gj' : o.act === 'roll' ? 'gr' : 'gx'; (wide ? P[g.toUpperCase().replace('G', 'g')] : P[g]).add(o.m, 1, 1, 1, k);

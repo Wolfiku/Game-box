@@ -247,7 +247,7 @@
     {
       "index": 9,
       "name": "Jump and Roll",
-      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark, am Kranhaken durch den Hafen und über den Flughafen bis in den Transporter.",
+      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark, am Kranhaken durch den Hafen und über den Flughafen bis in den Transporter. In der zweiten Welt warten Eis und Feuer.",
       "icon": "games/jump-and-dash/icon.svg",
       "screenshot": "games/jump-and-dash/menu-hero.jpg",
       "path": "games/jump-and-dash/index.html",
@@ -282,7 +282,10 @@
             "Im Hafen gibt es einen geheimen Ausgang. Wer ihn findet, bekommt ein anderes Ende und etwas Neues auf der Weltkarte",
             "Neues Level: der Flughafen, das Finale der ersten Welt. Zweieinhalb Minuten durch Frachthalle, Riesenflieger und laufendes Triebwerk",
             "Über die Rücken wartender Flugzeuge, mit Frachtdrohnen und Hubschrauber in den Himmel, durch den Radar-Looping und die Startbahn entlang",
-            "Am Ende steigt der Roboter hinten in den Transporter, setzt sich und fliegt über die Wolken davon"
+            "Am Ende steigt der Roboter hinten in den Transporter, setzt sich und fliegt über die Wolken davon",
+            "Neue Welt: Eis und Feuer. Vom Flughafen fliegst du auf eine zweite Weltkarte mit sieben neuen Orten",
+            "Neues Level: Absturz im Schnee. Raus aus dem brennenden Wrack, über Eisschollen und Wale, durch die Gletscherröhre und vor der Lawine davon bis ins Lavafeld",
+            "Die Drohne zum Drunterrollen ist neu: viel größer, mit leuchtender Tafel und Pfeilen nach unten. Das gilt in allen Leveln"
           ]
         }
       ],

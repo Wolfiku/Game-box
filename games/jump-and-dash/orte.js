@@ -18,7 +18,7 @@ export const PLACES = [
 ];
 
 // Vieleck (gegen den Uhrzeigersinn, von vorn gesehen) entlang z ausziehen
-function prism(k, pts, z0, z1) {
+export function prism(k, pts, z0, z1) {
   const L = z1 - z0, n = pts.length; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; k.face([p[0], p[1], z0], [q[0] - p[0], q[1] - p[1], 0], [0, 0, L]); }
   for (const [z, s] of [[z1, 1], [z0, -1]]) { k.room(n, n * 3); const a = pts.map(p => k.v(p[0], p[1], z, 0, 0, s, p[0] * k.us, p[1] * k.us)); for (let i = 1; i < n - 1; i++) s > 0 ? k.tri(a[0], a[i], a[i + 1]) : k.tri(a[0], a[i + 1], a[i]); }
 }
@@ -142,7 +142,7 @@ function harbour(k, add, y0) {
   return t => { const an = fahrt.frei, X = 6.6 + fahrt.x; ship.position.x = X; licht.visible = an; pfeil.visible = an && fahrt.x < .1; licht.position.set(X, -y0, 14.4); pfeil.position.set(X - 1, 4.4 + abs(sin(t * 2.6)) * .9, 15); ship.position.y = -y0 + sin(t * .7) * .1; ship.rotation.z = sin(t * .55) * .008 + (fahrt.x > .1 ? .02 : 0); const q = (t * .09) % 1, w = q < .5 ? smooth(q / .42) : 1 - smooth((q - .5) / .42); load.position.set(3.9, 5 + 2.4 * sin(PI * w), 7 + 6.6 * w); load.rotation.z = sin(t * 1.7) * .03; beam.rotation.y = t * .7; };
 }
 
-function plane(k, tail = '#ff6a1f') { // Nase zeigt nach −z
+export function plane(k, tail = '#ff6a1f') { // Nase zeigt nach −z
   k.set('#f6f2ea', { g: .75 }).push().turn('x', -PI / 2); k.lathe([[0, -5.4], [.28, -5], [.62, -3], [.78, -1], [.78, 3.6], [.6, 4.7], [.3, 5.25], [0, 5.45]], 20, false).pop();
   k.set('#223', { g: .9 }).box(0, .42, -4.55, .72, .26, .5); k.set('#ffe2a8', { e: .5 }); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) k.box(s * .765, .16, -2.9 + i * .72, .05, .22, .3);
   k.set('#dfe3e6', { g: .7 }); const wing = (x0, z0, x1, z1, c0, c1, y0, y1, th) => { for (const s of [-1, 1]) { const a = [s * x0, y0, z0], b = [s * x1, y1, z1]; for (const q of [1, -1]) { k.room(4, 6); const A = k.v(a[0], a[1] + q * th, a[2], 0, q, 0, 0, 0), B = k.v(b[0], b[1] + q * th * .4, b[2], 0, q, 0, 1, 0), C = k.v(b[0], b[1] + q * th * .4, b[2] + c1, 0, q, 0, 1, 1), D = k.v(a[0], a[1] + q * th, a[2] + c0, 0, q, 0, 0, 1); s * q > 0 ? (k.tri(A, C, B), k.tri(A, D, C)) : (k.tri(A, B, C), k.tri(A, C, D)); } k.beam([a[0], a[1], a[2]], [b[0], b[1], b[2]], th * 2); } };

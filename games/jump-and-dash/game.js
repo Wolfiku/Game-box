@@ -18,6 +18,8 @@ import { LEVEL6, LEVEL6B } from './level6.js';
 import { Hafen, Hafenverkehr } from './hafen.js';
 import { LEVEL7 } from './level7.js';
 import { Flughafen, Flughafenverkehr } from './flughafen.js';
+import { LEVEL8 } from './level8.js';
+import { Schnee, Schneeverkehr } from './schneewelt.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -27,6 +29,7 @@ import { Sound } from './sound.js';
 import { setLook, tint } from './look.js';
 import { WorldMap } from './karte.js';
 import { PLACES } from './orte.js';
+import { Eiskarte, ORTE2 } from './karte2.js';
 import { Stage, spline, TITLE_S, WAIT } from './stage.js';
 
 const $ = id => document.getElementById(id), body = document.body, KEY = 'jumpanddash_v1';
@@ -41,7 +44,7 @@ const O = [.765, .79], S0 = -LEVEL.runUp, T1 = TITLE_S, INTRO = [
   [1.62, [.42, 1.12, S0 + 3.1], [0, 1.18, S0], -8], [1.95, [1.0, 1.2, S0 + 2.5], [0, 1.2, S0], -10], [2.35, [2.7, 1.1, S0 + .5], [0, 1, S0 + .4], 0], [2.75, [2.3, 1.0, S0 - 2.6], [0, 1.1, S0 + 3], 8], [3.2, [1.3, 1.15, S0 - 3.2], [0, 1.2, S0 + 9], 9]];
 // Ende: Sekunden nach dem letzten Schlag, in denen JUMP, AND, ROLL einschlagen – genau auf den Taktschlägen
 const LAND = [9, 10, 11].map(b => b * BEAT), CREDIT = [6.3, 10.3, 10.9], ROUND = 27;
-const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr], park: [LEVEL5, Park, Rummel], hafen: [LEVEL6, Hafen, Hafenverkehr, LEVEL6B], flughafen: [LEVEL7, Flughafen, Flughafenverkehr] }; // Level, Kulisse, Hindernisse, Geheimweg
+const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr], park: [LEVEL5, Park, Rummel], hafen: [LEVEL6, Hafen, Hafenverkehr, LEVEL6B], flughafen: [LEVEL7, Flughafen, Flughafenverkehr], absturz: [LEVEL8, Schnee, Schneeverkehr] }; // Level, Kulisse, Hindernisse, Geheimweg
 const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 
 class Game {
@@ -64,7 +67,7 @@ class Game {
     const at = this.gate = this.world.at(this.world.gateH, 0, 0); this.gateF = this.path.hall(this.world.gateH, newFrame());
     this.outside = new Outside(this.scene); await run(this.outside.build(at, this.path, this.path.B(LEVEL.gate)), .75, .95);
     this.things = new Things(this.scene, this.path, this.data); this.robot = new Robot(); this.scene.add(this.robot.root); this.sparks = new Sparks(this.scene); this.trail = new Trail(this.scene); motes(this.scene);
-    this.title = new Title(this.scene); this.stage = new Stage(this.scene, this.path); this.map = new WorldMap(this); await run(this.map.build(), .95, 1); this.resize();
+    this.title = new Title(this.scene); this.stage = new Stage(this.scene, this.path); this.map = new WorldMap(this); this.karten = [this.map]; await run(this.map.build(), .95, 1); this.resize();
     // Rücksetzpunkte: nahe an jedem 16. Schlag, aber nie kurz vor einem Hindernis
     this.points = []; for (let b = 0; b < LEVEL.beats - 8; b += LEVEL.checkpointEvery) { let q = b; while (q > 0 && LEVEL.rows.some(([x]) => x > q - .5 && x < q + 1.9)) q -= .5; this.points.push(q); }
     this.sets = { werk: { level: this.level, path: this.path, data: this.data, world: this.world, things: this.things, points: this.points } }; this.warm(); show(1); await document.fonts?.ready;
@@ -90,14 +93,19 @@ class Game {
   get rand() { const b = this.t / BEAT, q = this.level.sperre?.find(([a, e]) => b >= a + (this.geheim ? 0 : .6) && b < e); return q ? [q[2], q[3]] : [0, 2]; }
   use(id) { this.geheim = ''; Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
   launch(id) { this.wipe(() => { this.map.close(); this.use(id); this.reset(false); }, this.make(id)); }
-  get place() { return PLACES.findIndex(p => p.id === this.level.id); }
+  get place() { return Math.max(0, [PLACES, ORTE2][this.welt - 1].findIndex(p => p.id === this.level.id)); }
+  get welt() { return this.level.welt || 1; }
+  // Die zweite Karte entsteht erst, wenn man sie braucht
+  *atlas(w) { if (this.karten[w - 1]) return; const k = new Eiskarte(this); for (const v of k.build()) yield v; k.resize(innerWidth, innerHeight); this.karten[w - 1] = k; }
+  karte(w, tour, at) { this.wipe(() => { if (this.state === 'map') this.map.close(); this.toMap(tour, at, w); }, this.atlas(w)); }
+  wechsel(w) { const neu = w === 2 && !this.save.welt2; if (neu) { this.save.welt2 = 1; this.store(); } this.karte(w, neu, w === 1 ? 6 : 0); }
   get mine() { return ((this.save.levels ??= {})[this.level.id] ??= { done: 0, best: 0, far: 0, tries: 0 }); }
 
   // ── Größe und Leistung ──────────────────────────────────────────────────────
   resize() {
     const w = innerWidth, h = innerHeight; if (!w || !h) return; const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt((FINGER ? 1.6e6 : 1.9e6) / (w * h))) * [1, .82, .66, .52][this.level_ ?? 0];
     this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.size(Math.round(w * dpr), Math.round(h * dpr), (this.level_ ?? 0) < 2 ? FINGER ? 2 : 4 : 0);
-    this.asp = w / h; this.cam.aspect = this.asp; this.map?.resize(w, h);
+    this.asp = w / h; this.cam.aspect = this.asp; (this.karten || (this.map ? [this.map] : [])).forEach(k => k.resize(w, h));
   }
   pace(ms) { // zu langsam: Auflösung stufenweise senken
     if (ms > 100 || document.hidden || this.wiping) return; this.frames.push(ms); if (this.frames.length < 50) return; const avg = this.frames.sort((a, b) => a - b)[25]; this.frames = [];
@@ -116,7 +124,7 @@ class Game {
   }
   neu(schluss) {
     const alt = this.r, c = this.canvas.cloneNode(); try { alt.setAnimationLoop(null); alt.dispose(); } catch { /* war schon weg */ }
-    const klappt = () => { this.canvas.replaceWith(c); this.grafik(c); this.post.r = this.r; this.resize(); this.map?.schatten?.(); this.gut = null; this.hell = 0; if (this.bereit) this.los(); };
+    const klappt = () => { this.canvas.replaceWith(c); this.grafik(c); this.post.r = this.r; this.resize(); this.karten?.forEach(k => k.schatten()); if (this.state === 'map') this.map.licht(); this.gut = null; this.hell = 0; if (this.bereit) this.los(); };
     if (schluss) { // wartet auf den Knopf, dann geht es an derselben Stelle weiter
       const n = body.dataset.screen; this.aus = true; this.sound?.hold(true);
       return window.panne('Dein Gerät hat dem Spiel die Grafik weggenommen.', 'Grafikspeicher', () => { if (!this.bereit) return location.reload(); this.verlust = []; this.aus = false; try { klappt(); body.dataset.screen = n; this.sound?.hold(false); } catch { location.reload(); } });
@@ -140,7 +148,7 @@ class Game {
   reset(wait, quick) { // quick: nach einem Fehler sofort wieder im Lauf
     this.weiche(''); if (this.open) this.mine.tries++;
     Object.assign(this, { t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, stand: 0, g: G, dauer: JUMP_T, stufe: 0, seite: null, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
-    this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
+    this.vor = !quick && !wait && this.level.vorfilm || 0; this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
     $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); if (!wait) body.dataset.screen = 'intro'; this.post.u.dark.value = 0; $('fail').classList.remove('on'); $('done').hidden = true; $('best').hidden = !(this.open && this.mine.far > .02 && !this.mine.done); $('best').style.left = this.open ? this.mine.far * 100 + '%' : 0;
   }
   start() { if (this.state !== 'title' || !this.hold) return; this.hold = false; this.sound.unlock(); this.sound.sfx('tap'); body.dataset.screen = 'intro'; }
@@ -149,7 +157,7 @@ class Game {
     if (cold) { this.reset(false); this.t = this.path.end + 9; this.o = 14; this.title.hit = false; this.placeTitle(); this.title.land(this.o, LAND); }
     this.screen('menu'); this.labels();
   }
-  toMap(tour, at = 0) { this.sound.roar(0); $('done').hidden = true; this.screen('map'); this.map.open(tour, at); }
+  toMap(tour, at = 0, w = 1) { this.map = this.karten[w - 1]; this.sound.roar(0); $('done').hidden = true; this.screen('map'); this.map.open(tour, at); }
   calm() { return calm(); }
   // Der Schriftzug vom Anfang, jetzt groß über der Straße. Im Querformat links, damit rechts die Knöpfe Platz haben
   placeTitle() { const tall = this.asp < 1, m = this.title.group.matrix; this.things.place(this.camEnd + 11.6, tall ? 0 : -4.6, tall ? 7.2 : 5.2, m); m.scale(this.v.a.setScalar(tall ? 1 : .92)); this.title.group.matrixWorldNeedsUpdate = true; }
@@ -176,8 +184,8 @@ class Game {
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
     addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
-    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.wipe(() => this.open ? this.toMap(false, this.place) : this.toMenu(true)); });
-    on('d-map', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(false, this.place)); }); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
+    on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.open ? this.karte(this.welt, false, this.place) : this.wipe(() => this.toMenu(true)); });
+    on('d-map', () => { this.sound.sfx('tap'); this.karte(this.welt, false, this.place); }); document.querySelectorAll('#welten button').forEach(b => b.addEventListener('click', () => { const w = +b.dataset.welt; if (this.state !== 'map' || this.wiping || this.map.reise || this.map.flugT || this.map.nr === w) return; this.sound.sfx('tap'); this.wechsel(w); })); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
     on('go', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(true)); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
@@ -189,7 +197,7 @@ class Game {
 
   // ── Steuerung ───────────────────────────────────────────────────────────────
   input(d) {
-    if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
+    if (this.vor > .8) { this.vor = .8; return; } if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
     if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), ...this.rand); if (l !== this.lane && !this.fly ? this.hinüber(l) : l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
     else if (this.fly) return;
     else if (d === 'up') { const hole = this.ground < -50; if (hole ? this.coyote <= 0 : this.y - this.ground > .55 && !(this.coyote > 0 && this.vy <= 0)) this.next = ['up', .16]; else this.jump(); }
@@ -222,6 +230,7 @@ class Game {
   step(dt) {
     const P = this.path;
     if (this.hold) { this.waited += dt; if (this.waited > 9) this.hold = false, body.dataset.screen = 'intro'; else return; }
+    if (this.vor > 0) { this.vor = Math.max(0, this.vor - dt); return; } // Film vor dem Lauf: die Uhr des Levels steht noch
     if (this.dead) { const w = this.open ? .85 : 0; this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45 - w) / .3)); if (this.dead > .8 + w) this.open ? this.reset(false, true) : this.respawn(); return; }
     this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); let d = dt * this.slow; const t0 = this.t; if (this.geheim && this.state === 'outro') { this.halt = smooth((P.total + 104 - this.s) / 46); d *= Math.max(this.halt, .0001); } else this.halt = 1; // vorn am Bug bleibt er stehen und winkt
     this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
@@ -244,7 +253,7 @@ class Game {
     if (!this.open && !this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
     if (this.t > P.end && this.state === 'play') this.finish();
     if (this.state === 'outro' || this.state === 'menu') {
-      this.o += this.open ? dt : d; if (this.open) { const film = this.world.schluss; if (this.o > (film ? 12 : 1.6) && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (!film && this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
+      this.o += this.open ? dt : d; if (this.open) { const film = this.world.schluss; if (this.o > (film ? this.level.filmEnde ?? 12 : 1.6) && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (!film && this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
       if (o > 1.2) { if (!this.title.placed) { this.title.placed = true; this.placeTitle(); } const hits = this.title.land(o, LAND); if (hits.length && o < 9) this.thump(hits); }
       if (this.state === 'outro') { if (o > CREDIT[0] && !c.className) c.className = 'on'; if (o > CREDIT[1] && c.className === 'on') c.className = 'on off'; if (o > CREDIT[2]) this.toMenu(false); }
       if (this.t > P.end + ROUND) { this.t = P.end + .05; this.trail.reset(); } // im Menü rennt er immer wieder unter der Schrift durch
@@ -325,7 +334,7 @@ class Game {
     R.update(dt * Math.max(.15, this.slow), { run: sch ? sch.lauf : run, sit: sch ? sch.sitz : 0, y: this.y - this.base - this.stufe, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1, wave: sch ? sch.winkt : halt < .05 ? 1 : 0, happy: !!sch && sch.winkt > .3 });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9)); if (sch) for (let i = 0; i < 3; i++) hero[i] = sch.m.elements[12 + i] + (i === 1 ? .9 : 0);
     this.rig(dt, s, beat, F, hero, still);
-    if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, true); } else this.works(dt, t, s, h, beat, tau, end);
+    if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, !(this.vor > 3)); } else this.works(dt, t, s, h, beat, tau, end);
     const cam = this.cam.position;
     // Spur, Funken, Uniformen relativ zur Kamera
     const spd = clamp((P.S(t + .01) - P.S(t - .01)) / .02 / 46), pow = run * (this.dead ? 0 : 1) * spd; if (sch) this.trail.reset(); else if (t > P.t0) this.trail.update([0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + (this.rollT > 0 ? .5 : .95)) - F.t[i] * .45), F.r, (this.rollT > 0 ? .34 : .17) + clamp(end / 6) * .55, pow * (.95 + clamp(end / 4) * .25), .55 + clamp(end / 4) * 1.9); // draußen wird die Spur lang, damit man ihn weit weg noch sieht
@@ -336,7 +345,7 @@ class Game {
     this.kick = (this.kick ?? 0) * Math.exp(-3.2 * dt); if (!this.dead) this.glitch *= Math.exp(-9 * dt); u.speed.value = still ? 0 : (pow * (1 - smooth(end / 1.6)) * (.55 + .45 * smooth((spd - .6) / .4)) + this.kick * .7) * this.slow; u.flash.value = still ? 0 : this.kick * .1; u.glitch.value = still ? 0 : this.glitch; u.dark.value = still ? this.glitch : 0; u.t.value = this.time % 100; u.tint.value.copy(tint); u.bloom.value = .5; u.tilt.value = 0; this.r.setClearColor(this.back_ ??= new THREE.Color()); this.back_.setRGB(...U.uFogB.value.toArray()); this.r.setClearColor(this.back_, 1);
     this.shutter(dt);
     // Ton und Anzeige
-    if (menu || this.o > (sch ? 15 : this.open ? 5 : 9.5)) this.sound.menu(dt); else if (!this.dead && !this.hold) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
+    if (menu || this.o > (sch ? 15 : this.open ? 5 : 9.5)) this.sound.menu(dt); else if (!this.dead && !this.hold && !(this.vor > 0)) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
     this.r.info.reset(); this.post.render(this.scene, this.cam); this.wacht(dt);
   }
 
@@ -382,6 +391,7 @@ class Game {
       const w = 1 - smooth((tau - 2.7) / 1), q = P.at(TITLE_S, C), at = j => { const [x, y, z] = spline(INTRO, tau, j); return [0, 1, 2].map(i => q.p[i] + q.r[i] * x + q.u[i] * y + q.t[i] * (z - TITLE_S)); }, near = 1 - smooth(tau / .5), a = still ? 0 : this.time;
       A3(V.a, at(1)); A3(V.b, at(2)); if (!tall) V.a.lerp(V.b, near * .22); V.a.x += Math.sin(a * .5) * .55 * near; V.a.y += Math.sin(a * .37) * .2 * near; V.p.lerp(V.a, w); V.l.lerp(V.b, w); V.u.lerp(V.c.set(0, 1, 0), w).normalize(); fov += (base + spline(INTRO, tau, 3) * (tall ? .7 : 1) - fov) * w; this.camH = P.hOf(S0);
     }
+    if (this.vor > 0) { const v = this.level.vorfilm - this.vor, q = this.world.auftakt(v, this.asp), w = smooth(this.vor / .8); V.p.lerp(q.p, w); V.l.lerp(q.l, w); V.u.lerp(q.u, w).normalize(); fov += (base + q.wide - fov) * w; }
     this.shake *= Math.exp(-5.5 * dt); const q = still ? 0 : this.shake * .22; if (q > .001) { V.p.x += Math.sin(this.time * 91) * q; V.p.y += Math.sin(this.time * 77 + 1) * q; V.l.x += Math.sin(this.time * 83 + 2) * q; }
     this.cam.position.copy(V.p); this.cam.up.copy(V.u); this.cam.lookAt(V.l); if (roll || this.side) this.cam.rotateZ((roll * .0175) - this.side * .035 * k); this.cam.fov = fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }

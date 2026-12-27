@@ -4,7 +4,7 @@
 import { THREE, M, U, TEX as T, rng } from './gl.js';
 import { Kit, Glow, Pool } from './kit.js';
 import { newFrame, curve, smooth, clamp, BEAT } from './path.js';
-import { LANE, crawler, saw, drone, blades, nut, pool } from './things.js';
+import { LANE, crawler, saw, drone, drohne, blades, nut, pool } from './things.js';
 import * as F from './fahrzeuge.js';
 import { letterGeo } from './fx.js';
 import { setLook } from './look.js';
@@ -50,7 +50,7 @@ export class Treibgut {
       for (const o of this.data.obstacles) {
         const d = o.s - s; if (d < -18 || d > 290 || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, 0, X);
         if (o.type === 'c') { X.multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s0)) * .07, 0)); P.c.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .72, .4, .5)).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(B); } P.gj.add(o.m ??= this.place(o.s, o.x, 0), 1, 1, 1, k); }
-        else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); X.multiply(A.makeTranslation(sin(time * 2.4 + o.s0) * .12, 1.95 + sin(time * 4 + o.s0) * .07, 0)); P.d.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
+        else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); drohne(P, X, time, o.s0); }
         else if (o.type === 'o') { const t = now - (o.T - FALLZEIT), y = t < 0 ? 38 * t * t + 5 * -t : Math.max(0, sin(Math.min(1, t * 4.5) * PI) * .5); P.ziel.add(X, 1, 1, 1, k * (.75 + .35 * sin(time * 14))); if (t > -1.1) { if (t > 0) dark(X, 1.15, 1.8); X.multiply(A.makeTranslation(0, y, 0)).multiply(A.makeRotationY(o.s0)).multiply(A.makeRotationX(Math.min(0, t) * 5)); P.o.add(X); } }
         else if (o.type === 'b') { P.gJ.add(X, 1, 1, 1, k); dark(X, 3.4, 1.1); X.multiply(A.makeTranslation(0, .5 + Math.abs(sin(time * 9 + o.s0)) * .07, 0)).multiply(A.makeRotationX(-(o.s0 - o.s) / .5)); P.b.add(X); }
         else if (o.type === 'x') { dark(X, 1, 1.4); P.x.add(X); P.gx.add(X, 1, 1, 1, k); }

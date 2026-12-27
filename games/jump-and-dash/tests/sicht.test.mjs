@@ -10,6 +10,7 @@ import { LEVEL4 } from '../level4.js';
 import { LEVEL5 } from '../level5.js';
 import { LEVEL6, LEVEL6B } from '../level6.js';
 import { LEVEL7 } from '../level7.js';
+import { LEVEL8 } from '../level8.js';
 import { layout, advance } from '../things.js';
 
 export const MIN = 1.15; // Sekunden zwischen "frei zu sehen" und "da"
@@ -34,4 +35,4 @@ export function sightTimes(level) {
 }
 
 // Der Balken zwischen den beiden Loopings im Freizeitpark ist so gewünscht und kommt etwas schneller
-for (const L of [LEVEL, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVEL6B, LEVEL7]) test(`${L.name}: jedes Hindernis ist mindestens ${MIN} s vorher zu sehen`, () => assert.deepEqual(sightTimes(L).filter(r => r.sicht < (L === LEVEL5 && r.beat === 54.2 ? .75 : MIN)).map(r => `Schlag ${r.beat} ${r.code}: ${r.sicht} s`), []));
+for (const L of [LEVEL, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVEL6B, LEVEL7, LEVEL8]) test(`${L.name}: jedes Hindernis ist mindestens ${MIN} s vorher zu sehen`, () => assert.deepEqual(sightTimes(L).filter(r => r.sicht < (L === LEVEL5 && r.beat === 54.2 ? .75 : MIN)).map(r => `Schlag ${r.beat} ${r.code}: ${r.sicht} s`), []));

@@ -83,6 +83,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: 1, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .3 }],
     still: n => n >= 366 && n < 384 || n >= 748 && n < 767 || n >= 1122 && n < 1142, hits: [384, 767, 1142]
   },
+  // Absturz im Schnee: h-Moll, anfangs karg wie der Sturm, unterm Polarlicht weit, im Lavafeld schwer
+  absturz: {
+    dark: [[35, [54, 59, 62]], [43, [55, 59, 62]], [38, [57, 62, 66]], [33, [57, 61, 64]]], light: [[43, [59, 62, 67]], [38, [62, 66, 69]], [35, [59, 62, 66]], [33, [61, 64, 69]]], bright: [2, 5, 6], low: 0, end: [38, [62, 66, 69, 74]],
+    lead: [[0, 71], [4, 74], [6, 78], [8, 76], [14, 74], [16, 71], [20, 74], [22, 79], [24, 78], [30, 74], [32, 78], [36, 81], [38, 83], [40, 81], [44, 78], [48, 76], [52, 73], [54, 76], [56, 81], [60, 78]],
+    mix: [
+      { kick: 1, snare: .7, hat: 1, bass: 2, arp: .5, pad: .9, lead: .2, metal: .7 }, { kick: 1, snare: .9, hat: 2, bass: 3, arp: .8, pad: .7, lead: .7, metal: .2 },
+      { kick: 1, snare: .9, hat: 1, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: .8, hat: 2, bass: 3, arp: 1, pad: .8, lead: .5, metal: .3 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .5, lead: .6, metal: .9 }, { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .7, metal: 1 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: 1, metal: .6 }],
+    still: n => n >= 368 && n < 387 || n >= 664 && n < 684 || n >= 1044 && n < 1063, hits: [387, 684, 1063]
+  },
   // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
   schiff: {
     dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]]], bright: [5, 6, 7], low: 0, end: [34, [65, 70, 74, 77]],
