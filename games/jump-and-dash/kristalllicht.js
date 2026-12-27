@@ -131,7 +131,15 @@ ${COMMON}
 ${WELLE}
 void main() { vec3 N = normalize(vN), V = normalize(-vP); float D = length(vP), r = 1. - abs(dot(N, V)), w = welle(vP), streif = smoothstep(.30, .0, abs(fract(vUv.x * 8.) - .5)) * .30; vec3 c = vT.rgb * (vUv.y < 0. ? .32 * (1. + vUv.y * .8) : .10 + .85 * r * r + streif * (.4 + vUv.y)) * (.75 + 1.8 * w); gl_FragColor = vec4(c * exp(-pow(D * uFogD, 1.5)) * smoothstep(2., 9., D), 1.); }`;
 
+// Lavafall: zähe Glut läuft herunter, dazwischen dunkle Krusten. uv = quer 0…1, Höhe
+const LAVA = /* glsl */`
+precision highp float; varying vec3 vP, vN; varying vec2 vUv;
+${COMMON}
+${HIMMEL}
+${WELLE}
+void main() { float q = vUv.x, h = vUv.y; vec4 a = texture2D(uNoise, vec2(q * .16, h * .020 + uTime * .055)), b = texture2D(uNoise, vec2(q * .55 + a.r * .1, h * .060 + uTime * .13)); float glut = smoothstep(.30, .66, a.g * .55 + b.r * .45), rand = smoothstep(0., .22, q) * smoothstep(1., .78, q), k = smoothstep(.10, .30, rand * (.45 + b.b)); if (k < .02) discard; vec3 c = mix(vec3(.10, .016, .008), vec3(2.3, .52, .05), glut * rand) + vec3(2.2, 1.3, .3) * pow(glut * rand, 6.) + vec3(.9, .2, .02) * welle(vP) * .5; gl_FragColor = vec4(fog(c, vP), k); }`;
+
 const doppelt = { side: THREE.DoubleSide };
 export const W10 = {
-  gemein, fels: mat(FELS_V, FELS, doppelt, gemein), kristall: mat(KRISTALL_V, KRISTALL, doppelt, gemein), see: mat(SEE_V, SEE, { transparent: true, depthWrite: false, side: THREE.DoubleSide }, gemein), bahn: mat(BAHN_V, BAHN, doppelt, gemein), kalei: mat(SEE_V, KALEI, doppelt, gemein), haut: mat(HAUT_V, HAUT, ADD, gemein)
+  gemein, fels: mat(FELS_V, FELS, doppelt, gemein), kristall: mat(KRISTALL_V, KRISTALL, doppelt, gemein), see: mat(SEE_V, SEE, { transparent: true, depthWrite: false, side: THREE.DoubleSide }, gemein), bahn: mat(BAHN_V, BAHN, doppelt, gemein), kalei: mat(SEE_V, KALEI, doppelt, gemein), haut: mat(HAUT_V, HAUT, ADD, gemein), lava: mat(SEE_V, LAVA, { transparent: true, side: THREE.DoubleSide }, gemein)
 };

@@ -352,8 +352,8 @@ const SAVE_INFO = {
     const h = s.levels?.hafen; if (h?.tries) facts.push(['Hafen', h.done ? `${h.best} von 450 Muttern` : `${Math.floor(h.far * 100)} % geschafft`]);
     const f = s.levels?.flughafen; if (f?.tries) facts.push(['Flughafen', f.done ? `${f.best} von 574 Muttern` : `${Math.floor(f.far * 100)} % geschafft`]);
     const x = s.levels?.absturz; if (x?.tries) facts.push(['Absturz im Schnee', x.done ? `${x.best} von 522 Muttern` : `${Math.floor(x.far * 100)} % geschafft`]);
-    const y = s.levels?.eisfall; if (y?.tries) facts.push(['Der Eisfall', y.done ? `${y.best} von 498 Muttern` : `${Math.floor(y.far * 100)} % geschafft`]);
-    const w = s.levels?.kristall; if (w?.tries) facts.push(['Kristallhöhle', w.done ? `${w.best} von 518 Muttern` : `${Math.floor(w.far * 100)} % geschafft`]);
+    const y = s.levels?.eisfall; if (y?.tries) facts.push(['Der Eisfall', y.done ? `${y.best} von 499 Muttern` : `${Math.floor(y.far * 100)} % geschafft`]);
+    const w = s.levels?.kristall; if (w?.tries) facts.push(['Kristallhöhle', w.done ? `${w.best} von 516 Muttern` : `${Math.floor(w.far * 100)} % geschafft`]);
     return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 398 } };
   },
   'games/kesselwerk/index.html': read => {

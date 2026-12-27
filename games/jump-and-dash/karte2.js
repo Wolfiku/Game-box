@@ -10,8 +10,8 @@ import * as Z from './schneeteile.js';
 const { EIS, EIS2, SCHNEE, BASALT, GLUT, FEUER, WARM, PI } = Z, { sin, cos, abs, max, min } = Math, N = 7, ss = (x, a, b) => smooth(clamp((x - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
 export const ORTE2 = [
   { name: 'Absturz im Schnee', text: 'Raus aus dem Wrack, über den Eissee und vor der Lawine davon. Am Horizont glüht der Vulkan.', open: true, id: 'absturz', nuts: 522 },
-  { name: 'Der Eisfall', text: 'Ein Wasserfall, mitten im Sturz gefroren. Senkrecht hinauf bis über die Wolken, dann taut alles.', open: true, id: 'eisfall', nuts: 498 },
-  { name: 'Die Kristallhöhle', text: 'Tief im Berg leuchtet jeder Schritt. Ein Dom aus Riesenkristallen, eine Mine und jemand, der dort wohnt.', open: true, id: 'kristall', nuts: 518 },
+  { name: 'Der Eisfall', text: 'Ein Wasserfall, mitten im Sturz gefroren. Senkrecht hinauf bis über die Wolken, dann taut alles.', open: true, id: 'eisfall', nuts: 499 },
+  { name: 'Die Kristallhöhle', text: 'Tief im Berg leuchtet jeder Schritt. Ein Dom aus Riesenkristallen, eine Mine und jemand, der dort wohnt.', open: true, id: 'kristall', nuts: 516 },
   { name: 'Die Gletscherbahn', text: 'Von Gondel zu Gondel, weit über den Spalten.' },
   { name: 'Die heißen Quellen', text: 'Hier taut das Eis. Achtung, die Geysire haben ihren eigenen Takt.' },
   { name: 'Die Lavahöhlen', text: 'Auf Steinplatten den glühenden Fluss hinunter.' },

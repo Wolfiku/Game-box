@@ -88,7 +88,7 @@ export const spot = (o, t) => { if (!o.v) return o.s0; if (o.type === 'b' && t <
 
 // Aus den Reihen im Level wird die Liste der Hindernisse und die Mutternspur entlang der Ideallinie
 export function layout(level, path) {
-  const obstacles = [], decks = [], gaps = [], flights = [], rows = level.rows.map(([beat, code, line, o = {}]) => ({ beat, code, line, ...o }));
+  const obstacles = [], decks = [], gaps = [], flights = [], huepfer = [], rows = level.rows.map(([beat, code, line, o = {}]) => ({ beat, code, line, ...o }));
   const jam = b => { const j = level.jam?.find(([, a, z]) => b >= a && b <= z); return j && j[0] * BEAT; };
   const put = o => { o.s = o.s0 = path.B(o.beat); o.T = o.beat * BEAT; if (o.v > 0) o.go = jam(o.beat); obstacles.push(o); };
   const single = (beat, i, c, x) => {
@@ -97,14 +97,15 @@ export function layout(level, path) {
   };
   for (const row of rows) {
     const { beat, code } = row; row.s = path.B(beat);
-    if (code === 'ggg' || code === 'FFF') (code[0] === 'g' ? gaps : flights).push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d) });
+    if (code === 'hhh') huepfer.push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d), hoch: row.hoch ?? 3.6, line: row.line }); // Federsprung: hebt von selbst ab, in der Luft wird gelenkt
+    else if (code === 'ggg' || code === 'FFF') (code[0] === 'g' ? gaps : flights).push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d) });
     else if (code === 'jjj' || code === 'rrr' || code === 'bbb') { const c = code[0], one = row.dach > 1; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: row.dach === 3 ? level.deckTop : TOP, v: one ? row.v ?? LKW : 0 }) }); }
     else [...code].forEach((c, i) => { if (c !== '_') single(beat, i, c, row); });
   }
   for (const [beat, lane, c] of level.traffic || []) single(beat, lane, c, {});
   // Im Hafen wartet der Gegenverkehr vor dem nächsten Hindernis und fährt erst von dort los, statt hindurchzufahren
   if (level.fork || level.wartet) for (const o of obstacles) if (o.v < 0 && o.type !== 'b') { const q = Math.min(...obstacles.filter(n => !n.v && n.s0 > o.s0).map(n => n.s0)); o.go = o.T + Math.max(0, q - 2 - o.len - o.s0) / o.v; }
-  const data = { obstacles, rows, decks, gaps, flights }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows);
+  const data = { obstacles, rows, decks, gaps, flights, huepfer }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows);
   if (level.muttern) { const N = data.nuts, a = N.findIndex(n => n.s0 > path.B(level.fork)) + 1, zu = N.length - level.muttern, je = (N.length - a) / zu; for (let i = zu - 1; i >= 0; i--) N.splice(Math.floor(a + i * je), 1); } // auf beiden Wegen gleich viele: hinter der Gabelung gleichmäßig ausdünnen
   return data;
 }
@@ -125,12 +126,13 @@ function classic(level, path, rows) {
 // Brücke: die Spur läuft auch über die Dächer (dort fahren die Muttern mit) und durch die Luft
 const FLUG = [1, 1, 2, 2, 1, 0, 0, 1, 1, 1];
 export const flightY = u => 4.4 * 4 * u * (1 - u);
-function trail(level, path, { rows, decks, gaps, flights }, jam) {
+function trail(level, path, { rows, decks, gaps, flights, huepfer }, jam) {
   const nuts = [], add = (b, lane, y, v = 0) => { const s = path.B(b); nuts.push({ s, s0: s, T: b * BEAT, v, go: v ? jam(b) : undefined, x: (lane - 1) * LANE, y, got: 0 }); };
   for (let b = 3; b < level.gate - 1; b += .5) {
     // Auf dem Wasser: auf dem Floß, auf das man als Nächstes gehört, dazwischen im Bogen
     if (level.water?.some(w => b > w[0] && b < w[1] + .2)) { const mine = decks.filter(d => rows.some(r => r.beat === d.beat && r.line === d.lane)), on = mine.filter(d => b >= d.beat && b <= d.end), d = on.filter(d => b > d.beat + .5).at(-1) || on[0], nx = mine.find(d => d.beat > b), pv = mine.filter(d => d.end < b).at(-1); if (d) add(b, d.lane, level.deckTop + (rows.some(r => r.code === 'rrr' && Math.abs(r.beat - b) < .6) ? .5 : .75), d.v); else if (nx || pv) add(b, (nx || pv).lane, 2.1); continue; }
     const fl = flights.find(f => b > f.beat - .2 && b < f.end + .2); if (fl) { const u = (b - fl.beat) / (fl.end - fl.beat); if (u > 0 && u < 1) add(b, FLUG[Math.floor(u * FLUG.length)], .75 + flightY(u)); continue; }
+    const hu = huepfer.find(h => b >= h.beat && b <= h.end); if (hu) { const u = (b - hu.beat) / (hu.end - hu.beat), z = rows.find(r => r.beat > hu.beat && r.code !== 'hhh'); add(b, u < .3 ? hu.line : z?.line ?? hu.line, .75 + hu.hoch * 4 * u * (1 - u)); continue; }
     const i = rows.findIndex(r => r.beat > b - .6), next = rows[i], prev = rows[i - 1], want = r => r.code[0] === 'F' ? 1 : r.line;
     const wave = level.slalom?.find(w => b > w[0] && b < w[1]), lane = wave ? [2, 2, 1, 0, 0, 1][Math.floor((b - wave[0]) / .75) % 6] : next && next.beat - b < 1.9 ? want(next) : prev ? want(prev) : 1, near = [prev, next].find(r => r && Math.abs(r.beat - b) < .8), on = decks.find(d => d.lane === lane && b >= d.beat && b <= d.end), old = decks.find(d => b >= d.beat && b <= d.end);
     const jump = decks.find(d => !d.ramp && b > d.beat - .95 && b < d.beat + .35), hole = gaps.find(g => b > g.beat - .3 && b < g.end + .3);

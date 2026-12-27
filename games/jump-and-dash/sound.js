@@ -228,6 +228,7 @@ export class Sound {
     else if (name === 'kanone') { this.osc('sine', 130, t, 1.3, E(.95, 1.3, .001), 24); this.noise(t, 1.4, .8, 'lowpass', 3200, .6, F, 70); this.noise(t, .12, .4, 'highpass', 1500, .6, F); this.clank(t, .3); }
     else if (name === 'geheim') [69, 74, 77, 81, 86, 89].forEach((n, i) => { const e = this.env(t + i * .075, .11, .6, F, .004); e.connect(this.echo); this.osc('sine', hz(n), t + i * .075, .55, e); this.osc('triangle', hz(n + 12), t + i * .075, .3, this.env(t + i * .075, .03, .3, F, .004)); });
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
+    else if (name === 'feder') { this.osc('triangle', 180, t, .34, E(.5, .34, .002), 900); this.osc('sine', 90, t, .22, E(.6, .22, .002), 300); this.noise(t, .4, .2, 'bandpass', 600, .9, F, 3400); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }
 }
