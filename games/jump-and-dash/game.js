@@ -109,7 +109,7 @@ class Game {
   screen(n) { this.state = n; body.dataset.screen = n; }
   reset(wait, quick) { // quick: nach einem Fehler sofort wieder im Lauf
     if (this.open) this.mine.tries++;
-    Object.assign(this, { t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
+    Object.assign(this, { t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, stand: 0, g: G, dauer: JUMP_T, stufe: 0, seite: null, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
     this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
     $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); if (!wait) body.dataset.screen = 'intro'; this.post.u.dark.value = 0; $('fail').classList.remove('on'); $('done').hidden = true; $('best').hidden = !(this.open && this.mine.far > .02 && !this.mine.done); $('best').style.left = this.open ? this.mine.far * 100 + '%' : 0;
   }
@@ -160,13 +160,25 @@ class Game {
   // ── Steuerung ───────────────────────────────────────────────────────────────
   input(d) {
     if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
-    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), 0, 2); if (l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
+    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), 0, 2); if (l !== this.lane && !this.fly ? this.hinüber(l) : l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
     else if (this.fly) return;
     else if (d === 'up') { const hole = this.ground < -50; if (hole ? this.coyote <= 0 : this.y - this.ground > .55 && !(this.coyote > 0 && this.vy <= 0)) this.next = ['up', .16]; else this.jump(); }
     else if (this.y - this.base > .05) { this.vy = -30; this.next = ['down', .4]; } else this.roll();
   }
   get base() { return this.ground > -50 ? this.ground : 0; }
-  jump() { this.vy = V0; this.coyote = 0; this.y = Math.max(this.y, this.base + .01); this.rollT = 0; this.flip = ++this.flips % 2 === 0 ? 1e-4 : 0; this.sound.sfx('jump'); this.puff(6, 5); }
+  // Der nächste Wagen, auf den man gleich hinüberkann. lane: nur auf dieser Spur
+  drüben(lane, bis = .98) { if (!this.open || this.stand < .1) return null; let n = null; for (const q of this.data.decks) { const w = q.T - this.t; if (q.ramp || w < .02 || w > bis || (lane === undefined ? Math.abs(q.lane - this.lane) > 1 : q.lane !== lane)) continue; if (!n || q.T < n.T) n = q; } return n; }
+  // Zur Seite vom Dach: Ist dort gerade kein Wagen, aber gleich einer, hüpft er von selbst hinüber. Zu früh gewischt wird kurz gemerkt
+  hinüber(lane) {
+    if (!this.open || this.stand < .1 || this.vy > 0 || !(this.y - this.ground < .06 && this.ground > .1) && !(this.coyote > 0)) return true; const s = this.s;
+    if (this.data.decks.some(q => q.lane === lane && s > q.s - .2 && s < q.s + q.len)) return true; const n = this.drüben(lane, .74); if (n) { this.jump(n); return true; }
+    if (this.drüben(lane, 1.4)) { this.seite = lane; return false; } return true;
+  }
+  jump(n) { // Über eine Lücke zum nächsten Wagen passt sich der Bogen an: Er landet immer ein Stück hinter der Kante
+    let T = JUMP_T, ziel = this.base; if (this.open && this.stand > .1) {
+      const q = this.data.decks.find(q => this.s > q.s - .2 && this.s < q.s + q.len && Math.abs(this.x - q.x) < 1.3), rest = q ? q.end * BEAT - this.t : 0; if (!n && rest < JUMP_T + .03) n = this.drüben(); if (n) { T = clamp(n.T - this.t + .13, .56, 1.06); ziel = n.top; }
+    }
+    const H = JUMP_H * (T / JUMP_T) ** .8; this.dauer = T; this.g = 8 * H / T ** 2; this.vy = 4 * H / T + (n ? (ziel - Math.max(this.y, this.base)) / T : 0); this.seite = null; this.coyote = 0; this.y = Math.max(this.y, this.base + .01); this.rollT = 0; this.flip = ++this.flips % 2 === 0 ? 1e-4 : 0; this.sound.sfx('jump'); this.puff(6, 5); }
   roll() { this.rollT = ROLL_T; this.sound.sfx('roll'); this.puff(8, 6); }
 
   // ── Ein Bild ────────────────────────────────────────────────────────────────
@@ -188,9 +200,9 @@ class Game {
     const tx = (this.lane - 1) * LANE, px = this.x; this.x += (tx - this.x) * (1 - Math.exp(-19 * d)); this.side += ((this.x - px) / Math.max(d, 1e-5) / 16 - this.side) * (1 - Math.exp(-20 * d));
     if (this.open) this.terrain(s, beat, d); const gr = this.ground;
     if (this.fly || this.dead) { /* terrain() führt den großen Sprung */ }
-    else if (this.y > gr || this.vy > 0) { this.vy -= G * d; this.y += this.vy * d; if (this.y <= gr) { this.y = gr; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : gr > 0 ? 'floss' : 'land'); if (gr > 1) this.shake = Math.max(this.shake, .16); this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
+    else if (this.y > gr || this.vy > 0) { this.vy -= this.g * d; this.y += this.vy * d; if (this.y <= gr) { this.stufe += gr - this.y; this.y = gr; this.g = G; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : gr > 0 ? 'floss' : 'land'); if (gr > 1) { this.shake = Math.max(this.shake, .12); this.puff(9, 5); } this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
     if (this.dead) return;
-    if (this.next && (this.next[1] -= d) < 0) this.next = null; if (this.flip) this.flip = Math.min(1, this.flip + d / (JUMP_T * .92)); if (this.flip >= 1) this.flip = 0; this.rollT = Math.max(0, this.rollT - d); this.safe = Math.max(0, this.safe - d);
+    if (this.next && (this.next[1] -= d) < 0) this.next = null; if (this.flip) this.flip = Math.min(1, this.flip + d / (this.dauer * .92)); if (this.flip >= 1) this.flip = 0; this.rollT = Math.max(0, this.rollT - d); this.safe = Math.max(0, this.safe - d);
     if (this.t > 0 && this.t < P.end) { this.hit(s); while (this.cp < this.points.length - 1 && beat >= this.points[this.cp + 1]) this.cp++; }
     // Tore zwischen den Hallen
     const z = Math.min(7, Math.floor(beat / 32)); if (z > this.zone && beat > 0) { this.zone = z; if (!this.open) this.sound.sfx('portal'); this.kick = 1; }
@@ -212,7 +224,9 @@ class Game {
     const D = this.data, x = this.x; let g = 0, wall = null; const fl = D.flights.find(c => s > c.a && s < c.b); if (fl || D.gaps.some(c => s > c.a && s < c.b)) g = -99;
     if (this.level.water?.some(w => beat > w[0] && beat < w[1])) g = -99;
     for (const q of D.decks) { const e = s - q.s, off = Math.abs(x - q.x); if (e < -.2 || e > q.len || off > 1.3) continue; const h = q.ramp ? q.top * Math.min(1, Math.max(0, e) / q.ramp) : q.top; if (this.y >= h - .8) g = Math.max(g, h); else if (q.lane === this.lane && off < 1.15) wall = [q, e]; }
-    const was = this.ground; this.ground = g; if (this.y <= was + .02 && this.vy <= 0 && g > -50) this.coyote = .12; else this.coyote -= d;
+    const was = this.ground; this.ground = g; if (this.y <= was + .02 && this.vy <= 0 && g > -50) this.coyote = g > .1 ? .16 : .12; else this.coyote -= d;
+    if (g > .1 && this.y <= g + .02) this.stand = g; else if (g > -50 && this.y <= g + .02) this.stand = 0;
+    if (this.seite !== null) { const l = this.seite; if (this.ground < .1 || this.drüben(l, .7)) { this.seite = null; if (this.hinüber(l)) { this.prev = this.lane; this.lane = l; } } }
     if (wall && !this.safe) { if (wall[1] < 2) return this.die(); this.lane = this.prev; this.sound.sfx('smash', .6); this.shake = .6; for (let i = 0; i < 14; i++) this.burstAt(s, x, 1, i % 2 ? [7, 4, 1] : [4, 4, 4.6], 9, .4); } // seitlich dagegen: man prallt ab
     if (this.fly) { const u = (beat - this.fly.beat) / (this.fly.end - this.fly.beat); if (u >= 1) { this.fly = null; this.y = this.vy = this.flip = 0; this.ground = 0; this.sound.sfx('land2'); this.shake = 1.1; this.kick = .8; this.puff(26, 9); for (let i = 0; i < 40; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 12, .6); } else { const y = flightY(u) + this.fly0 * (1 - u) ** 3; this.vy = (y - this.y) / Math.max(d, 1e-5); this.y = y; this.flip = clamp((u - .08) / .84) || 1e-4; if (u > .34 && !this.slowed) { this.slowed = true; if (!calm()) this.bullet = .55; } } }
     else if (fl && (this.y > .04 || this.vy > 0)) { this.fly = fl; this.fly0 = this.y; this.slowed = false; this.rollT = 0; this.next = null; this.sound.sfx('start'); this.kick = 1; this.shake = .5; for (let i = 0; i < 46; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 11, .6); }
@@ -268,10 +282,10 @@ class Game {
     U.uTime.value = this.time; U.uBeat.value = ((beat % 64) + 64) % 64; U.uHeroS.value = s;
     // Roboter
     const run = clamp(t < 0 ? (t - P.t0) / .7 : 1), R = this.robot, tau = t - P.t0 + WAIT, on = clamp((tau - 1.4) / .2);
-    if (t < 5 && !this.open) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); this.lift += (this.base - this.lift) * (1 - Math.exp(-7 * dt * this.slow)); // in die Knie vor dem Start
+    if (t < 5 && !this.open) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); { const auf = this.y - this.base < .05 || this.fly ? this.base : Math.max(this.base, Math.min(this.stand, this.y)); this.lift += (auf - this.lift) * (1 - Math.exp(-7 * dt * this.slow)); this.stufe *= Math.exp(-16 * dt); } // im Sprung bleibt die Kamera auf Dachhöhe. // in die Knie vor dem Start
     this.things.place(s, this.x, this.base, R.root.matrix); if (this.dead && this.fallen) { const d = this.dead; R.root.matrix.multiply(new THREE.Matrix4().makeTranslation(0, -d * 9 - d * d * 24, -d * 16)).multiply(new THREE.Matrix4().makeRotationX(-d * 4)); } else if (this.dead) { const d = this.dead, a = this.v.a; R.root.matrix.multiply(this.tmp ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(0, d * 9 - d * d * 13, d * 7)); R.root.matrix.multiply(new THREE.Matrix4().makeRotationX(d * 7)); void a; }
     if (menu || end > 0) this.x *= Math.exp(-3 * dt); R.root.matrixWorldNeedsUpdate = true;
-    R.update(dt * Math.max(.15, this.slow), { run, y: this.y - this.base, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1 });
+    R.update(dt * Math.max(.15, this.slow), { run, y: this.y - this.base - this.stufe, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1 });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9));
     this.rig(dt, s, beat, F, hero, still);
     if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, true); } else this.works(dt, t, s, h, beat, tau, end);
