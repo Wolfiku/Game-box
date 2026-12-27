@@ -349,6 +349,7 @@ const SAVE_INFO = {
     const d = s.levels?.staudamm; if (d?.tries) facts.push(['Staudamm', d.done ? `${d.best} von 420 Muttern` : `${Math.floor(d.far * 100)} % geschafft`]);
     const c = s.levels?.stadt; if (c?.tries) facts.push(['Stadt', c.done ? `${c.best} von 410 Muttern` : `${Math.floor(c.far * 100)} % geschafft`]);
     const p = s.levels?.park; if (p?.tries) facts.push(['Freizeitpark', p.done ? `${p.best} von 448 Muttern` : `${Math.floor(p.far * 100)} % geschafft`]);
+    const h = s.levels?.hafen; if (h?.tries) facts.push(['Hafen', h.done ? `${h.best} von 450 Muttern` : `${Math.floor(h.far * 100)} % geschafft`]);
     return { icon: 'nut', amount: s.total || 0, unit: 'Muttern', facts, goal: { label: 'Muttern im Werk', have: s.best || 0, target: 398 } };
   },
   'games/kesselwerk/index.html': read => {

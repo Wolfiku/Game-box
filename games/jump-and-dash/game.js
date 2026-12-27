@@ -14,6 +14,8 @@ import { LEVEL4 } from './level4.js';
 import { City, Verkehr } from './stadt.js';
 import { LEVEL5 } from './level5.js';
 import { Park, Rummel } from './park.js';
+import { LEVEL6, LEVEL6B } from './level6.js';
+import { Hafen, Hafenverkehr } from './hafen.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -37,7 +39,7 @@ const O = [.765, .79], S0 = -LEVEL.runUp, T1 = TITLE_S, INTRO = [
   [1.62, [.42, 1.12, S0 + 3.1], [0, 1.18, S0], -8], [1.95, [1.0, 1.2, S0 + 2.5], [0, 1.2, S0], -10], [2.35, [2.7, 1.1, S0 + .5], [0, 1, S0 + .4], 0], [2.75, [2.3, 1.0, S0 - 2.6], [0, 1.1, S0 + 3], 8], [3.2, [1.3, 1.15, S0 - 3.2], [0, 1.2, S0 + 9], 9]];
 // Ende: Sekunden nach dem letzten Schlag, in denen JUMP, AND, ROLL einschlagen – genau auf den Taktschlägen
 const LAND = [9, 10, 11].map(b => b * BEAT), CREDIT = [6.3, 10.3, 10.9], ROUND = 27;
-const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr], park: [LEVEL5, Park, Rummel] }; // Level, Kulisse, Hindernisse
+const LEVELS = { bruecke: [LEVEL2, Bridge, Traffic], staudamm: [LEVEL3, Dam, Treibgut], stadt: [LEVEL4, City, Verkehr], park: [LEVEL5, Park, Rummel], hafen: [LEVEL6, Hafen, Hafenverkehr, LEVEL6B] }; // Level, Kulisse, Hindernisse, Geheimweg
 const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 
 class Game {
@@ -74,10 +76,17 @@ class Game {
   // ── Level wechseln ──────────────────────────────────────────────────────────
   get open() { return this.level.whole; } // Brücke, Staudamm und Stadt: unter freiem Himmel und ohne Rücksetzpunkte
   *make(id) { // erst bauen, wenn man das Level wirklich startet. Läuft Stück für Stück hinter dem geschlossenen Tor
-    if (this.sets[id]) return; const [level, World, Things] = LEVELS[id], path = new Path(level); yield 0; const data = layout(level, path), world = new World(this.scene, path, data); yield 0; yield* world.build(); const things = new Things(this.scene, path, data); yield 1;
-    this.sets[id] = { level, path, data, world, things, points: [0] }; world.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); world.group.traverse(o => { o.visible = o.seen; }); world.group.visible = things.group.visible = false;
+    if (this.sets[id]) return; const [level, World, Things, neben] = LEVELS[id], path = new Path(level); yield 0; const data = layout(level, path), zweig = neben && { level: neben, path: new Path(neben) }; if (zweig) { yield 0; zweig.data = layout(neben, zweig.path); } const world = new World(this.scene, path, data, zweig); yield 0; yield* world.build(); const things = new Things(this.scene, path, data); if (zweig) things.vor(zweig.data); yield 1;
+    this.sets[id] = { level, path, data, world, things, points: [0], zweig }; world.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); world.group.traverse(o => { o.visible = o.seen; }); world.group.visible = things.group.visible = false;
   }
-  use(id) { Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
+  // Geheimer Ausgang: Bis zur Gabelung sind beide Strecken genau gleich. Wer dann ganz links läuft, wechselt mitten im Lauf hinüber
+  weiche(w) {
+    const S = this.sets[this.level.id], Z = w ? S.zweig : S; if (!S.zweig || this.path === Z.path) { this.geheim = w; return; } const alt = this.data; this.sound.setSong(w || this.level.id); Object.assign(this, { level: Z.level, path: Z.path, data: Z.data, geheim: w }); Object.assign(this.things, { path: Z.path, data: Z.data }); if (!w) return;
+    const an = Z.path.B(Z.level.fork), her = new Map(alt.nuts.map(n => [Math.round(n.s0 * 10) + '|' + n.x, n.got])); for (const n of Z.data.nuts) n.got = n.s0 < an + 6 && her.get(Math.round(n.s0 * 10) + '|' + n.x) || 0; for (const o of Z.data.obstacles) { o.gone = o.beat < Z.level.fork; o.past = o.horn = 0; } advance(Z.data, this.t); this.sound.sfx('geheim');
+  }
+  // Spuren, zwischen denen man gerade wechseln darf
+  get rand() { const b = this.t / BEAT, q = this.level.sperre?.find(([a, e]) => b >= a + (this.geheim ? 0 : .6) && b < e); return q ? [q[2], q[3]] : [0, 2]; }
+  use(id) { this.geheim = ''; Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
   launch(id) { this.wipe(() => { this.map.close(); this.use(id); this.reset(false); }, this.make(id)); }
   get place() { return PLACES.findIndex(p => p.id === this.level.id); }
   get mine() { return ((this.save.levels ??= {})[this.level.id] ??= { done: 0, best: 0, far: 0, tries: 0 }); }
@@ -127,7 +136,7 @@ class Game {
   // ── Zustände ────────────────────────────────────────────────────────────────
   screen(n) { this.state = n; body.dataset.screen = n; }
   reset(wait, quick) { // quick: nach einem Fehler sofort wieder im Lauf
-    if (this.open) this.mine.tries++;
+    this.weiche(''); if (this.open) this.mine.tries++;
     Object.assign(this, { t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, stand: 0, g: G, dauer: JUMP_T, stufe: 0, seite: null, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
     this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
     $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); if (!wait) body.dataset.screen = 'intro'; this.post.u.dark.value = 0; $('fail').classList.remove('on'); $('done').hidden = true; $('best').hidden = !(this.open && this.mine.far > .02 && !this.mine.done); $('best').style.left = this.open ? this.mine.far * 100 + '%' : 0;
@@ -179,7 +188,7 @@ class Game {
   // ── Steuerung ───────────────────────────────────────────────────────────────
   input(d) {
     if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
-    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), 0, 2); if (l !== this.lane && !this.fly ? this.hinüber(l) : l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
+    if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), ...this.rand); if (l !== this.lane && !this.fly ? this.hinüber(l) : l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
     else if (this.fly) return;
     else if (d === 'up') { const hole = this.ground < -50; if (hole ? this.coyote <= 0 : this.y - this.ground > .55 && !(this.coyote > 0 && this.vy <= 0)) this.next = ['up', .16]; else this.jump(); }
     else if (this.y - this.base > .05) { this.vy = -30; this.next = ['down', .4]; } else this.roll();
@@ -212,7 +221,9 @@ class Game {
     const P = this.path;
     if (this.hold) { this.waited += dt; if (this.waited > 9) this.hold = false, body.dataset.screen = 'intro'; else return; }
     if (this.dead) { const w = this.open ? .85 : 0; this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45 - w) / .3)); if (this.dead > .8 + w) this.open ? this.reset(false, true) : this.respawn(); return; }
-    this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); const d = dt * this.slow, t0 = this.t; this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
+    this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); let d = dt * this.slow; const t0 = this.t; if (this.geheim && this.state === 'outro') { this.halt = smooth((P.total + 104 - this.s) / 46); d *= Math.max(this.halt, .0001); } else this.halt = 1; // vorn am Bug bleibt er stehen und winkt
+    this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
+    if (this.level.fork && !this.geheim && this.lane === 0 && beat >= this.level.fork && beat < this.level.fork + .6) return this.weiche('schiff');
     if (this.state === 'title' && this.t > -.9) { this.screen('play'); }
     if (!this.booted && this.t > P.t0 - 1.1) { this.booted = true; this.sound.sfx('boot'); }
     if (!this.launched && this.t > P.t0) { this.launched = true; this.sound.sfx('start'); this.shake = .55; this.kick = .5; for (let i = 0; i < 40; i++) this.burstAt(s - .4, (Math.random() - .5) * .8, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 9, .6, -7); this.puff(20, 7); }
@@ -231,7 +242,7 @@ class Game {
     if (!this.open && !this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
     if (this.t > P.end && this.state === 'play') this.finish();
     if (this.state === 'outro' || this.state === 'menu') {
-      this.o += d; if (this.open) { if (this.o > 1.6 && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
+      this.o += this.open ? dt : d; if (this.open) { if (this.o > 1.6 && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
       if (o > 1.2) { if (!this.title.placed) { this.title.placed = true; this.placeTitle(); } const hits = this.title.land(o, LAND); if (hits.length && o < 9) this.thump(hits); }
       if (this.state === 'outro') { if (o > CREDIT[0] && !c.className) c.className = 'on'; if (o > CREDIT[1] && c.className === 'on') c.className = 'on off'; if (o > CREDIT[2]) this.toMenu(false); }
       if (this.t > P.end + ROUND) { this.t = P.end + .05; this.trail.reset(); } // im Menü rennt er immer wieder unter der Schrift durch
@@ -291,7 +302,7 @@ class Game {
   }
   finish() {
     this.screen('outro'); this.o = 0; const s = this.save, n = this.data.nuts.length;
-    if (this.open) { const m = this.mine, got = this.data.nuts.filter(q => q.got).length; m.best = Math.max(m.best, got); m.far = 1; if (!m.done) m.done = m.tries; s.total += got; this.showed = false; this.store(); this.sound.sfx('star'); $('d-nuts').textContent = `${got} von ${n} Muttern`; $('d-tries').textContent = m.done === m.tries ? m.tries === 1 ? 'Beim ersten Versuch!' : `Beim ${m.tries}. Versuch` : got === m.best ? 'Dein bester Lauf' : `Bester Lauf: ${m.best} Muttern`; return; } s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
+    if (this.open) { const m = this.mine, got = this.data.nuts.filter(q => q.got).length; m.best = Math.max(m.best, got); m.far = 1; if (!m.done) m.done = m.tries; const neu = this.geheim && !m[this.geheim]; if (this.geheim) m[this.geheim] = m[this.geheim] || 1; body.dataset.weg = this.geheim || ''; if (this.geheim) { this.map.zeig = neu; $('d-weg').textContent = neu ? 'Auf der Karte liegt jetzt rechts am Hafen ein Schiff für dich bereit.' : 'Das Schiff wartet auf der Karte.'; } $('done').querySelector('h2').textContent = this.geheim ? 'Geheimer Ausgang!' : 'Geschafft!'; $('d-weg').hidden = !this.geheim; s.total += got; this.showed = false; this.store(); this.sound.sfx('star'); $('d-nuts').textContent = `${got} von ${n} Muttern`; $('d-tries').textContent = m.done === m.tries ? m.tries === 1 ? 'Beim ersten Versuch!' : `Beim ${m.tries}. Versuch` : got === m.best ? 'Dein bester Lauf' : `Bester Lauf: ${m.best} Muttern`; return; } s.runs++; s.total += this.got; s.best = Math.max(s.best, Math.min(n, this.data.nuts.filter(q => q.got).length)); s.fewest = Math.min(s.fewest ?? 99, this.falls); s.done = 1; this.store(); this.sound.sfx('star');
   }
 
   // ── Zeichnen ────────────────────────────────────────────────────────────────
@@ -303,11 +314,12 @@ class Game {
     const P = this.path, W = this.world, t = this.t, beat = t / BEAT, s = this.s = P.S(t), h = P.hOf(s), still = calm(), end = t - P.end, menu = this.state === 'menu';
     U.uTime.value = this.time; U.uBeat.value = ((beat % 64) + 64) % 64; U.uHeroS.value = s;
     // Roboter
-    const run = clamp(t < 0 ? (t - P.t0) / .7 : 1), R = this.robot, tau = t - P.t0 + WAIT, on = clamp((tau - 1.4) / .2);
+    const halt = this.halt ?? 1, run = clamp(t < 0 ? (t - P.t0) / .7 : 1) * halt, R = this.robot, tau = t - P.t0 + WAIT, on = clamp((tau - 1.4) / .2);
     if (t < 5 && !this.open) this.opening(dt, tau, s); else U.uWake.value.set(-1e9, 0); if (tau > 1.95 && t < P.t0 + .1) R.land = Math.max(R.land, smooth((tau - 1.95) / .4) * .95); { const auf = this.y - this.base < .05 || this.fly ? this.base : Math.max(this.base, Math.min(this.stand, this.y)); this.lift += (auf - this.lift) * (1 - Math.exp(-7 * dt * this.slow)); this.stufe *= Math.exp(-16 * dt); } // im Sprung bleibt die Kamera auf Dachhöhe. // in die Knie vor dem Start
     this.things.place(s, this.x, this.base, R.root.matrix); if (this.dead && this.fallen) { const d = this.dead; R.root.matrix.multiply(new THREE.Matrix4().makeTranslation(0, -d * 9 - d * d * 24, -d * 16)).multiply(new THREE.Matrix4().makeRotationX(-d * 4)); } else if (this.dead) { const d = this.dead, a = this.v.a; R.root.matrix.multiply(this.tmp ??= new THREE.Matrix4()).multiply(new THREE.Matrix4().makeTranslation(0, d * 9 - d * d * 13, d * 7)); R.root.matrix.multiply(new THREE.Matrix4().makeRotationX(d * 7)); void a; }
+    if (halt < .3) R.root.matrix.multiply((this.tmp2 ??= new THREE.Matrix4()).makeRotationY(Math.PI * smooth(1 - halt / .3)));
     if (menu || end > 0) this.x *= Math.exp(-3 * dt); R.root.matrixWorldNeedsUpdate = true;
-    R.update(dt * Math.max(.15, this.slow), { run, y: this.y - this.base - this.stufe, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1 });
+    R.update(dt * Math.max(.15, this.slow), { run, y: this.y - this.base - this.stufe, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1, wave: halt < .05 ? 1 : 0 });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9));
     this.rig(dt, s, beat, F, hero, still);
     if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, true); } else this.works(dt, t, s, h, beat, tau, end);

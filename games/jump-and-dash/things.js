@@ -70,7 +70,9 @@ const KIND = {
   // Nur am Staudamm. o: Felsbrocken von oben, b: Baumstamm rollt entgegen
   o: { act: 'dodge', color: RED }, b: { act: 'jump', color: YELLOW, v: -9 },
   // Nur in der Stadt. k: schwingende Abrissbirne
-  k: { act: 'dodge', color: RED }
+  k: { act: 'dodge', color: RED },
+  // Nur im Hafen. p: Räder eines Portalhubwagens, der entgegenkommt
+  p: { act: 'dodge', color: RED, v: AUTO, len: 9 }
 };
 // Fahrende Hindernisse treffen den Roboter genau auf ihrem Schlag. t: Zeit der Level-Uhr
 const RUCK = .5; // so weich fährt ein stehender Lkw an (Sekunden)
@@ -88,11 +90,15 @@ export function layout(level, path) {
   for (const row of rows) {
     const { beat, code } = row; row.s = path.B(beat);
     if (code === 'ggg' || code === 'FFF') (code[0] === 'g' ? gaps : flights).push({ beat, end: beat + row.d, a: row.s, b: path.B(beat + row.d) });
-    else if (code === 'jjj' || code === 'rrr' || code === 'bbb') { const c = code[0], one = row.dach === 2; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: TOP, v: one ? LKW : 0 }) }); }
+    else if (code === 'jjj' || code === 'rrr' || code === 'bbb') { const c = code[0], one = row.dach > 1; put({ beat, x: one ? (row.lane - 1) * LANE : 0, lane: one ? row.lane : undefined, wide: !one, type: c, ...KIND[c], ...(row.dach && { h: row.dach === 3 ? level.deckTop : TOP, v: one ? row.v ?? LKW : 0 }) }); }
     else [...code].forEach((c, i) => { if (c !== '_') single(beat, i, c, row); });
   }
   for (const [beat, lane, c] of level.traffic || []) single(beat, lane, c, {});
-  const data = { obstacles, rows, decks, gaps, flights }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows); return data;
+  // Im Hafen wartet der Gegenverkehr vor dem nächsten Hindernis und fährt erst von dort los, statt hindurchzufahren
+  if (level.fork) for (const o of obstacles) if (o.v < 0 && o.type !== 'b') { const q = Math.min(...obstacles.filter(n => !n.v && n.s0 > o.s0).map(n => n.s0)); o.go = o.T + Math.max(0, q - 2 - o.len - o.s0) / o.v; }
+  const data = { obstacles, rows, decks, gaps, flights }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows);
+  if (level.muttern) { const N = data.nuts, a = N.findIndex(n => n.s0 > path.B(level.fork)) + 1, zu = N.length - level.muttern, je = (N.length - a) / zu; for (let i = zu - 1; i >= 0; i--) N.splice(Math.floor(a + i * je), 1); } // auf beiden Wegen gleich viele: hinter der Gabelung gleichmäßig ausdünnen
+  return data;
 }
 // Muttern: halbe Schläge. Vor einer Reihe schon auf deren Spur, über Hürden im Bogen, an Balken Pause
 function classic(level, path, rows) {

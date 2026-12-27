@@ -59,6 +59,24 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .4, lead: .3, metal: .8 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .6, lead: .7, metal: .5 },
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .8, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .2 }],
     still: n => n >= 134 && n < 150 || n >= 896 && n < 906 || n >= 908 && n < 926 || n >= 1004 && n < 1012, hits: [150, 926]
+  },
+  // Der Hafen: Nachtschicht in d-Moll, schwer und mechanisch. Beim Sprung ins Dock und vom Leuchtturm hält alles den Atem an
+  hafen: {
+    dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [36, [64, 67, 72]], [38, [62, 65, 69]], [41, [65, 69, 72]]], bright: [2, 7], low: 0, end: [41, [65, 69, 72, 77]],
+    lead: [[0, 74], [3, 77], [6, 81], [8, 79], [12, 77], [16, 74], [19, 77], [22, 82], [24, 81], [30, 77], [32, 77], [35, 81], [38, 84], [40, 86], [44, 84], [48, 79], [51, 76], [54, 79], [56, 84], [60, 81]],
+    mix: [
+      { kick: 1, snare: .7, hat: 1, bass: 2, arp: .7, pad: .8, lead: .3, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .5, lead: .8, metal: .5 },
+      { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 1, bass: 3, arp: .6, pad: .8, lead: .3, metal: 1 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .5, lead: .7, metal: .8 }, { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: .9, lead: .8, metal: .2 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .9, metal: .4 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
+    still: n => n >= 354 && n < 373 || n >= 937 && n < 956, hits: [373, 956]
+  },
+  // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
+  schiff: {
+    dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]]], bright: [5, 6, 7], low: 0, end: [34, [65, 70, 74, 77]],
+    lead: [[0, 81], [6, 86], [12, 84], [16, 81], [24, 77], [30, 79], [32, 84], [38, 88], [44, 86], [48, 81], [54, 77], [58, 79], [62, 81]],
+    mix: [...Array(5).fill({ kick: 1, snare: 1, hat: 1, bass: 3, arp: 1, pad: .7, lead: 0, metal: .2 }), { kick: 1, snare: .6, hat: 1, bass: 2, arp: 1, pad: 1, lead: .7, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .1 }],
+    still: n => n >= 660 && n < 700 && n % 16 > 7 || n >= 890 && n < 908, hits: [644, 708, 908]
   }
 };
 
@@ -160,6 +178,7 @@ export class Sound {
     else if (name === 'stroman') { this.osc('sine', 60, t, 1.1, E(.7, 1.1, .01), 40); this.osc('sawtooth', 55, t, 1.2, E(.16, 1.2, .3), 440); this.noise(t, 1, .3, 'bandpass', 500, .8, F, 6000); }
     else if (name === 'rakete') { const d = Math.random() * .03; this.osc('sine', 96, t + d, .5, E(.26, .5, .002), 34); this.noise(t + d, .5, .16 * v, 'lowpass', 1300, .5, F, 120); for (let i = 0; i < 5; i++) this.noise(t + .24 + i * .06 + Math.random() * .05, .035, .05 * v, 'highpass', 3600, .6, F); }
     else if (name === 'kanone') { this.osc('sine', 130, t, 1.3, E(.95, 1.3, .001), 24); this.noise(t, 1.4, .8, 'lowpass', 3200, .6, F, 70); this.noise(t, .12, .4, 'highpass', 1500, .6, F); this.clank(t, .3); }
+    else if (name === 'geheim') [69, 74, 77, 81, 86, 89].forEach((n, i) => { const e = this.env(t + i * .075, .11, .6, F, .004); e.connect(this.echo); this.osc('sine', hz(n), t + i * .075, .55, e); this.osc('triangle', hz(n + 12), t + i * .075, .3, this.env(t + i * .075, .03, .3, F, .004)); });
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
   }

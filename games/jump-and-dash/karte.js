@@ -5,7 +5,7 @@ import { THREE, U, M, TEX as T, rng } from './gl.js';
 import { Kit, Glow, Pool } from './kit.js';
 import { smooth, clamp, BEAT } from './path.js';
 import { Sparks, motes, letterGeo } from './fx.js';
-import { PLACES, BUILD, GAP } from './orte.js';
+import { PLACES, BUILD, GAP, fahrt } from './orte.js';
 
 const PI = Math.PI, N = PLACES.length, W = GAP * (N - 1), $ = id => document.getElementById(id), ss = (x, a, b) => smooth(clamp((x - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
 const KEY = [-.66, .60, .42], FOV = 36, PITCH = 21;
@@ -120,7 +120,7 @@ export class WorldMap {
   // ── Bedienung ───────────────────────────────────────────────────────────────
   dom() {
     const rail = this.rail = $('rail'); rail.innerHTML = PLACES.map((p, i) => `<button type="button" class="stop" aria-label="${i + 1}: ${p.name}${p.open ? '' : ', noch im Bau'}"></button>`).join(''); this.stops = [...rail.children];
-    this.stops.forEach((b, i) => b.addEventListener('click', () => { if (this.dragged || this.touring) return; i === this.sel ? PLACES[i].open && this.play() : this.go(i); })); $('map-go').addEventListener('click', () => this.play()); $('map-back').addEventListener('click', () => this.leave());
+    this.stops.forEach((b, i) => b.addEventListener('click', () => { if (this.dragged || this.touring) return; i === this.sel ? PLACES[i].open && this.play() : this.go(i); })); $('map-go').addEventListener('click', () => this.play()); $('map-back').addEventListener('click', () => this.leave()); $('map-schiff').addEventListener('click', () => this.sail());
     // Maus: ziehen und Mausrad. Auf dem Handy macht das alles der Browser
     let from = null; rail.addEventListener('pointerdown', e => { this.touring = this.far > .02; this.skip = true; this.dragged = false; // während der Fahrt kürzt ein Tipp nur ab
       if (e.pointerType === 'mouse') { from = [e.clientX, rail.scrollLeft]; } });
@@ -136,20 +136,26 @@ export class WorldMap {
     const s = this.rail.style; s.setProperty('--step', this.step + 'px'); s.setProperty('--pad', (w - this.step) / 2 + 'px'); if (this.game.state === 'map') this.rail.scrollLeft = this.sel * this.step;
   }
   open(tour, at = 0) { // tour: Die Kamera fliegt einmal vom Flughafen bis zur Fabrik zurück
-    const g = this.game; g.robot.root.matrixAutoUpdate = true; this.scene.add(g.robot.root); g.robot.root.scale.setScalar(1.55); this.sel = -1; this.zoom = 0; this.leaving = false; this.time0 = g.time; this.far = tour && !g.calm() ? 1 : 0; this.skip = false; this.rx = this.x = at * GAP; this.yaw = PI; this.rail.scrollLeft = at * this.step; this.pick(at, true); g.robot.roll = 0;
+    const g = this.game; g.robot.root.matrixAutoUpdate = true; this.scene.add(g.robot.root); g.robot.root.scale.setScalar(1.55); this.sel = -1; this.zoom = 0; this.leaving = false; this.time0 = g.time; this.far = tour && !g.calm() ? 1 : 0; this.skip = false; this.rx = this.x = at * GAP; this.reise = 0; fahrt.x = 0; fahrt.frei = !!g.save.levels?.hafen?.schiff; $('map').classList.remove('fahrt'); this.yaw = PI; this.rail.scrollLeft = at * this.step; this.pick(at, true); g.robot.roll = 0;
   }
   close() { const g = this.game; g.robot.root.matrixAutoUpdate = false; g.robot.root.scale.setScalar(1); g.scene.add(g.robot.root); }
+  // Das Schiff nimmt den Roboter mit aufs Meer. Dort endet die Karte noch: Welt 3 gibt es erst später
+  sail() { const g = this.game; if (g.wiping || this.reise || !fahrt.frei) return; g.sound.sfx('hupe', 1); this.reise = 1e-4; $('map').classList.add('fahrt'); $('map-name').textContent = 'Kurs auf Welt 3'; $('map-text').textContent = 'Leinen los!'; }
+  voyage(dt) {
+    const g = this.game, t = this.reise += dt; fahrt.x = 62 * smooth((t - 1.1) / 6.4) ** 1.3; if (t > 3.6 && t - dt <= 3.6) { $('map-name').textContent = 'Welt 3 kommt bald'; $('map-text').textContent = 'Hinter dem Horizont wird noch gebaut. Das Schiff bringt dich zurück.'; $('map-info').classList.remove('neu'); void $('map-info').offsetWidth; $('map-info').classList.add('neu'); g.sound.sfx('star'); }
+    if (t > 8 && !g.wiping) g.wipe(() => { this.reise = 0; fahrt.x = 0; $('map').classList.remove('fahrt'); this.sel = -1; this.rx = 5 * GAP; this.pick(5, true); });
+  }
   leave() { const g = this.game; if (g.wiping) return; g.sound.sfx('tap'); g.wipe(() => { this.close(); g.toMenu(true); }); }
-  play() { const g = this.game; if (g.wiping || !PLACES[this.sel]?.open) return; g.sound.sfx('tap'); this.leaving = true; g.launch(PLACES[this.sel].id); }
+  play() { const g = this.game; if (g.wiping || this.reise || !PLACES[this.sel]?.open) return; g.sound.sfx('tap'); this.leaving = true; g.launch(PLACES[this.sel].id); }
   pick(i, quiet) {
     if (i === this.sel) return; this.sel = i; const p = PLACES[i], s = this.game.save, box = $('map-info'); if (!quiet) this.game.sound.sfx('lane');
-    $('map-name').textContent = p.name; $('map-no').textContent = i + 1; $('map-text').textContent = p.text; $('map-go').hidden = !p.open; $('map-lock').hidden = !!p.open; $('map-nuts').textContent = !p.open ? '' : i ? (m => !m?.tries ? 'Neu' : m.done ? `${m.best} von ${p.nuts} Muttern` : `Bestweite ${Math.floor(m.far * 100)} %`)(s.levels?.[p.id]) : s.done ? `${s.best} von ${p.nuts} Muttern` : ''; box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu'); this.stops.forEach((b, j) => b.toggleAttribute('aria-current', j === i));
+    $('map-name').textContent = p.name; $('map-no').textContent = i + 1; $('map-text').textContent = p.text; $('map-go').hidden = !p.open; $('map-lock').hidden = !!p.open; $('map-schiff').hidden = !(p.id === 'hafen' && fahrt.frei); $('map-nuts').textContent = !p.open ? '' : i ? (m => !m?.tries ? 'Neu' : m.done ? `${m.best} von ${p.nuts} Muttern` : `Bestweite ${Math.floor(m.far * 100)} %`)(s.levels?.[p.id]) : s.done ? `${s.best} von ${p.nuts} Muttern` : ''; box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu'); this.stops.forEach((b, j) => b.toggleAttribute('aria-current', j === i));
   }
 
   // ── Ein Bild ────────────────────────────────────────────────────────────────
   frame(dt) {
-    const g = this.game, t = g.time, still = g.calm(), R = g.robot; const want = this.rail.scrollLeft / this.step * GAP; this.x += (want - this.x) * (1 - Math.exp(-34 * dt)); this.pick(clamp(Math.round(want / GAP), 0, N - 1));
-    if (this.far > 0 && !(g.wiping && g.wiping.fn)) this.far = Math.max(0, this.far - dt / (this.skip ? .7 : 3.6)); const e = smooth(this.far), cx = this.x + W * e, u = clamp(cx / GAP, 0, N - 1);
+    const g = this.game, t = g.time, still = g.calm(), R = g.robot; const want = this.rail.scrollLeft / this.step * GAP; this.x += (want - this.x) * (1 - Math.exp(-34 * dt)); if (this.reise) this.voyage(dt); else this.pick(clamp(Math.round(want / GAP), 0, N - 1));
+    if (this.far > 0 && !(g.wiping && g.wiping.fn)) this.far = Math.max(0, this.far - dt / (this.skip ? .7 : 3.6)); const e = smooth(this.far), cx = this.x + W * e + (this.reise ? smooth(clamp(this.reise / 2.4)) * (6.6 + fahrt.x) : 0), u = clamp(cx / GAP, 0, N - 1);
     this.zoom += ((this.leaving ? 1 : 0) - this.zoom) * (1 - Math.exp(-4.5 * dt));
     // Licht
     const i = Math.min(N - 2, u | 0), f = smooth(u - i), A = LOOK[i], B = LOOK[i + 1], put = (q, k, m = 1) => q.set(...[0, 1, 2].map(j => lerp(A[k][j], B[k][j], f) * m)); const night = lerp(A.night, B.night, f);
@@ -160,7 +166,7 @@ export class WorldMap {
     const L = this.v[0].set(cx, lerp(tall ? -1.5 : 1.7, 3.4, z), lerp(tall ? 1 : 0, 1, z)); this.cam.position.set(L.x + Math.sin(yaw) * D * Math.cos(pit), L.y + Math.sin(pit) * D, L.z + Math.cos(yaw) * D * Math.cos(pit)); this.cam.up.set(0, 1, 0); this.cam.lookAt(L); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     // Roboter läuft zum gewählten Ort
     const goal = clamp(this.sel * GAP, 0, W), d = goal - this.rx, sp = Math.min(Math.abs(d) * 3.4 + 3, 95), move = Math.abs(d) < sp * dt ? d : Math.sign(d) * sp * dt; this.rx += move; const v = Math.abs(move) / Math.max(dt, 1e-4); this.run += (clamp(v / 9) - this.run) * (1 - Math.exp(-14 * dt)); const [ry, rz] = road(this.rx), [ry2, rz2] = road(this.rx + .4 * Math.sign(d || 1)); let ty = v > 2 ? -Math.atan2(rz2 - rz, .4 * Math.sign(d)) - PI / 2 : PI + yaw; ty += Math.round((this.yaw - ty) / (2 * PI)) * 2 * PI; this.yaw += (ty - this.yaw) * (1 - Math.exp(-13 * dt)); this.ph = (this.ph || 0) + dt * (1.2 + v * .045);
-    const near = Math.abs(this.rx - Math.round(this.rx / GAP) * GAP), y = ry + .1 + .13 * smooth(clamp((2.6 - near) / .5)); R.root.position.set(this.rx, y, rz); R.root.rotation.set(0, this.yaw, 0); const hop = t - this.time0; R.update(dt, { run: this.run, y: 0, vy: 0, rolling: false, phase: this.ph, time: t, side: 0, flip: 0, nod: 0, on: 1, shadow: 1, wave: v < 2 && near < .1 && hop > 1 ? smooth(clamp(Math.sin(t * .55) * 6 - 4.4)) : 0 });
+    const near = Math.abs(this.rx - Math.round(this.rx / GAP) * GAP), y = ry + .1 + .13 * smooth(clamp((2.6 - near) / .5)); R.root.position.set(this.rx, y, rz); R.root.rotation.set(0, this.yaw, 0); let auf = 0; if (this.reise) { auf = smooth(this.reise / .9); const z = 14.9, bx = 5 * GAP + 5.7 + fahrt.x; R.root.position.set(lerp(this.rx, bx, auf), lerp(y, 3.86, auf) + Math.sin(PI * auf) * 5, lerp(rz, z, auf)); R.root.rotation.y = auf < 1 ? Math.PI * .8 : PI; } const hop = t - this.time0; R.update(dt, { run: this.run, y: 0, vy: 0, rolling: false, phase: this.ph, time: t, side: 0, flip: 0, nod: 0, on: 1, shadow: this.reise ? 0 : 1, wave: this.reise > 1.4 ? 1 : v < 2 && near < .1 && hop > 1 ? smooth(clamp(Math.sin(t * .55) * 6 - 4.4)) : 0 });
     const c = this.cam.position; U.uHero.value.set(this.rx - c.x, y + 1.4 - c.y, rz - c.z); if (this.run > .4 && Math.random() < .6) this.sparks.add([this.rx, y + .15, rz], [-Math.sign(d) * (3 + Math.random() * 4), 1.5 + Math.random() * 3, (Math.random() - .5) * 4], [5, 2, .5], .09, .45, .03, [0, -12, 0]);
     // Leben auf der Insel
     this.anim.forEach((fn, j) => { if (Math.abs(j * GAP - cx) < 62) fn(t, dt); }); this.nums.forEach((m, j) => { const s = lerp(m.scale.x, j === this.sel ? 1.18 : 1, 1 - Math.exp(-12 * dt)); m.scale.setScalar(s); });

@@ -29,7 +29,7 @@ export class Traffic {
     const P = this.pools, X = this.t, A = this.a, B = this.b, sin = Math.sin; for (const p of Object.values(P)) p.begin();
     const dark = (m, w, l, z = 0) => { B.copy(m).multiply(A.makeTranslation(0, 0, z)).multiply(A.makeScale(w, 1, l)); P.dark.add(B); };
     if (show) {
-      for (const d of this.data.decks) { const e = d.s - s; if (e < -d.len - 14 || e > 300) continue; this.place(d.s + d.len / 2, d.x, 0, X).multiply(A.makeTranslation(0, 0, d.len / 2)); dark(X, 1, d.len); X.multiply(A.makeScale(1, 1, d.len / F.LEN)); P[d.pool].add(X); P.tl.add(X, 1, .5, .5, .7); }
+      for (const d of this.data.decks) { const e = d.s - s; if (e < -d.len - 14 || e > 300) continue; if (this.wagen?.(d, X, s, time, beat * BEAT)) continue; this.place(d.s + d.len / 2, d.x, 0, X).multiply(A.makeTranslation(0, 0, d.len / 2)); dark(X, 1, d.len); X.multiply(A.makeScale(1, 1, d.len / F.LEN)); P[d.pool].add(X); P.tl.add(X, 1, .5, .5, .7); }
       for (const o of this.data.obstacles) {
         const d = o.s - s; if (d < -18 || d > (this.weit ?? 290) || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, o.h || 0, X); const col = o.col;
         if (this.extra?.(o, X, k, beat * BEAT)) continue; // Eigenes der Stadt

@@ -4,7 +4,8 @@ import { THREE, M, TEX as T, rng } from './gl.js';
 import { Kit, Glow, Pool } from './kit.js';
 import { clamp, smooth } from './path.js';
 
-const PI = Math.PI, sin = Math.sin, cos = Math.cos;
+const PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs;
+export const fahrt = { frei: false, x: 0 }; // das Schiff im Hafen
 export const GAP = 28; // Abstand zweier Orte
 export const PLACES = [
   { name: 'Das Werk', text: 'Stampfer, Öfen und Förderbänder. Hier lernst du rennen.', open: true, id: 'werk', nuts: 398 },
@@ -12,7 +13,7 @@ export const PLACES = [
   { name: 'Der Staudamm', text: 'Senkrecht die Mauer hinunter, dann bricht sie. Lauf vor der Flut davon!', open: true, id: 'staudamm', nuts: 420 },
   { name: 'Die Stadt', text: 'Senkrecht den Wolkenkratzer hinauf, dann von Dach zu Dach. Achtung, Stromausfall!', open: true, id: 'stadt', nuts: 410 },
   { name: 'Der Freizeitpark', text: 'Nachts durch Doppellooping, Riesenrad und Kaleidoskop, bis zum Feuerwerk über dem Schloss.', open: true, id: 'park', nuts: 448 },
-  { name: 'Der Hafen', text: 'Unter schwebenden Containern hindurch.' },
+  { name: 'Der Hafen', text: 'Am Kranhaken von Container zu Container, ins Trockendock und ums U-Boot. Nicht jeder Container ist verschlossen.', open: true, id: 'hafen', nuts: 450 },
   { name: 'Der Flughafen', text: 'Die Startbahn entlang, bis das Flugzeug abhebt.' }
 ];
 
@@ -135,8 +136,10 @@ function harbour(k, add, y0) {
   // Schiff
   const s = new Kit(); s.set('#28323f', { g: .5 }); s.hull(0, -.9, 0, [[9.6, 1.5, 0, 0, '#b8382a'], [10.2, 2, 1.1, 0, '#28323f'], [11, 2.25, 2.7, 0]], 5, 40); s.set('#6d5a4c').box(0, 1.65, 0, 20.4, .1, 3.9); for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { const h = 1 + (r() * 3 | 0); for (let q = 0; q < h; q++) s.set(C[r() * C.length | 0], { l: T.kiste, uv: .33 }).box(-7.4 + i * 3.2, 2.35 + q * 1.32, -.75 + j * 1.5, 3, 1.28, 1.35); } s.set('#f6eee0', { g: .5 }).box(8.4, 3.6, 0, 2, 3.8, 3.2); s.set('#ffd694', { e: .55, l: T.fenster, ph: .5, uv: .6 }).box(8.4, 4.7, 0, 2.06, .7, 3.26); s.set('#ff6a1f').cyl(9.6, 5.6, 0, .45, 2.4, 'y', 12); s.set('#2a2522').cyl(9.6, 6.6, 0, .47, .5, 'y', 12);
   const ship = add(s.mesh()); ship.position.set(6.6, -y0, 14.4); ship.scale.setScalar(.88);
+  // Wer den Geheimweg findet, dem leuchtet das Schiff: Lichterkette, Lichtkreis im Wasser und ein Pfeil. fahrt.x schiebt es hinaus aufs Meer (karte.js)
+  const f = new Glow(); f.disc([0, .1, 0], [15, 0, 0], [0, 0, 5.4], '#25f0d2', .62, 30); for (let i = 0; i <= 14; i++) { const x = -8.6 + i * 1.28; f.disc([x, 6.1 - 1 * sin(i / 14 * PI), 2.1], [.34, 0, 0], [0, .34, 0], i % 2 ? '#25f0d2' : '#ffd27e', 1, 8); } const licht = add(new THREE.Mesh(f.finish(), M.glowKarte), false); const pf = new Kit(); pf.set('#1fe6c8', { e: .9 }); for (const q of [-1, 1]) pf.push().move(q * .62, .5, 0).turn('z', q * .8).box(0, 0, 0, 2, .5, .5).pop(); const pfeil = add(pf.mesh(), false); licht.visible = pfeil.visible = false;
   const h = new Kit(); h.set('#2b2b2b').box(0, 0, 0, 2.2, .2, .9); for (const q of [-.9, .9]) h.beam([q, 0, 0], [q * .4, 6, 0], .06); h.set('#e8a52e', { l: T.kiste, uv: .33 }).box(0, -.8, 0, 3.1, 1.3, 1.3); const load = add(h.mesh());
-  return t => { ship.position.y = -y0 + sin(t * .7) * .1; ship.rotation.z = sin(t * .55) * .008; const q = (t * .09) % 1, w = q < .5 ? smooth(q / .42) : 1 - smooth((q - .5) / .42); load.position.set(3.9, 5 + 2.4 * sin(PI * w), 7 + 6.6 * w); load.rotation.z = sin(t * 1.7) * .03; beam.rotation.y = t * .7; };
+  return t => { const an = fahrt.frei, X = 6.6 + fahrt.x; ship.position.x = X; licht.visible = an; pfeil.visible = an && fahrt.x < .1; licht.position.set(X, -y0, 14.4); pfeil.position.set(X - 1, 4.4 + abs(sin(t * 2.6)) * .9, 15); ship.position.y = -y0 + sin(t * .7) * .1; ship.rotation.z = sin(t * .55) * .008 + (fahrt.x > .1 ? .02 : 0); const q = (t * .09) % 1, w = q < .5 ? smooth(q / .42) : 1 - smooth((q - .5) / .42); load.position.set(3.9, 5 + 2.4 * sin(PI * w), 7 + 6.6 * w); load.rotation.z = sin(t * 1.7) * .03; beam.rotation.y = t * .7; };
 }
 
 function plane(k, tail = '#ff6a1f') { // Nase zeigt nach −z

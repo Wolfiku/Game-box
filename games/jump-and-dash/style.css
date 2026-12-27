@@ -72,6 +72,9 @@ body[data-screen="map"] #map { opacity: 1; pointer-events: auto; visibility: vis
 #map-info h2 { margin: 0; display: flex; align-items: center; gap: 12px; font: 400 clamp(20px, 7.4vw, 34px)/1.1 Dela, sans-serif; white-space: nowrap; } #map-info h2 b { flex: none; font-weight: 400; color: var(--orange); }
 #map-info p { margin: 6px 0 0; font-size: 18px; min-height: 1.4em; text-wrap: balance; }
 #map-info #map-lock { margin: 0; min-height: 0; height: 66px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; background: #fff3df24; font-size: 20px; } #map-lock svg { width: 24px; fill: currentColor; }
+#map-schiff { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 12px; height: 58px; border-radius: 20px; background: #1fe6c8; color: #04211f; font-size: 22px; font-weight: 700; box-shadow: 0 5px 0 #0c8f7c, 0 0 34px #1fe6c870; } #map-schiff[hidden] { display: none; } #map-schiff svg { width: 30px; fill: currentColor; } #map-schiff:active { transform: translateY(4px); box-shadow: 0 1px 0 #0c8f7c; }
+#map.fahrt #map-go, #map.fahrt #map-schiff, #map.fahrt #map-back { visibility: hidden; } #map.fahrt #map-no { display: none; } #map.fahrt #rail { overflow: hidden; pointer-events: none; }
+#done #d-weg { max-width: 340px; margin: 0; text-align: center; color: #7ff5e2; font-size: 19px; line-height: 1.25; text-wrap: balance; } #done #d-weg[hidden] { display: none; }
 #map-info.neu > div { animation: neu .3s cubic-bezier(.2, .8, .3, 1); } @keyframes neu { from { opacity: 0; transform: translateY(10px); } }
 body.zu #menu, body.zu #map { opacity: 0 !important; pointer-events: none !important; transition: opacity .16s !important; } body.zu #rail { overflow: hidden; }
 
@@ -86,11 +89,11 @@ body:not([data-screen="load"]) #load { opacity: 0; visibility: hidden; pointer-e
 /* Querformat: Schriftzug links, Knöpfe rechts */
 @media (orientation: landscape) {
   #menu { flex-direction: row; justify-content: flex-end; align-items: flex-end; padding: var(--t) calc(var(--r) + 3vw) calc(var(--b) + 3vh) calc(var(--l) + 3vw); } #menu nav { width: min(44vw, 380px); }
-  #map-info { grid-template-columns: minmax(0, 1fr) min(40vw, 330px); align-items: center; padding: 70px calc(var(--r) + 2vw) calc(var(--b) + 3vh) calc(var(--l) + 2vw); } #map-info p { min-height: 0; } #map-info h2 { font-size: 28px; }
+  #map-info { grid-template-columns: minmax(0, 1fr) min(40vw, 330px); align-items: center; padding: 70px calc(var(--r) + 2vw) calc(var(--b) + 3vh) calc(var(--l) + 2vw); } #map-info p { min-height: 0; } #map-info h2 { font-size: 28px; } #map-schiff { grid-column: 2; }
   #credit { inset-block-start: 74%; font-size: clamp(24px, 4.4vw, 64px); } #hint { bottom: 8%; } #tap { padding-bottom: calc(var(--b) + 4vh); }
 }
 @media (max-width: 760px) { #menu, #map-info, #done { padding-bottom: calc(var(--b) + 56px); } } /* Platz für den Menüknopf der Game-Box unten links */
-@media (orientation: landscape) and (max-height: 500px) { #menu, #map-info, #done { padding-bottom: calc(var(--b) + 6px); } #map-info #map-lock { height: 48px; } .main { padding: 9px 20px 11px; } }
+@media (orientation: landscape) and (max-height: 500px) { #menu, #map-info, #done { padding-bottom: calc(var(--b) + 6px); } #map-info #map-lock, #map-schiff { height: 48px; } .main { padding: 9px 20px 11px; } }
 @media (prefers-reduced-motion: reduce) { #tap, #count.pop svg, #map-info.neu > div, #fail.on b, #done, #done h2 { animation: none; } }
 /* Panne beim Laden: Text, Grund und Knopf statt eines dunklen Bildschirms */
 #load button { margin-top: 6px; min-height: 52px; padding: 0 28px; border: 0; border-radius: 14px; background: var(--orange); color: #1a0f08; font: inherit; font-weight: 700; } #load button[hidden] { display: none; }
