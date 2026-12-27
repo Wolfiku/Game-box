@@ -65,7 +65,7 @@ h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden
 body[data-screen="map"] #map { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .6s .25s; }
 #rail { position: absolute; inset: 0; display: flex; padding: 0 var(--pad, 0); overflow: scroll hidden; scroll-snap-type: x mandatory; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; cursor: grab; } #rail::-webkit-scrollbar { display: none; }
 #rail:active { cursor: grabbing; }
-.stop { flex: 0 0 var(--step, 80vw); height: 100%; scroll-snap-align: center; touch-action: pan-x; cursor: inherit; } .stop:focus-visible { outline-offset: -8px; }
+.stop { flex: 0 0 var(--step, 80vw); height: 100%; scroll-snap-align: center; touch-action: pan-x; cursor: inherit; } .stop:focus-visible { outline-offset: -8px; } .stop:nth-child(n+7) { scroll-snap-stop: always; }
 #map-back { position: absolute; top: var(--t); left: calc(var(--l) - 8px); width: 52px; height: 52px; display: grid; place-items: center; } #map-back svg { width: 30px; filter: drop-shadow(0 2px 5px #000a); }
 #map-info { position: absolute; inset: auto 0 0; padding: 90px var(--r) calc(var(--b) + 12px) var(--l); display: grid; grid-template-columns: minmax(0, 400px); justify-content: center; gap: 16px; background: linear-gradient(#0a071000, #0a0710b0 46%, #0a0710e0); pointer-events: none; }
 #map-info > * { width: 100%; } #map-info .main { pointer-events: auto; }
