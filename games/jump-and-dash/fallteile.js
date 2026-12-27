@@ -1,7 +1,7 @@
 // ── Modelle für den Eisfall. Alles steht aufrecht (y oben), die Wand liegt hinter z = 0 ─
 import { TEX as T, rng } from './gl.js';
 import * as F from './fahrzeuge.js';
-import { brocken, zapfen, nadel, EIS, EIS2, SCHNEE, WARM, PI } from './schneeteile.js';
+import { brocken, zapfen, nadel, zaun, EIS, EIS2, SCHNEE, WARM, PI } from './schneeteile.js';
 
 const { sin, cos } = Math, DUNKEL = '#22272d', STAHL = '#7f8a94', HELL = '#d6eef8', ORANGE = '#ff6a1f';
 const eis = (k, i, e = .03) => k.set([EIS, EIS2, '#7fc6e0'][i % 3], { g: 1, l: T.fels, uv: .14, e });
@@ -16,6 +16,10 @@ export const pfeiler = seed => k => { const r = rng(seed * 13 + 3), P = []; for 
 // Turm aus Eis, der umstürzt. Fuß im Ursprung, 46 hoch
 export const turm = k => { const r = rng(77); k.seg = 12; for (let i = 0; i < 7; i++) { const u = i / 6, w = 9.5 - 5.5 * u; eis(k, i, .02); brocken(k, (r() - .5) * 1.4, 3 + i * 6.4, (r() - .5) * 1.4, w, 10.4, w * .9, i + 5, 7, 4, .22); } for (let i = 0; i < 6; i++) { eis(k, i + 1, .05); nadel(k, cos(i) * 3.6, sin(i) * 3.6, 13 + r() * 9, 1.4, cos(i) * -.1, i); } k.set(SCHNEE, { g: .3 }); brocken(k, 0, 45, 0, 4.4, 2.6, 4, 4, 7, 3); };
 // Eisbrocken, der die Wand herunterkommt. Mittelpunkt im Ursprung
+// Absprung: der bekannte gelbe Zaun quer über die Bahn, an beiden Seiten hohe Tafeln mit Pfeilen nach oben
+export const absprung = k => {
+  zaun(6.9)(k); for (const s of [-1, 1]) { const x = s * 5; k.set(DUNKEL, { g: .4 }); for (const q of [-1, 1]) k.box(x + q * .95, 1.4, -.12, .16, 3.4, .16); k.set('#1d1a10', { g: .5 }).rbox(x, 3.9, 0, 2.5, 4.4, .2, .1, 2); k.set(F.YELLOW, { e: .95 }); for (const q of [-1, 1]) { k.box(x + q * 1.2, 3.9, .1, .1, 4.4, .1); k.box(x, 3.9 + q * 2.16, .1, 2.4, .1, .1); } for (let i = 0; i < 3; i++) { k.set(F.YELLOW, { e: 1, p: i / 3 }); for (const q of [-1, 1]) k.push().move(x + q * .42, 2.75 + i * 1.15, .16).turn('z', -q * .72).box(0, 0, 0, 1.12, .3, .1).pop(); } }
+};
 // Kantiger Splitter mit Schneerest
 export const splitter = k => { eis(k, 2, .16); brocken(k, 0, 0, 0, 2.6, 3.9, 2.3, 11, 7, 5, .42); eis(k, 0, .2); brocken(k, 1, -.9, .5, 1.7, 2.6, 1.6, 4, 6, 4, .4); eis(k, 1, .16); brocken(k, -.8, 1.1, -.5, 1.5, 2.4, 1.5, 8, 6, 4, .4); k.set(SCHNEE, { g: .3 }); brocken(k, .1, 1.7, .1, 1.5, .8, 1.4, 3, 6, 3, .3); };
 export const brummer = k => { eis(k, 1, .05); brocken(k, 0, 0, 0, 2.5, 2.5, 2.6, 9, 8, 6, .16); eis(k, 0, .08); for (let i = 0; i < 6; i++) { const a = i * 2.4; brocken(k, cos(a) * .8, sin(a) * .8, (i % 3 - 1) * .7, 1.1, 1.1, 1.1, i + 2, 6, 3); } k.set(F.RED, { e: 1, p: .4 }); k.push().turn('z', PI / 2).ring(0, 0, 0, 1.36, .09, 20, 5).pop(); k.ring(0, 0, 0, 1.36, .09, 20, 5); };
