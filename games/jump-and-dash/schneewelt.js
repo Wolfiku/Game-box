@@ -17,13 +17,13 @@ import * as Q from './flugteile.js';
 import * as Z from './schneeteile.js';
 
 const { PI, EIS, EIS2, SCHNEE, BASALT, GLUT, FEUER, WARM, PL } = Z, { sin, cos, abs, max, min } = Math, ROT = '#ff2a20', TUERKIS = '#35c8ff', FALL = 1.3;
-const beide = X => [...X.map(v => -v).reverse(), ...X], QUER = beide([4.3, 5.8, 8.6, 13, 19, 28, 42, 62, 92, 135, 200, 290, 400]);
+export const beide = X => [...X.map(v => -v).reverse(), ...X], QUER = beide([4.3, 5.8, 8.6, 13, 19, 28, 42, 62, 92, 135, 200, 290, 400]);
 // An Schluchten und Graten braucht das Gelände mehr Punkte. FEIN enthält alle Spalten aus QUER, damit die Stücke lückenlos aneinanderpassen
 const FEIN = beide([4.3, 5, 5.8, 7.2, 8.6, 10, 11.4, 13, 14.6, 16.6, 19, 21.6, 24.6, 28, 32, 36.6, 42, 48, 55, 62, 71, 81, 92, 105, 119, 135, 165, 200, 245, 290, 345, 400]);
 // Eine Wand in Stufen: d ist der Abstand von der Kante, h die ganze Höhe, u verschiebt die Absätze, damit keiner schnurgerade läuft
-const stufen = (d, h, u, v) => h * (.27 * ss(d, 0, 4.6) + .05 * ss(d, 4, 10 + 5 * u) + .31 * ss(d, 8 + 7 * u, 14 + 7 * u + 3 * v) + .06 * ss(d, 14 + 7 * u, 25 + 5 * v) + .31 * ss(d, 21 + 9 * v, 30 + 9 * v));
+export const stufen = (d, h, u, v) => h * (.27 * ss(d, 0, 4.6) + .05 * ss(d, 4, 10 + 5 * u) + .31 * ss(d, 8 + 7 * u, 14 + 7 * u + 3 * v) + .06 * ss(d, 14 + 7 * u, 25 + 5 * v) + .31 * ss(d, 21 + 9 * v, 30 + 9 * v));
 const BOGEN = [98.7, 100.8, 102.8]; // Schläge der Eisbögen
-const kamm = (x, y, n) => ridge(x, y, n) - .46;
+export const kamm = (x, y, n) => ridge(x, y, n) - .46;
 
 // ── Hindernisse ───────────────────────────────────────────────────────────────
 export class Schneeverkehr extends Traffic {
@@ -37,7 +37,7 @@ export class Schneeverkehr extends Traffic {
     for (const p of Object.values(P)) { if (p.mesh.material === M.werk) p.mesh.material = M.frei; else if (p.mesh.material !== M.dunkel) p.mesh.material = glow; } this.weit = 240; this.vor(data);
   }
   vor(data) {
-    const C = [[1, .40, .08], [.92, .92, .90], [.10, .62, .95]]; let n = 0; data.obstacles.forEach(o => { const i = o.beat * 7 + o.lane * 5 | 0; o.heiss = o.beat > 227; if (o.type === 'x') o.pool = o.heiss ? 'basalt' : o.beat < 30 ? ['kiste', 'teil'][i % 2] : o.beat < 60 ? ['x', 'kiste'][i % 2] : 'x'; if (o.type === 'a') o.col = C[n++ % 3]; });
+    const C = [[1, .40, .08], [.92, .92, .90], [.10, .62, .95]]; let n = 0; data.obstacles.forEach(o => { const i = o.beat * 7 + o.lane * 5 | 0; o.heiss = o.beat > (this.path.level.glutAb ?? 227); if (o.type === 'x') o.pool = o.heiss ? 'basalt' : o.beat < 30 ? ['kiste', 'teil'][i % 2] : o.beat < 60 ? ['x', 'kiste'][i % 2] : 'x'; if (o.type === 'a') o.col = C[n++ % 3]; });
     data.decks.forEach(d => { d.oben = d.top; d.t0 = -9; d.nass = []; });
   }
   // Schollen: mehrere hintereinander. Hinter dem Roboter brechen sie weg und gehen unter
@@ -89,6 +89,10 @@ export class Schnee extends Hafen {
     if (b > 224) { const u = ss(b, 225, 232); art = max(art * (1 - u), u * 2); y += (-.12 + ss(a, 4.4, 8) * (.1 + f * 1.4) + ss(a, 9, 50) * n * 15 + ss(a, 8, 26) * k * 6 + ss(a, 60, 260) * 24 - y) * u; }
     // Am Ende der Bahn: die Klippe über dem Lavameer
     if (b > 286) { const d = s - this.kante - ss(a, 5, 18) * (13 * (vn(x * .055, 3) - .55) + 5 * (vn(x * .17, 8) - .5)) + 1.5; if (d > -9) { y -= ss(a, 5, 9) * ss(d, -9, 0) * 1.2; y = y * (1 - ss(d, 0, 26)) - stufen(d, 102, vn(x * .06, 21), vn(x * .05, 31)); y += ss(a, 6, 40) * 3 * (1 - ss(d, 0, 6)); } }
+    return this.spalten(y, art, tief, s, x, a, q, k);
+  }
+  // Schluchten und Risse quer zur Bahn
+  spalten(y, art, tief, s, x, a, q, k) {
     for (const g of this.loch) {
       if (g.gross) { // große Schlucht: beide Kanten schlängeln sich, die Wände stehen in Stufen, unten ein Fluss aus Eis oder Lava
         if (s < g.a - 60 || s > g.b + 60) continue; const w = ss(a, 5, 17), bug = 46 * sin(x * .0105 + g.beat) * ss(a, 26, 190), d1 = s - g.a - w * (17 * (vn(x * .050, g.beat) - .36) + 6 * (vn(x * .16, 5) - .5)) - bug, d2 = g.b - s - w * (19 * (vn(x * .046, g.beat + 9) - .36) + 6 * (vn(x * .15, 15) - .5)) + bug, d = min(d1, d2) + w * 2.2 * (vn(x * .21, s * .21) - .5); if (d < -9) continue;
@@ -138,7 +142,7 @@ export class Schnee extends Hafen {
   }
   // Kanten der Löcher und die Platten, die vor dem Roboter wegbrechen
   raender() {
-    const r = rng(5); this.slabs = []; for (const [i, c] of [...this.data.gaps, ...this.data.flights].entries()) { const gross = i >= this.data.gaps.length, heiss = c.beat > 227, k = new Kit(1500); for (const [s, d] of [[c.a, 1], [c.b, -1]]) { k.push().move(0, 0, -(s - c.a)); k.set('#ffc21a', { l: T.warn, uv: .3, g: .4, e: d > 0 ? .45 : .1 }).box(0, .012, d * .6, 6.8, .02, 1.2, 'u'); k.set(d > 0 ? F.YELLOW : '#ff8a2a', { e: .9, p: .4 }).box(0, -.1, d * .02, 6.9, .2, .06); for (let j = 0; j < 9; j++) { k.set(heiss ? j % 2 ? '#38322f' : BASALT : j % 2 ? EIS : EIS2, { l: T.fels, uv: .3, g: heiss ? .4 : 1, e: heiss ? 0 : .03 }); brocken2(k, (j - 4) * .86, -.75 - r() * .4, -d * r() * .4 + d * .5, 1.2 + r() * .4, 1.3 + r(), 1.4 + r(), j + i); } k.pop(); }
+    const r = rng(5); this.slabs = []; for (const [i, c] of [...this.data.gaps, ...this.data.flights].entries()) { const gross = i >= this.data.gaps.length, heiss = c.beat > (this.L.glutAb ?? 227), k = new Kit(1500); for (const [s, d] of [[c.a, 1], [c.b, -1]]) { k.push().move(0, 0, -(s - c.a)); k.set('#ffc21a', { l: T.warn, uv: .3, g: .4, e: d > 0 ? .45 : .1 }).box(0, .012, d * .6, 6.8, .02, 1.2, 'u'); k.set(d > 0 ? F.YELLOW : '#ff8a2a', { e: .9, p: .4 }).box(0, -.1, d * .02, 6.9, .2, .06); for (let j = 0; j < 9; j++) { k.set(heiss ? j % 2 ? '#38322f' : BASALT : j % 2 ? EIS : EIS2, { l: T.fels, uv: .3, g: heiss ? .4 : 1, e: heiss ? 0 : .03 }); brocken2(k, (j - 4) * .86, -.75 - r() * .4, -d * r() * .4 + d * .5, 1.2 + r() * .4, 1.3 + r(), 1.4 + r(), j + i); } k.pop(); }
       this.add(k.finish(this.E, c.a), M.werk, c.a, c.b, 420); const mid = new Glow(); mid.band([-3.6, .05, 1.2], [3.6, .05, 1.2], [0, 0, 5], [0, 0, 5], F.YELLOW, .5, .5); this.add(mid.finish(this.E, c.a), M.glow, c.a, c.b, 420, 5); const w = c.b - c.a, m = Math.ceil(w / 3.3); if (!gross) for (let a = 0; a < m; a++) for (const x of [-1, 1]) this.slabs.push({ s: c.a + (a + .5) * w / m, x: x * 1.72, k: w / m / 3.3, off: a * .10 + r() * .16, r: [r() - .5, r() - .5, r() - .5], gap: c }); }
     const k = new Kit(300); Z.platte(k); this.slabP = new Pool(k.geometry(), 24, M.frei); this.group.add(this.slabP.mesh); this.wege.a.slabs = this.slabs; this.wege.a.slabP = this.slabP;
   }
@@ -250,7 +254,7 @@ export class Schnee extends Hafen {
   // ── Schluss: Halt am Abgrund, der Vulkan bricht aus ─────────────────────────
   schluss(g, s, beat) {
     const o = g.o, A = this.m9, M0 = this.endeM, weg = this.kante - 5 - this.path.total, u = clamp(o / 1.85), rest = weg * (1 - u) ** 2, X = this.m7, um = smooth((o - 6.3) / .5) * (1 - smooth((o - 9) / .6)); X.copy(M0).multiply(A.makeTranslation(g.x * (1 - smooth(o / 1.4)), 0, rest)).multiply(A.makeRotationY(PI * um)); void s; void beat;
-    const K = [[0, 0, 3.2, 47, 0, 1.6, 33, 0], [1.1, -2.6, 2.5, 18, 0, 1.6, 2, 4], [2.1, -4.4, 1.5, 7, .4, 2.2, -6, 6], [3.2, -2.6, 1.3, 8.4, .3, 4.6, -20, 8], [4.6, 2.4, 1.7, 10.4, 0, 6.6, -26, 6], [7, 4.6, 3.4, 13, -.4, 7.4, -30, 4], [10, 2, 7, 21, 0, 8, -30, 2], [15, -5, 9.6, 27, 0, 9.6, -34, 0], [24, 5, 10.6, 29, 0, 10, -34, 0]]; let i = 1; const q = o < 24 ? o : 15 + 9 * (.5 + .5 * cos((o - 24) * .16)); while (i < K.length - 1 && q > K[i][0]) i++; const a = K[i - 1], b = K[i], p0 = K[max(0, i - 2)], p3 = K[min(K.length - 1, i + 1)], w = clamp((q - a[0]) / (b[0] - a[0])), c = j => { const m0 = (b[j] - p0[j]) / max(.01, b[0] - p0[0]) * (b[0] - a[0]), m1 = (p3[j] - a[j]) / max(.01, p3[0] - a[0]) * (b[0] - a[0]), e = w * w, d = e * w; return (2 * d - 3 * e + 1) * a[j] + (d - 2 * e + w) * m0 + (-2 * d + 3 * e) * b[j] + (d - e) * m1; };
+    const K = this.schlussK ?? [[0, 0, 3.2, 47, 0, 1.6, 33, 0], [1.1, -2.6, 2.5, 18, 0, 1.6, 2, 4], [2.1, -4.4, 1.5, 7, .4, 2.2, -6, 6], [3.2, -2.6, 1.3, 8.4, .3, 4.6, -20, 8], [4.6, 2.4, 1.7, 10.4, 0, 6.6, -26, 6], [7, 4.6, 3.4, 13, -.4, 7.4, -30, 4], [10, 2, 7, 21, 0, 8, -30, 2], [15, -5, 9.6, 27, 0, 9.6, -34, 0], [24, 5, 10.6, 29, 0, 10, -34, 0]]; let i = 1; const q = o < 24 ? o : 15 + 9 * (.5 + .5 * cos((o - 24) * .16)); while (i < K.length - 1 && q > K[i][0]) i++; const a = K[i - 1], b = K[i], p0 = K[max(0, i - 2)], p3 = K[min(K.length - 1, i + 1)], w = clamp((q - a[0]) / (b[0] - a[0])), c = j => { const m0 = (b[j] - p0[j]) / max(.01, b[0] - p0[0]) * (b[0] - a[0]), m1 = (p3[j] - a[j]) / max(.01, p3[0] - a[0]) * (b[0] - a[0]), e = w * w, d = e * w; return (2 * d - 3 * e + 1) * a[j] + (d - 2 * e + w) * m0 + (-2 * d + 3 * e) * b[j] + (d - e) * m1; };
     const S = this.schau ??= { p: new THREE.Vector3(), l: new THREE.Vector3(), u: new THREE.Vector3(0, 1, 0) }; S.p.set(c(1), c(2), c(3)).applyMatrix4(M0); S.l.set(c(4), c(5), c(6)).applyMatrix4(M0); S.u.set(0, 1, 0); S.wide = c(7); S.m = X; S.sitz = 0; S.lauf = 1 - smooth((o - 1.35) / .5); S.winkt = o > 6.7 && o < 9 ? 1 : 0; return S;
   }
 
@@ -286,5 +290,5 @@ export class Schnee extends Hafen {
     for (const p of Object.values(po)) p.end(); this.gischt.update(dt * g.slow); const wind = film ? .6 : C([[0, .5], [34, .4], [60, .28], [96, .3], [106, .14], [116, .14], [122, .55], [132, .8], [165, .95], [172, .3], [226, .26], [262, .4], [288, .4]]); g.sound.roar(['play', 'title', 'outro'].includes(g.state) ? outro && o > 3 ? .7 : wind : 0); void still; void TUERKIS; void smooth;
   }
 }
-const brocken2 = (k, x, y, z, w, h, d, seed) => Z.brocken(k, x, y, z, w, h, d, abs(seed | 0) + 1, 6, 3);
+export const brocken2 = (k, x, y, z, w, h, d, seed) => Z.brocken(k, x, y, z, w, h, d, abs(seed | 0) + 1, 6, 3);
 void drohne;

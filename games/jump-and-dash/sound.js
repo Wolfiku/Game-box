@@ -95,6 +95,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: 1, metal: .6 }],
     still: n => n >= 368 && n < 387 || n >= 664 && n < 684 || n >= 1044 && n < 1063, hits: [387, 684, 1063]
   },
+  // Der Eisfall: fis-Moll in der blauen Schlucht, hinterm Vorhang nur Glocken, über den Wolken geht A-Dur auf
+  eisfall: {
+    dark: [[42, [57, 61, 66]], [38, [57, 62, 66]], [33, [57, 61, 64]], [40, [56, 59, 64]]], light: [[38, [62, 66, 69]], [40, [64, 68, 71]], [42, [61, 66, 69]], [33, [61, 64, 69]]], bright: [4, 5, 7, 8], low: 0, end: [33, [64, 69, 73, 76]],
+    lead: [[0, 78], [3, 81], [6, 85], [10, 83], [14, 81], [16, 80], [20, 83], [22, 88], [24, 85], [30, 81], [32, 81], [35, 85], [38, 86], [40, 88], [44, 85], [48, 83], [50, 80], [54, 83], [56, 85], [60, 81]],
+    mix: [
+      { kick: 1, snare: .8, hat: 1, bass: 2, arp: .7, pad: .9, lead: .3, metal: .5 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .7, lead: .9, metal: .3 },
+      { kick: 1, snare: .6, hat: 1, bass: 2, arp: 1, pad: 1, lead: .7, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .8, lead: .8, metal: .4 },
+      { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .9, lead: .7, metal: .6 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .5, lead: .8, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .4 }],
+    still: n => n >= 494 && n < 514 || n >= 757 && n < 774 || n >= 1044 && n < 1062, hits: [514, 774, 1062]
+  },
   // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
   schiff: {
     dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]]], bright: [5, 6, 7], low: 0, end: [34, [65, 70, 74, 77]],

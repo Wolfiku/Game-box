@@ -4,17 +4,17 @@ import { THREE, mat, COMMON } from './gl.js';
 import { HASH, SKY_V } from './stadtlicht.js';
 import { HIMMEL, SPIEGEL, H } from './hafenlicht.js';
 
-const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
-const gemein = { ...H.gemein, uStern: { value: 0 }, uSicht: { value: 0 }, uSturm: { value: 1 }, uGlut: { value: 0 }, uVulkan: { value: new THREE.Vector2(0, 8) }, uMenge: { value: 1 }, uWind: { value: new THREE.Vector3(6, -6, 4) }, uBruch: { value: new THREE.Vector2(-1e9, 0) } };
+export const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true, depthWrite: false, side: THREE.DoubleSide };
+const gemein = { ...H.gemein, uStern: { value: 0 }, uSonne: { value: 0 }, uSicht: { value: 0 }, uSturm: { value: 1 }, uGlut: { value: 0 }, uVulkan: { value: new THREE.Vector2(0, 8) }, uMenge: { value: 1 }, uWind: { value: new THREE.Vector3(6, -6, 4) }, uBruch: { value: new THREE.Vector2(-1e9, 0) } };
 
 // Glutschein am Horizont, auch für alle Spiegelungen. uVulkan = Richtung in Grad, Höhe in Grad
-const GLUT = /* glsl */`
+export const GLUT = /* glsl */`
 uniform float uGlut, uSicht, uSturm; uniform vec2 uVulkan;
 float vaz(vec3 d) { float a = atan(d.x, -d.z) * 57.2958 - uVulkan.x; return mod(a + 540., 360.) - 180.; }
 vec3 glut(vec3 d) { float a = vaz(d); return vec3(1.7, .42, .09) * uGlut * exp(-abs(a) / 13.) * exp(-abs(d.y) * 7.) * uSicht; }
 `;
 const HIMMEL_F = /* glsl */`
-precision highp float; varying vec3 vD; uniform float uStern, uBruch;
+precision highp float; varying vec3 vD; uniform float uStern, uBruch, uSonne;
 ${COMMON}
 ${HASH}
 ${HIMMEL}
@@ -25,6 +25,7 @@ void main() {
   c += polar(d, 7) * 1.15;
   // Mond mit Hof
   vec3 md = normalize(vec3(-.42, .50, -.76)); float ma = acos(clamp(dot(d, md), -1., 1.)); vec2 mq = vec2(dot(d, normalize(cross(vec3(0., 1., 0.), md))), dot(d, normalize(cross(md, cross(vec3(0., 1., 0.), md))))) / .042; float mk = smoothstep(.042, .0405, ma) * (.62 + .5 * texture2D(uNoise, mq * .17 + .2).r); c = mix(c, vec3(.92, 1.0, 1.12), mk * uStern); c += vec3(.24, .36, .58) * (exp(-ma * 16.) * .5 + exp(-ma * 4.) * .14) * uStern;
+  c += vec3(7., 4.6, 2.5) * uSonne * (smoothstep(.99925, .99962, s) + .20 * pow(s, 900.) + .05 * pow(s, 90.));
   // Wolkenfetzen, die der Sturm vor sich her treibt
   float t = uTime * (.004 + .02 * uSturm); vec2 w = texture2D(uNoise, p * .05 + t).gb - .5; float n = texture2D(uNoise, p * vec2(.075, .11) + w * .16 + t).r * .6 + texture2D(uNoise, p * .26 + w * .2 - t * .6).g * .28 + texture2D(uNoise, p * .8 + t).b * .12, l = texture2D(uNoise, p * vec2(.075, .11) + w * .16 + t + md.xz * .03).r, k = smoothstep(.62 - .34 * uWolk, .88 - .30 * uWolk, n) * smoothstep(.01, .16, d.y); c = mix(c, mix(uZen * 1.2 + uFogB * .16, uFogB * 1.15 + uSky * .35, smoothstep(-.10, .13, n - l + .015)) + glut(d) * .7, k * .84);
   // Drei Bergketten, die hinteren im Dunst
@@ -43,13 +44,13 @@ void main() {
   float ne = texture2D(uNoise, vec2(az * 9. + uTime * .004, d.y * 4.)).r * .6 + texture2D(uNoise, vec2(az * 31., d.y * 11.)).g * .4; vec3 tal = mix(uFogB, uFogB * .50 + uZen * .55, smoothstep(-.03, -.24, d.y)) * mix(1., .62 + .76 * ne, smoothstep(.0, -.06, d.y)); gl_FragColor = vec4(mix(c, tal, smoothstep(.016, -.02, d.y)), 1.);
 }`;
 
-const FEUER_L = /* glsl */`
+export const FEUER_L = /* glsl */`
 vec3 feuerlicht(vec3 W, vec3 N) { vec3 o = vec3(0.); for (int i = 0; i < 8; i++) { vec3 l = vec3(uSaeule[i].x, uSaeule[i].w, uSaeule[i].y) - W; float d2 = dot(l, l); o += uSaeuleF[i].rgb * (max(dot(N, l) * inversesqrt(d2 + .01), 0.) * .8 + .2) * 260. / (120. + d2) * smoothstep(8000., 0., d2); } return o; }
 `;
 // Boden: art 0 Schnee · 1 Blankeis · 2 Lavagestein, tief: Höhe unter der Bahn (für Spalten)
 const BODEN_V = /* glsl */`
 attribute vec2 art; varying vec3 vP, vN; varying vec2 vUv, vA; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; vN = mat3(modelMatrix) * normal; vUv = uv; vA = art; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const RISSE = /* glsl */`
+export const RISSE = /* glsl */`
 float riss(vec2 w, float s, float b) { float q = texture2D(uNoise, w * s).r * .62 + texture2D(uNoise, w * s * 3.1 + .37).g * .26 + texture2D(uNoise, w * s * 9.3).b * .12; return abs(q - .5) / b; }
 `;
 const BODEN = /* glsl */`
