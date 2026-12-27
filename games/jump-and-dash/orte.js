@@ -11,7 +11,7 @@ export const PLACES = [
   { name: 'Die Brücke', text: 'Über Lkws, durch den Gegenverkehr, hinein in den Sturm. Alles am Stück!', open: true, id: 'bruecke', nuts: 384 },
   { name: 'Der Staudamm', text: 'Senkrecht die Mauer hinunter, dann bricht sie. Lauf vor der Flut davon!', open: true, id: 'staudamm', nuts: 420 },
   { name: 'Die Stadt', text: 'Senkrecht den Wolkenkratzer hinauf, dann von Dach zu Dach. Achtung, Stromausfall!', open: true, id: 'stadt', nuts: 410 },
-  { name: 'Der Freizeitpark', text: 'Nachts durch Doppellooping, Riesenrad und Kaleidoskop, bis zum Feuerwerk über dem Schloss.', open: true, id: 'park', nuts: 419 },
+  { name: 'Der Freizeitpark', text: 'Nachts durch Doppellooping, Riesenrad und Kaleidoskop, bis zum Feuerwerk über dem Schloss.', open: true, id: 'park', nuts: 448 },
   { name: 'Der Hafen', text: 'Unter schwebenden Containern hindurch.' },
   { name: 'Der Flughafen', text: 'Die Startbahn entlang, bis das Flugzeug abhebt.' }
 ];

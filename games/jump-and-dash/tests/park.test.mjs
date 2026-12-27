@@ -12,8 +12,14 @@ test('Der Freizeitpark dauert 120 Sekunden', () => assert.equal(L.beats * BEAT, 
 test('Jede Reihe ist schaffbar und lässt genug Zeit bis zur nächsten', () => {
   const rows = L.rows.filter(r => !/[ft]/.test(r[1]) && !r[3]?.dach); rows.forEach(([beat, code, line], i) => {
     assert.match(code, /^([_jrxcdakT]{3}|FFF|bbb)$/, `Schlag ${beat}`); assert.ok(!'xka'.includes(code[line]), `Schlag ${beat}: die Ideallinie ist versperrt`);
-    const next = rows[i + 1]; if (next) { assert.ok((next[0] - beat) * BEAT >= 1.1, `Schlag ${beat}: nur ${((next[0] - beat) * BEAT).toFixed(2)} s bis zur nächsten Reihe`); assert.ok(Math.abs(next[2] - line) * .55 < (next[0] - beat) * BEAT); }
+    const next = rows[i + 1]; if (!next) return; const zeit = (next[0] - beat) * BEAT, weg = Math.abs(next[2] - line);
+    // Ein Sprung oder eine Rolle dauert .62 s. Hinter einem Balken über die ganze Breite sieht man erst danach, was kommt
+    const min = Math.max(.64, code === 'rrr' ? 1.3 : 0, weg > 1 ? 1.2 : 0); assert.ok(zeit >= min, `Schlag ${beat}: nur ${zeit.toFixed(2)} s bis zur nächsten Reihe`);
   });
+});
+
+test('Der Freizeitpark ist dicht: über 80 Reihen und fast jede verlangt etwas', () => {
+  const rows = L.rows.filter(r => !/[ft]/.test(r[1])); assert.ok(rows.length > 80, `${rows.length}`); assert.ok(rows.filter(([, code, line], i) => /[^_]/.test(code[line]) || rows[i - 1]?.[2] !== line).length / rows.length > .9);
 });
 
 test('In Drehungen und Loopings steht nichts im Weg', () => { for (const [a, b] of [...L.roll, ...L.loops]) for (const r of L.rows) assert.ok(r[0] < a - .9 || r[0] > b + .9, `Schlag ${r[0]} liegt in der Drehung ${a} bis ${b}`); });
@@ -38,5 +44,5 @@ test('Die Strecke kommt sich selbst nicht zu nahe und taucht nie in den Boden', 
 });
 
 // Diese Zahl steht auch in orte.js, app.js und stats.js
-test('Muttern', () => assert.equal(data.nuts.length, 419));
+test('Muttern', () => assert.equal(data.nuts.length, 448));
 test('Keine Mutter schwebt über dem Wasser, ohne dass eine Taste oder ein Sprung dort ist', () => { for (const n of data.nuts) { const b = n.T / BEAT; if (!wet(b) || n.y > 1.6) continue; assert.ok(data.decks.some(d => b >= d.beat && b <= d.end && (d.lane - 1) * 2.3 === n.x), `Mutter bei ${b}`); } });

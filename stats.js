@@ -9,7 +9,7 @@ const GAME_STATS = {
       ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries],
       ['Staudamm', d.done ? `geschafft beim ${d.done}. Versuch` : d.far && `${Math.floor(d.far * 100)} % geschafft`], ['Meiste Muttern am Staudamm', d.best && `${d.best} von 420`], ['Versuche am Staudamm', d.tries],
       ['Stadt', c.done ? `geschafft beim ${c.done}. Versuch` : c.far && `${Math.floor(c.far * 100)} % geschafft`], ['Meiste Muttern in der Stadt', c.best && `${c.best} von 410`], ['Versuche in der Stadt', c.tries],
-      ['Freizeitpark', p.done ? `geschafft beim ${p.done}. Versuch` : p.far && `${Math.floor(p.far * 100)} % geschafft`], ['Meiste Muttern im Freizeitpark', p.best && `${p.best} von 419`], ['Versuche im Freizeitpark', p.tries]];
+      ['Freizeitpark', p.done ? `geschafft beim ${p.done}. Versuch` : p.far && `${Math.floor(p.far * 100)} % geschafft`], ['Meiste Muttern im Freizeitpark', p.best && `${p.best} von 448`], ['Versuche im Freizeitpark', p.tries]];
   },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1') || {}, t = s.stats || {}, n = Object.keys(s.helpers || {}).length;

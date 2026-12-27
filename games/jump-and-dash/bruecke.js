@@ -31,7 +31,7 @@ export class Traffic {
     if (show) {
       for (const d of this.data.decks) { const e = d.s - s; if (e < -d.len - 14 || e > 300) continue; this.place(d.s + d.len / 2, d.x, 0, X).multiply(A.makeTranslation(0, 0, d.len / 2)); dark(X, 1, d.len); X.multiply(A.makeScale(1, 1, d.len / F.LEN)); P[d.pool].add(X); P.tl.add(X, 1, .5, .5, .7); }
       for (const o of this.data.obstacles) {
-        const d = o.s - s; if (d < -18 || d > 290 || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, o.h || 0, X); const col = o.col;
+        const d = o.s - s; if (d < -18 || d > (this.weit ?? 290) || o.gone) continue; const k = clamp((d + 14) / 14); this.place(o.s, o.x, o.h || 0, X); const col = o.col;
         if (this.extra?.(o, X, k, beat * BEAT)) continue; // Eigenes der Stadt
         if (o.type === 'c') { X.multiply(A.makeTranslation(0, Math.abs(sin(time * 13 + o.s0)) * .07, 0)); P.c.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .72, .4, .5)).multiply(A.makeRotationZ(time * 16 * x)); P.saw.add(B); } P.gj.add(o.m ??= this.place(o.s, o.x, 0), 1, 1, 1, k); }
         else if (o.type === 'd') { P.gd.add(X, 1, 1, 1, k); X.multiply(A.makeTranslation(sin(time * 2.4 + o.s0) * .12, 1.95 + sin(time * 4 + o.s0) * .07, 0)); P.d.add(X); for (const x of [-1, 1]) { B.copy(X).multiply(A.makeTranslation(x * .82, .38, 0)).multiply(A.makeRotationY(time * 40 * x)); P.blade.add(B); } }
