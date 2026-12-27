@@ -14,7 +14,7 @@ export const PLACES = [
   { name: 'Die Stadt', text: 'Senkrecht den Wolkenkratzer hinauf, dann von Dach zu Dach. Achtung, Stromausfall!', open: true, id: 'stadt', nuts: 410 },
   { name: 'Der Freizeitpark', text: 'Nachts durch Doppellooping, Riesenrad und Kaleidoskop, bis zum Feuerwerk über dem Schloss.', open: true, id: 'park', nuts: 448 },
   { name: 'Der Hafen', text: 'Am Kranhaken von Container zu Container, ins Trockendock und ums U-Boot. Nicht jeder Container ist verschlossen.', open: true, id: 'hafen', nuts: 450 },
-  { name: 'Der Flughafen', text: 'Die Startbahn entlang, bis das Flugzeug abhebt.' }
+  { name: 'Der Flughafen', text: 'Durch Frachthalle, Riesenflieger und Triebwerk, mit den Drohnen in den Himmel und die Startbahn entlang. Hinten im Transporter ist noch ein Platz frei.', open: true, id: 'flughafen', nuts: 574 }
 ];
 
 // Vieleck (gegen den Uhrzeigersinn, von vorn gesehen) entlang z ausziehen

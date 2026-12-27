@@ -53,7 +53,7 @@ export class Hafenverkehr extends Traffic {
 // ── Welt ──────────────────────────────────────────────────────────────────────
 export class Hafen extends Open {
   constructor(scene, path, data, zweig) {
-    super(scene, path, data); this.wege = { a: { path, data, L: path.level }, b: { path: zweig.path, data: zweig.data, L: zweig.level } }; this.E = (s, f) => this.path.at(s, f); this.weg = this.marke = 'a'; this.saeulen = []; this.pools = []; this.m3 = new THREE.Matrix4(); this.m5 = new THREE.Matrix4();
+    super(scene, path, data); this.wege = { a: { path, data, L: path.level }, b: zweig && { path: zweig.path, data: zweig.data, L: zweig.level } }; this.E = (s, f) => this.path.at(s, f); this.weg = this.marke = 'a'; this.saeulen = []; this.pools = []; this.m3 = new THREE.Matrix4(); this.m5 = new THREE.Matrix4();
   }
   nimm(w, marke = w) { Object.assign(this, this.wege[w]); this.marke = marke; }
   B(b) { return this.path.B(b); }

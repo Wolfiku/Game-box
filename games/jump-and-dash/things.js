@@ -95,7 +95,7 @@ export function layout(level, path) {
   }
   for (const [beat, lane, c] of level.traffic || []) single(beat, lane, c, {});
   // Im Hafen wartet der Gegenverkehr vor dem nächsten Hindernis und fährt erst von dort los, statt hindurchzufahren
-  if (level.fork) for (const o of obstacles) if (o.v < 0 && o.type !== 'b') { const q = Math.min(...obstacles.filter(n => !n.v && n.s0 > o.s0).map(n => n.s0)); o.go = o.T + Math.max(0, q - 2 - o.len - o.s0) / o.v; }
+  if (level.fork || level.wartet) for (const o of obstacles) if (o.v < 0 && o.type !== 'b') { const q = Math.min(...obstacles.filter(n => !n.v && n.s0 > o.s0).map(n => n.s0)); o.go = o.T + Math.max(0, q - 2 - o.len - o.s0) / o.v; }
   const data = { obstacles, rows, decks, gaps, flights }; data.nuts = level.whole ? trail(level, path, data, jam) : classic(level, path, rows);
   if (level.muttern) { const N = data.nuts, a = N.findIndex(n => n.s0 > path.B(level.fork)) + 1, zu = N.length - level.muttern, je = (N.length - a) / zu; for (let i = zu - 1; i >= 0; i--) N.splice(Math.floor(a + i * je), 1); } // auf beiden Wegen gleich viele: hinter der Gabelung gleichmäßig ausdünnen
   return data;

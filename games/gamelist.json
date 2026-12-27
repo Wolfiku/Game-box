@@ -247,7 +247,7 @@
     {
       "index": 9,
       "name": "Jump and Roll",
-      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark und am Kranhaken durch den Hafen.",
+      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark, am Kranhaken durch den Hafen und über den Flughafen bis in den Transporter.",
       "icon": "games/jump-and-dash/icon.svg",
       "screenshot": "games/jump-and-dash/menu-hero.jpg",
       "path": "games/jump-and-dash/index.html",
@@ -260,7 +260,7 @@
             "Die Strecke dreht sich um 360 Grad, fliegt durch einen Looping und windet sich um sich selbst",
             "398 Muttern zum Einsammeln, Musik im Takt der Strecke",
             "Zum Schluss rennt der Roboter über den Wolken dem Sonnenuntergang entgegen",
-            "Weltkarte zum Wischen: sieben Orte von der Fabrik bis zum Flughafen, sechs sind schon spielbar",
+            "Weltkarte zum Wischen: sieben Orte von der Fabrik bis zum Flughafen, alle spielbar",
             "Neues Level: die Brücke, zwei Minuten am Stück und ohne Rücksetzpunkte",
             "Über Lkw-Dächer rennen, Gegenverkehr ausweichen und über die offene Klappbrücke springen",
             "Fairer: Jedes Hindernis ist jetzt früh genug zu sehen, auch in den Drehungen",
@@ -279,7 +279,10 @@
             "Freizeitpark: Die Zuschauer verschwinden nicht mehr, während du an ihnen vorbeiläufst",
             "Neues Level: der Hafen. Hoch über dem Wasser von Container zu Container springen, die am Kran hängen",
             "Mit dem Seilzug übers Hafenbecken, Sprung ins Trockendock, rund ums U-Boot und die Leuchtturmspirale hinauf",
-            "Im Hafen gibt es einen geheimen Ausgang. Wer ihn findet, bekommt ein anderes Ende und etwas Neues auf der Weltkarte"
+            "Im Hafen gibt es einen geheimen Ausgang. Wer ihn findet, bekommt ein anderes Ende und etwas Neues auf der Weltkarte",
+            "Neues Level: der Flughafen, das Finale der ersten Welt. Zweieinhalb Minuten durch Frachthalle, Riesenflieger und laufendes Triebwerk",
+            "Über die Rücken wartender Flugzeuge, mit Frachtdrohnen und Hubschrauber in den Himmel, durch den Radar-Looping und die Startbahn entlang",
+            "Am Ende steigt der Roboter hinten in den Transporter, setzt sich und fliegt über die Wolken davon"
           ]
         }
       ],

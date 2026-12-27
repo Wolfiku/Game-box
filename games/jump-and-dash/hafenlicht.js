@@ -3,9 +3,9 @@
 import { THREE, mat, COMMON } from './gl.js';
 import { HASH, SKY_V } from './stadtlicht.js';
 
-const WELT_V = `varying vec3 vP, vN; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; vN = mat3(modelMatrix) * normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const WELT_V = `varying vec3 vP, vN; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; vN = mat3(modelMatrix) * normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
-const HIMMEL = /* glsl */`
+export const HIMMEL = /* glsl */`
 uniform sampler2D uNoise; uniform vec3 uZen; uniform float uWolk, uPolar, uStadt;
 // Vorhänge aus Polarlicht: mehrere Schichten übereinander, unten grün, oben violett
 vec3 polar(vec3 d, int n) {
@@ -44,7 +44,7 @@ void main() {
 }`;
 
 // Lichtsäulen der Masten auf nassen Flächen. uSaeule = x, z, unten, oben · uSaeuleF = Farbe, Breite
-const SPIEGEL = /* glsl */`
+export const SPIEGEL = /* glsl */`
 uniform vec4 uSaeule[8], uSaeuleF[8];
 vec3 saeulen(vec3 p, vec3 R) { vec3 o = vec3(0.); float k = length(R.xz) + 1e-5; vec2 r = R.xz / k; for (int i = 0; i < 8; i++) { vec2 l = uSaeule[i].xy - p.xz; float a = dot(l, r); if (a < 0.) continue; float q = abs(l.x * r.y - l.y * r.x), b = uSaeuleF[i].w * (1. + a * .006), h = p.y + R.y / k * a; o += uSaeuleF[i].rgb * exp(-q * q / (b * b)) * smoothstep(uSaeule[i].z - 10., uSaeule[i].z + 5., h) * smoothstep(uSaeule[i].w * 1.3 + 4., uSaeule[i].w * .8, h); } return o; }`;
 
@@ -85,7 +85,7 @@ void main() {
   gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
 
-// Fahrbahn. stil: 0 nasser Asphalt · 1 Containerdächer · 2 Stahlplatten im Dock · 3 Haut des U-Boots · 4 Stein · 5 Röhre · 6 Schiffsdeck
+// Fahrbahn. stil: 0 nasser Asphalt · 1 Containerdächer · 2 Stahlplatten im Dock · 3 Haut des U-Boots · 4 Stein · 5 Röhre · 6 Schiffsdeck · 7 Hallenboden (Flughafen) · 8 Flugzeughaut · 9 Startbahn
 const BAHN_V = `attribute float stil; varying vec3 vP, vN; varying vec2 vUv; varying float vS; void main() { vP = position - cameraPosition; vN = normal; vUv = uv; vS = stil; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const BAHN = /* glsl */`
 precision highp float; varying vec3 vP, vN; varying vec2 vUv; varying float vS;
@@ -104,11 +104,15 @@ void main() {
   else if (st < 3.5) { vec2 q = vec2(x / 1.15, s / 1.15 + .5 * mod(floor(x / 1.15), 2.)); vec2 f = abs(fract(q) - .5); float fu = max(smoothstep(.46, .49, f.y), smoothstep(.46, .49, f.x)) * (1. - weit); alb = mix(vec3(.020, .026, .032), vec3(.036, .044, .052), hash(floor(q))) * (1. - .6 * fu); gl = .72 + .2 * n.r; }
   else if (st < 4.5) { vec2 q = vec2(x / 1.7, s / .95); q.x += .5 * mod(floor(q.y), 2.); vec2 f = abs(fract(q) - .5); float fu = max(smoothstep(.45, .48, f.y), smoothstep(.465, .485, f.x)) * (1. - weit); alb = mix(vec3(.19, .165, .15), vec3(.30, .265, .23), hash(floor(q))) * (.75 + .4 * m.r) * (1. - .5 * fu); gl = .42; Nr = normalize(N + vec3(m.g - .5, 0., m.b - .5) * .16); }
   else if (st < 5.5) { float z = s / 4.6, fu = smoothstep(.485, .496, abs(fract(z) - .5)); alb = mix(vec3(.050, .060, .064), vec3(.095, .10, .10), n.r) * (1. - .6 * fu); gl = .8; e = 0.; }
+  else if (st > 8.5) { float pf = smoothstep(.46, .66, n.r * .6 + n.b * .4), gu = smoothstep(3.2, .4, abs(ax - 1.6) + n.g * 2.4); alb = mix(vec3(.040, .043, .050), vec3(.070, .072, .076), m.r) * mix(1., .55, max(pf, gu * .7)); gl = mix(.40, 1., pf); Nr = normalize(N + vec3(m.g - .5, 0., m.b - .5) * mix(.22, .03, pf)); }
+  else if (st > 7.5) { vec2 q = vec2((x + 3.45) / 1.725, s / 2.9); vec2 f = abs(fract(q) - .5); float fu = max(smoothstep(.484, .497, f.y), smoothstep(.480, .496, f.x)) * (1. - weit * .7), ni = smoothstep(.10, .06, length(vec2((.5 - f.x) * 1.725 - .10, mod(s, .24) - .12))) * (1. - smoothstep(10., 34., d)); alb = mix(vec3(.40, .42, .45), vec3(.52, .53, .55), hash(floor(q)) * .5 + n.r * .5) * (1. - .55 * fu) * (1. - .35 * ni); alb = mix(alb, vec3(.86, .22, .03), step(3.05, ax) * .85); gl = .62; Nr = normalize(N + vec3(m.g - .5, 0., m.b - .5) * .05); }
+  else if (st > 6.5) { vec2 q = vec2(x, s) / 6.; vec2 f = abs(fract(q) - .5); float fu = max(smoothstep(.488, .497, f.y), smoothstep(.488, .497, f.x)) * (1. - weit); alb = mix(vec3(.105, .110, .118), vec3(.165, .160, .155), m.r * .6 + n.g * .4) * (1. - .5 * fu); float gb = band(abs(ax - 4.6), -.01, .09, a) + band(abs(ax - 11.), -.01, .09, a) * step(.3, fract(s / 9.)); alb = mix(alb, vec3(.72, .40, .03), clamp(gb, 0., 1.) * .85); gl = .85; Nr = normalize(N + vec3(m.g - .5, 0., m.b - .5) * .035); }
   else { vec2 q = vec2((x + 3.45) / 3.45, s / 6.2); vec2 f = abs(fract(q) - .5); float fu = max(smoothstep(.488, .497, f.y), smoothstep(.486, .497, f.x)); alb = mix(vec3(.085, .14, .125), vec3(.13, .20, .175), n.r * .7 + .3 * hash(floor(q))) * (1. - .65 * fu * (1. - weit)); float rost = smoothstep(.60, .74, m.r * .5 + n.b * .5); alb = mix(alb, vec3(.20, .085, .04), rost * .28); gl = .72 - .3 * rost; Nr = normalize(N + vec3(m.g - .5, 0., m.b - .5) * .07); }
   vec3 licht = mix(uGround, uSky, N.y * .5 + .5) + uKeyC * max(dot(N, uKey), 0.) + uPolar * vec3(.02, .16, .09); vec3 hd = uHero - vP; licht += uHeroC * max(dot(N, hd) * inversesqrt(dot(hd, hd)) * .8 + .2, 0.) / (1. + dot(hd, hd) * .22);
   vec3 lamp = vec3(0.); for (int i = 0; i < 8; i++) { vec3 l = vec3(uSaeule[i].x, uSaeule[i].w, uSaeule[i].y) - W; float d2 = dot(l, l); lamp += uSaeuleF[i].rgb * max(dot(N, l) * inversesqrt(d2), 0.) * 420. / (420. + d2); }
   vec3 R = reflect(-V, Nr); float nv = max(dot(N, V), 0.), F = (.05 + .95 * pow(1. - nv, 5.)) * gl; vec3 col = alb * (licht + lamp * 1.1) + uRim * pow(1. - nv, 4.) * .12; vec3 Rh = R; Rh.y = abs(Rh.y);
-  if (st < 4.6 || st > 5.4) col += (luft(Rh) + polar(Rh, 3) * .9 + saeulen(W, R) * 1.6 + ufer(Rh, .05)) * F; else col += (uSky * .7 + uAccent * .05) * F;
+  if (st > 6.5 && st < 7.5) { vec3 re = cross(T, N); float k = 17. / max(abs(R.y), .04), lx = x + dot(R, re) * k, ls = s + dot(R, T) * k, la = smoothstep(2.2, 1.2, abs(abs(lx) - 9.)) * smoothstep(5.2, 3.6, abs(fract(ls / 18.) * 18. - 9.)) * smoothstep(420., 60., k) + .6 * smoothstep(1.6, .8, abs(abs(lx) - 24.)) * smoothstep(5.2, 3.6, abs(fract(ls / 18.) * 18. - 9.)) * smoothstep(420., 60., k); col += (uSky * .55 + uKeyC * 1.5 * la) * F * (.8 + .4 * n.r); }
+  else if (st < 4.6 || st > 5.4) col += (luft(Rh) + polar(Rh, 3) * .9 + saeulen(W, R) * 1.6 + ufer(Rh, .05)) * F; else col += (uSky * .7 + uAccent * .05) * F;
   if (N.y > -2. && ax < 3.449) { // Leuchtlinien und Welle im Takt
     float wl = exp(-7. * fract(uBeat * .5 - (s - uHeroS) / 88.)), k = .02 + d * .0009, kante = band(ax, 3.26, 3.38, k), spur = band(ax, 1.13, 1.17, k) * step(.36, fract(s / 4.)), zz = fract((s - ax * .8) / 24.) * 24., pf = band(zz, .2, .75, .06 + d * .003) * step(ax, .62) + band(zz, 1.4, 1.95, .06 + d * .003) * step(ax, .62);
     col += uAccent * (kante * (.62 + 2.2 * wl) + spur * (.34 + .55 * wl) + pf * (.05 + .45 * wl)) / (1. + d * .011);

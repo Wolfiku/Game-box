@@ -132,10 +132,12 @@ export class Robot {
       if (up) { m.rotation.x *= 1 - up; m.fore.rotation.x *= 1 - up; }
     }
     for (const m of this.legs) { const q = p + (m.s > 0 ? 0 : Math.PI); m.rotation.x = (sin(q) * 1.15 * run + .1 * run) * (1 - a) + a * (m.s > 0 ? 1.15 : -.35); m.fore.rotation.x = -(.35 + Math.max(0, -cos(q)) * 1.35) * run * (1 - a) - a * (m.s > 0 ? 1.5 : .8); m.position.y = .6 - this.land * .08; m.foot.rotation.x = clamp(-(m.rotation.x + m.fore.rotation.x) * .8 - .12 * run, -.75, .7) * (1 - a) + a * .45; }
+    // Sitzen: Hüfte und Knie im rechten Winkel, Hände auf den Knien, Düsen aus
+    const z = st.sit || 0; if (z > .001) { const m = (a, b) => a + (b - a) * z; this.body.position.y = m(this.body.position.y, .16); this.torso.rotation.x = m(this.torso.rotation.x, .06); this.head.rotation.x = m(this.head.rotation.x, 0); for (const l of this.legs) { l.rotation.x = m(l.rotation.x, 1.5); l.fore.rotation.x = m(l.fore.rotation.x, -1.42 + .10 * sin(st.time * 5 + l.s) * w); l.foot.rotation.x = m(l.foot.rotation.x, -.06); } for (const q of this.arms) if (!(w && q.s > 0)) { q.rotation.x = m(q.rotation.x, .72); q.rotation.z = m(q.rotation.z, q.s * .10); q.fore.rotation.x = m(q.fore.rotation.x, .62); } }
     this.fan.rotation.z -= dt * (2 + 26 * run + 14 * a);
     this.blink -= dt; if (this.blink < -.12) this.blink = 1.5 + Math.random() * 3; const e = (this.blink < 0 ? .12 : 1) * (.04 + .96 * this.on), happy = st.happy ? .62 : 1;
     for (const m of this.eye) { m.scale.set(1.05, e * happy, 1); m.visible = this.on > .05; }
-    this.jets.forEach(j => { const s = (run * .75 + a * .9) * (.8 + .35 * sin(st.time * 60 + j.position.x * 9)); j.scale.set(1, Math.max(.001, s), 1); j.visible = this.on > .5; });
+    this.jets.forEach(j => { const s = (1 - z) * (run * .75 + a * .9) * (.8 + .35 * sin(st.time * 60 + j.position.x * 9)); j.scale.set(1, Math.max(.001, s), 1); j.visible = this.on > .5; });
     this.shadow.material.uniforms.k.value = Math.max(.15, 1 - st.y * .32) * (st.shadow ?? 1); const q = 1 + st.y * .15; this.shadow.scale.set(q, 1, q);
   }
 }
