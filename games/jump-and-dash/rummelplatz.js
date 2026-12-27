@@ -20,7 +20,7 @@ attribute vec4 ort; attribute vec2 art; varying vec3 vP; varying vec2 vQ; varyin
 void main() {
   vec3 p = ort.xyz; float h = ort.w, a = art.x, s = art.y; if (a > .5 && a < 1.5) p.z += (abs(fract(h * 7.3 + uTime * .012 * (.7 + h)) - .5) * 4. - 1.) * 9.; float hop = a < .5 ? abs(sin(3.14159 * (uBeat * (h > .5 ? 1. : .5) + h * .35))) * .30 * step(.25, fract(h * 9.7)) : a < 1.5 ? abs(sin(uTime * 7. + h * 40.)) * .06 : 0.; p.y += hop;
   vec2 q = position.xy; vec3 re = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); float br = a > 1.5 ? 1.5 : .95, ho = a > 1.5 ? 3.4 : 2.35; p += re * q.x * br * s + vec3(0., 1., 0.) * q.y * ho * s; if (a > 1.5) p.x += sin(uTime * .9 + h * 30.) * .22 * q.y * q.y;
-  vP = p - cameraPosition; vQ = vec2(q.x * br, q.y * ho); vZ = vec4(h, a, sin(uBeat * 3.14159 + h * 2.2), 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); float dq = dot(vP, vP); if (dq > 84100. || dq < 90.) gl_Position = vec4(2., 2., 2., 1.);
+  vP = p - cameraPosition; vQ = vec2(q.x * br, q.y * ho); vZ = vec4(h, a, sin(uBeat * 3.14159 + h * 2.2), 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); float dq = dot(vP, vP); if (dq > 84100. || dq < 2.) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 const VOLK_F = /* glsl */`
 precision highp float; varying vec3 vP; varying vec2 vQ; varying vec4 vZ;
