@@ -246,8 +246,8 @@
     },
     {
       "index": 9,
-      "name": "Jump & Dash",
-      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke und den brechenden Staudamm hinunter.",
+      "name": "Jump and Roll",
+      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter und hinauf auf die Dächer der Stadt.",
       "icon": "games/jump-and-dash/icon.svg",
       "screenshot": "games/jump-and-dash/menu-hero.jpg",
       "path": "games/jump-and-dash/index.html",

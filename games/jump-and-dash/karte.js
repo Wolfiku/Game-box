@@ -106,7 +106,9 @@ export class WorldMap {
     const on = (x, z, l, c, k, w = .8) => g.band([x, .06, z], [x, .06, z + l], [w * .6, 0, 0], [w, 0, 0], c, k, 0); [['#ff5fa8', 107], ['#ffc53a', 104], ['#35e0ff', 113], ['#ff7a3a', 119]].forEach(([c, x], i) => on(x, 13.6, 9 + i, c, .5, 1.2)); for (let i = 0; i < 9; i++) on(76 + i * 2.1, 14.4, 5 + (i * 7 % 5), i % 3 ? '#ffc27a' : '#8fd8ff', .36, .7); for (const x of [143.9, 149.6]) on(x, 17.4, 9, '#ffe0a8', .5, 1.2); on(128.6, 10.5, 10, '#fff0c0', .5, 1);
     g.disc([0, 1.86, .6], [3, 0, 0], [0, 0, 3.4], '#ff8a2a', .7); const m = new THREE.Mesh(g.finish(), M.glowKarte); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m);
   }
+  schatten() { if (this.cast) this.shadow(this.cast); } // nach einem Wechsel der Zeichenfläche noch einmal
   shadow(cast) { // ein einziges Mal: Tiefe aus Sicht der Sonne
+    this.cast = cast;
     const r = this.game.r, L = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600), k = this.v[0].set(...KEY).normalize(), c = this.v[1].set(W / 2 + 4, 4, -14); L.position.copy(c).addScaledVector(k, 260); L.up.set(0, 0, -1); L.lookAt(c); L.updateMatrixWorld();
     const b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (const x of [-30, 206]) for (const y of [-1, 24]) for (const z of [-62, 26]) { const p = this.v[2].set(x, y, z).applyMatrix4(L.matrixWorldInverse.copy(L.matrixWorld).invert()); [p.x, p.y, -p.z].forEach((v, i) => { b[i * 2] = Math.min(b[i * 2], v); b[i * 2 + 1] = Math.max(b[i * 2 + 1], v); }); }
     Object.assign(L, { left: b[0], right: b[1], bottom: b[2], top: b[3], near: b[4] - 4, far: b[5] + 4 }); L.updateProjectionMatrix();

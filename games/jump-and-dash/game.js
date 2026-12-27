@@ -1,4 +1,4 @@
-// ── Jump & Dash ───────────────────────────────────────────────────────────────
+// ── Jump and Roll ───────────────────────────────────────────────────────────────
 // Ablauf ohne Schnitt: dunkle Halle, Schriftzug → Kamera taucht durch das O → Roboter erwacht, das Licht geht an, er bricht
 // durch die Schrift → Tutorial im Werk → hinaus auf die Straße, er rennt davon → Schriftzug schlägt ein → Hauptmenü.
 // Vom Hauptmenü führt das Rolltor zur Weltkarte (karte.js) und von dort in die Level.
@@ -25,7 +25,7 @@ import { Stage, spline, TITLE_S, WAIT } from './stage.js';
 
 const $ = id => document.getElementById(id), body = document.body, KEY = 'jumpanddash_v1';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const sitz = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch { return null; } };
+const FINGER = navigator.maxTouchPoints > 0; // Handy oder Tablet: sparsamer mit Grafikspeicher
 const calm = () => read('gamebox_settings')?.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JUMP_T = .62, JUMP_H = 2.3, G = 8 * JUMP_H / JUMP_T ** 2, V0 = 4 * JUMP_H / JUMP_T, ROLL_T = .62;
 const HINTS = { lane: 'Zur Seite wischen', jump: 'Nach oben wischen', roll: 'Nach unten wischen' };
@@ -41,16 +41,12 @@ const A3 = (o, v) => o.set(v[0], v[1], v[2]);
 class Game {
   constructor() {
     this.save = { v: 1, done: 0, best: 0, total: 0, stars: 0, runs: 0, falls: 0, seen: {}, sound: true, ...read(KEY) };
-    this.canvas = $('view'); this.level_ = +sitz('jd_stufe') || 0;
-    this.canvas.addEventListener('webglcontextlost', () => { // Grafikspeicher weg: einmal von selbst mit weniger Auflösung neu laden, danach fragen
-      this.r?.setAnimationLoop(null); this.sound?.hold(true); if (document.hidden) { this.weg = true; return; } this.neu();
-    });
-    this.r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.info.autoReset = false; // Farben und Tonwerte macht die Nachbearbeitung
+    this.level_ = 0; this.verlust = []; this.stolper = 0; this.grafik($('view'));
     this.post = new Post(this.r); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.cam = new THREE.PerspectiveCamera(70, 1, .15, 7000);
     this.sound = new Sound(); this.sound.on = this.save.sound; this.f = newFrame(); this.f2 = newFrame(); this.f3 = newFrame(); this.time = 0; this.q = 1; this.slow = 1; this.frames = [];
     this.v = { p: new THREE.Vector3(), l: new THREE.Vector3(), u: new THREE.Vector3(0, 1, 0), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() };
     this.ui(); this.resize(); addEventListener('resize', () => this.resize());
+    setInterval(() => this.wecker(), 1000); addEventListener('pagehide', () => { this.weg = true; this.r.setAnimationLoop(null); this.r.forceContextLoss(); }); addEventListener('pageshow', e => { if (e.persisted) { this.weg = false; this.heile(); } }); // beim Verlassen den Grafikspeicher sofort freigeben
     this.boot().catch(e => { console.error(e); window.panne('Das Spiel konnte nicht starten.', e?.message); });
   }
   async boot() {
@@ -67,7 +63,7 @@ class Game {
     this.points = []; for (let b = 0; b < LEVEL.beats - 8; b += LEVEL.checkpointEvery) { let q = b; while (q > 0 && LEVEL.rows.some(([x]) => x > q - .5 && x < q + 1.9)) q -= .5; this.points.push(q); }
     this.sets = { werk: { level: this.level, path: this.path, data: this.data, world: this.world, things: this.things, points: this.points } }; this.warm(); show(1); await document.fonts?.ready;
     this.save.done ? this.toMenu(true) : this.reset(true);
-    this.last = performance.now(); this.r.setAnimationLoop(t => this.frame(t));
+    this.bereit = true; this.los();
   }
   warm() { // alle Shader vorab übersetzen, damit es später nicht ruckelt
     const seen = []; this.scene.traverse(o => { if (o.isMesh) { seen.push([o, o.visible, o.frustumCulled]); } }); this.outside.show(true, 99); this.r.compile(this.scene, this.cam); this.outside.show(false, 0); seen.forEach(([o, v]) => { o.visible = v; });
@@ -86,8 +82,8 @@ class Game {
 
   // ── Größe und Leistung ──────────────────────────────────────────────────────
   resize() {
-    const w = innerWidth, h = innerHeight; if (!w || !h) return; const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.9e6 / (w * h))) * [1, .82, .66, .52][this.level_ ?? 0];
-    this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.size(Math.round(w * dpr), Math.round(h * dpr), (this.level_ ?? 0) < 2 ? 4 : 0);
+    const w = innerWidth, h = innerHeight; if (!w || !h) return; const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt((FINGER ? 1.6e6 : 1.9e6) / (w * h))) * [1, .82, .66, .52][this.level_ ?? 0];
+    this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.size(Math.round(w * dpr), Math.round(h * dpr), (this.level_ ?? 0) < 2 ? FINGER ? 2 : 4 : 0);
     this.asp = w / h; this.cam.aspect = this.asp; this.map?.resize(w, h);
   }
   pace(ms) { // zu langsam: Auflösung stufenweise senken
@@ -95,14 +91,35 @@ class Game {
     if (avg > 20.5 && (this.level_ ?? 0) < 3) { this.level_ = (this.level_ ?? 0) + 1; if (this.level_ === 3) { delete this.post.out.defines.BLUR; this.post.out.needsUpdate = true; } this.resize(); }
   }
 
-  neu() { const n = (+sitz('jd_verlust') || 0) + 1; sitz('jd_verlust', n); sitz('jd_stufe', Math.min(3, n + 1)); if (n < 3) location.reload(); else window.panne('Die Grafik deines Geräts hat aufgehört.', 'Grafikspeicher'); }
+  // Nimmt das Gerät dem Spiel die Grafik weg (Speicher knapp, App gewechselt), gibt es eine neue Zeichenfläche.
+  // Alles andere liegt im normalen Speicher und läuft genau dort weiter. Neu laden ist dafür nicht nötig
+  grafik(canvas) {
+    const o = { antialias: false, stencil: false }; try { this.r = new THREE.WebGLRenderer({ ...o, canvas, powerPreference: 'high-performance' }); } catch { const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; this.r = new THREE.WebGLRenderer({ ...o, canvas }); }
+    this.canvas = canvas; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.info.autoReset = false; // Farben und Tonwerte macht die Nachbearbeitung
+    canvas.addEventListener('webglcontextlost', () => { if (canvas === this.canvas) setTimeout(() => this.heile(), 60); });
+  }
+  heile() {
+    if (document.hidden || this.weg || this.aus || !this.r.getContext().isContextLost()) return; const jetzt = performance.now(); this.verlust = this.verlust.filter(t => jetzt - t < 60000); this.verlust.push(jetzt); this.level_ = Math.min(3, this.level_ + 1); this.neu(this.verlust.length > 4);
+  }
+  neu(schluss) {
+    const alt = this.r, c = this.canvas.cloneNode(); try { alt.setAnimationLoop(null); alt.dispose(); } catch { /* war schon weg */ }
+    const klappt = () => { this.canvas.replaceWith(c); this.grafik(c); this.post.r = this.r; this.resize(); this.map?.schatten?.(); this.gut = null; this.hell = 0; if (this.bereit) this.los(); };
+    if (schluss) { // wartet auf den Knopf, dann geht es an derselben Stelle weiter
+      const n = body.dataset.screen; this.aus = true; this.sound?.hold(true);
+      return window.panne('Dein Gerät hat dem Spiel die Grafik weggenommen.', 'Grafikspeicher', () => { if (!this.bereit) return location.reload(); this.verlust = []; this.aus = false; try { klappt(); body.dataset.screen = n; this.sound?.hold(false); } catch { location.reload(); } });
+    }
+    try { klappt(); } catch (e) { console.error(e); this.neu(true); }
+  }
+  los() { this.last = this.puls = performance.now(); this.r.setAnimationLoop(t => this.frame(t)); }
+  // Jede Sekunde: Ist die Grafik noch da, und kommen noch Bilder?
+  wecker() { if (!document.hidden) this.weg = false; if (document.hidden || !this.bereit && !this.r.getContext().isContextLost()) return; if (this.r.getContext().isContextLost()) this.heile(); else if (performance.now() - this.puls > 3000) { this.r.setAnimationLoop(null); this.los(); } }
   // Zeigt das Gerät wirklich ein Bild? Kurz nach jedem Start werden fünf Bildzeilen geprüft
   wacht(dt) {
-    if (this.wiping || document.hidden || !['menu', 'map', 'play'].includes(this.state) || this.post.u.dark.value > .1) { this.hell = 0; return; } if (this.gut === this.state + this.level.id) return;
-    this.hell = (this.hell || 0) + dt; if (this.hell < .8) return; this.hell = 0; const gl = this.r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, z = new Uint8Array(w * 4); let m = 0;
-    for (let i = 1; i < 6; i++) { gl.readPixels(0, h * i / 6 | 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, z); for (let k = 0; k < z.length; k += 4) m = Math.max(m, z[k], z[k + 1], z[k + 2]); }
-    if (m > 24) { this.gut = this.state + this.level.id; return; }
-    this.post.ohne = (this.post.ohne || 0) + 1; if (this.post.ohne < 3) this.resize(); else { this.gut = this.state + this.level.id; window.panne('Dein Gerät zeigt kein Bild.', 'Bild schwarz'); }
+    if (this.wiping || document.hidden || !['menu', 'map', 'play'].includes(this.state) || this.post.u.dark.value > .1) { this.hell = 0; return; } if (this.gut === this.state + this.level.id && (this.state === 'play' || performance.now() - this.geprüft < 8000)) return;
+    this.hell = (this.hell || 0) + dt; if (this.hell < .8) return; this.hell = 0; const gl = this.r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, z = new Uint8Array(w * 4); let m = 0, lo = 255;
+    for (let i = 1; i < 6; i++) { gl.readPixels(0, h * i / 6 | 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, z); for (let k = 0; k < z.length; k += 4) { m = Math.max(m, z[k], z[k + 1], z[k + 2]); lo = Math.min(lo, z[k + 1]); } }
+    if (m > 24 && m - lo > 14) { this.geprüft = performance.now(); this.gut = this.state + this.level.id; return; }
+    this.post.ohne = (this.post.ohne || 0) + 1; if (this.post.ohne < 3) this.resize(); else if (this.post.ohne === 3) { this.level_ = 3; this.neu(); } else { this.r.setAnimationLoop(null); this.bereit = false; window.panne('Dein Gerät zeigt kein Bild.', 'Bild leer'); }
   }
 
   // ── Zustände ────────────────────────────────────────────────────────────────
@@ -151,7 +168,7 @@ class Game {
     on('go', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(true)); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.hold(true); } else if (this.weg) return this.neu(); else if ($('pause').hidden) this.sound.hold(false); this.last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.hold(true); } else if (this.r.getContext().isContextLost()) this.heile(); if (!document.hidden && $('pause').hidden) this.sound.hold(false); this.last = performance.now(); });
     $('credit').innerHTML = [...'@wolfikuproduction'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
   }
   pause() { if (!['play', 'title'].includes(this.state) || this.hold || !$('pause').hidden || this.t > this.path.end - 2) return; $('pause').hidden = false; this.sound.hold(true); this.labels(); }
@@ -182,7 +199,10 @@ class Game {
   roll() { this.rollT = ROLL_T; this.sound.sfx('roll'); this.puff(8, 6); }
 
   // ── Ein Bild ────────────────────────────────────────────────────────────────
-  frame(now) {
+  frame(now) { // Ein Fehler darf das Spiel nie still einfrieren: kurz weiterprobieren, dann sagen, was los ist
+    this.puls = performance.now(); if (this.r.getContext().isContextLost()) return; try { this.bild(now); this.stolper = 0; } catch (e) { if (!this.stolper++) console.error(e); if (this.stolper > 40) { this.r.setAnimationLoop(null); this.bereit = false; window.panne('Das Spiel ist gestolpert.', e?.message); } }
+  }
+  bild(now) {
     const ms = now - this.last; this.last = now; let dt = Math.min(.05, ms / 1000); this.pace(ms);
     if (!$('pause').hidden) return; this.time += dt; if (this.state === 'map') { this.map.frame(dt); this.wacht(dt); return; } const steps = Math.ceil(dt / .0125); for (let i = 0; i < steps; i++) this.step(dt / steps); this.draw(dt);
   }
