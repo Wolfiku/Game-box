@@ -60,13 +60,15 @@ export class Bridge extends Open {
     const P = this.path, B = b => P.B(b), L = this.L, [ca, cb] = L.cable.map(B), [la, lb] = L.shore.map(B);
     let n = 0;
     for (const [a, b] of this.spans()) for (let q = a; q < b - .1; q += 72) { const e = Math.min(b, q + 72); this.road(q, e); const mid = (q + e) / 2; if (e <= ca || q >= cb) this.deck(this.E, q, e, q > lb - 1 || e < la + 40 ? 'land' : mid > B(L.truss[0]) && mid < B(L.truss[1]) ? 'fach' : mid > B(L.basc[0]) && mid < B(L.basc[1]) ? 'klapp' : 'frei'); if (++n % 4 === 0) yield n / 100; }
+    { const u = newFrame(), hoch = h => { this.under(h, u); return P.at(P.sOf(h), this.f).p[1] - u.p[1] > .32; }; let a = this.h0, b = this.h1; while (!hoch(a) && a < b) a++; while (!hoch(b) && b > a) b--; this.frei = [a, b]; }
     for (let q = this.h0; q < this.h1; q += 80) this.deck(this.under, q, Math.min(this.h1, q + 80), 'unten');
     yield .72; this.edges(); this.cableRun(ca, cb); yield .78; this.suspension(); this.bascule(); yield .84; this.plaza(); this.land(la, 1); this.land(lb, -1); yield .92; this.sea(); this.ship(); this.islands(); this.life(); yield 1;
   }
   // Ein Stück Brücke neben und unter der Fahrbahn. frame: Rahmen-Funktion, q0…q1 Bereich darauf
   deck(frame, q0, q1, art) {
     const k = new Kit(9000), g = new Glow(), L = q1 - q0, z = -L / 2, land = art === 'land', col = art === 'fach' ? '#3c6a70' : ROT; k.seg = 12; const every = (step, fn, off = 0) => { for (let q = Math.ceil((q0 - off) / step) * step + off; q < q1 - .3; q += step) fn(-(q - q0), Math.round((q - off) / step)); };
-    if (art === 'unten') { k.set('#3a3f46', { l: T.bahn, uv: .125, g: .5 }).box(0, -.2, z, 6.9, .4, L, 'fbu'); k.set('#ffa04a', { e: .5 }); for (const x of [-3.35, 3.35]) k.box(x, .02, z, .09, .02, L, 'fbu'); every(8, q => { for (const x of [-1.15, 1.15]) k.set('#d8d2c4', { e: .1 }).box(x, .02, q, .1, .02, 3, 'u'); }); }
+    // An beiden Enden liegt die richtige Fahrbahn genau auf dieser hier. Dort hört der Belag auf, sonst flackern beide durcheinander
+    if (art === 'unten' && Math.min(q1, this.frei[1]) - Math.max(q0, this.frei[0]) > 1) { const u0 = Math.max(q0, this.frei[0]), u1 = Math.min(q1, this.frei[1]), l = u1 - u0, m = -(u0 - q0) - l / 2; k.set('#3a3f46', { l: T.bahn, uv: .125, g: .5 }).box(0, -.2, m, 6.9, .4, l, 'fbu'); k.set('#ffa04a', { e: .5 }); for (const x of [-3.35, 3.35]) k.box(x, .02, m, .09, .02, l, 'fbu'); every(8, q => { if (q0 - q < u0 + 2 || q0 - q > u1 - 2) return; for (const x of [-1.15, 1.15]) k.set('#d8d2c4', { e: .1 }).box(x, .02, q, .1, .02, 3, 'u'); }); }
     if (land) { k.set('#8a7d68', { l: T.beton, uv: .1, g: .2 }).box(0, -.7, z, 11, 1.2, L, 'fbu'); every(4, q => { for (const x of [-1, 1]) k.set(STEEL, { g: .7 }).box(x * 4.3, .3, q, .14, 1, .14); }); k.set('#aab2b8', { g: .85 }); for (const x of [-1, 1]) k.box(x * 4.2, .66, z, .08, .34, L, 'fb'); }
     else {
       k.set('#7c8084', { l: T.beton, uv: .14, g: .45 }); for (const x of [-1, 1]) k.box(x * 5.05, -.14, z, 3.1, .52, L, 'fbu'); k.set('#33393f', { l: T.blech, uv: .1, g: .4 }).box(0, -.8, z, 12.9, .3, L, 'fbt');

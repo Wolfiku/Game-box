@@ -10,6 +10,7 @@ import * as F from './fahrzeuge.js';
 import { letterGeo } from './fx.js';
 import { setLook } from './look.js';
 import { Open, ss, sheet } from './offen.js';
+import { viertel, ANFANG } from './viertel.js';
 import { S, GX, GZ, FELD, QUER, HOCH, schrift } from './stadtlicht.js';
 
 const PI = Math.PI, STEEL = '#69737b', DARK = '#23282e', BETON = '#8f8a86', WARM = '#ffcf8e', CYAN = '#28e4ff', PINK = '#ff2f8e', GELB = '#ffb52a', TAXI = [1, .50, .015], UFER = -4052, BODEN = -.42;
@@ -80,8 +81,8 @@ export class City extends Open {
   }
   *bloecke() { // das Straßennetz füllen
     const r = rng(404); for (let iz = -12; iz < 34; iz++) for (let ix = -8; ix < 8; ix++) {
-      const X = (ix + .5) * GX, Z = -(iz + .5) * GZ, W = GX - 37, D = GZ - 27, nah = Math.abs(X) < 200, nx = nah && r() < .6 ? 2 : 1, nz = r() < .62 ? 2 : 1; if (Z - D / 2 < UFER) continue;
-      const a = Math.abs(X), hoch = Z > -640 ? [70, 190] : Z > -2240 ? a < 330 ? [170, 470] : [90, 330] : Z > -3080 ? [40, 170] : [26, 96];
+      const X = (ix + .5) * GX, Z = -(iz + .5) * GZ, W = GX - 37, D = GZ - 27, nah = Math.abs(X) < 200, nx = nah && r() < .6 ? 2 : 1, nz = r() < .62 ? 2 : 1; if (Z - D / 2 < UFER || Z < ANFANG) continue;
+      const a = Math.abs(X), hoch = Z > -640 ? [70, 190] : Z > -2240 ? a < 330 ? [170, 470] : [90, 330] : [40, 170];
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
         const w = W / nx - (nx > 1 ? 3 : 0), d = D / nz - (nz > 1 ? 3 : 0), x = X + (i - (nx - 1) / 2) * W / nx, z = Z + (j - (nz - 1) / 2) * D / nz; let h = hoch[0] + (hoch[1] - hoch[0]) * r() ** 1.7; if (Z < -640 && Z > -2240 && a < 420 && r() < .36) h = 480 + r() * 250; const y = this.drunter(x, z, w, d, 26);
         if (y < 1e4) { if (y < 30) { if (this.drunter(x, z, w, d, 9) < 30) continue; } else { h = Math.min(h, y - 16 - r() * 50); if (h < 12) continue; } } this.gebaeude(x, z, w, d, h, r);
@@ -92,7 +93,7 @@ export class City extends Open {
   *build() {
     const P = this.path, B = this.B, L = this.L; let n = 0; this.lichter = [];
     for (const [a, b] of this.spans()) for (let q = a; q < b - .1; q += 72) { const e = Math.min(b, q + 72); this.road(q, e); this.deck(q, e); if (++n % 5 === 0) yield n / 160; }
-    yield .5; yield* this.bloecke(); yield .6; this.nadel(); this.daecher(); yield .66; this.funkturm(); yield .72; this.bahnhof(); this.baustelle(); yield .8; this.start(); this.schilder(); yield .86; this.raender(); this.boden(); this.fluss(); this.life(); yield .92;
+    yield .5; yield* this.bloecke(); yield .6; this.nadel(); this.daecher(); yield .62; viertel(this); yield .66; this.funkturm(); yield .72; this.bahnhof(); this.baustelle(); yield .8; this.start(); this.schilder(); yield .86; this.raender(); this.boden(); this.fluss(); this.life(); yield .92;
     for (const [k, c] of this.haus) { const g = new THREE.BufferGeometry(), at = (m, a, T1, s, norm = true) => g.setAttribute(m, new THREE.BufferAttribute(new T1(a), s, norm)); at('position', c.P, Float32Array, 3, false); at('normal', c.N, Int8Array, 4); at('uv', c.V, Float32Array, 2, false); at('bau', c.B, Uint8Array, 4); at('farbe', c.C, Uint8Array, 4); at('mass', c.M, Float32Array, 2, false); g.setIndex(c.I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, S.fassade); m.matrixAutoUpdate = false; this.group.add(m); this.fass.push({ mesh: m, z: -(k + .5) * 240 }); } this.haus.clear(); yield .97;
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 20), S.nacht); this.sky.frustumCulled = false; this.sky.renderOrder = -5; this.group.add(this.sky); this.dampf = new Gischt(this.group, 60); yield 1;
   }
@@ -215,7 +216,7 @@ export class City extends Open {
   fluss() { // Fluss, Kaimauer, Schiffe, Skyline am anderen Ufer
     const g = this.plane(); this.wasser = new THREE.Mesh(g, M.meer); this.wasser.matrixAutoUpdate = false; this.wasser.frustumCulled = false; this.group.add(this.wasser); const k = new Kit(6000), r = rng(31); k.seg = 200; k.set('#7d7974', { l: T.beton, uv: .06, g: .2 }).box(0, -5, UFER - 1.5, 2040, 10.4, 3); for (let x = -400; x < 400; x += 26) { k.set(DARK).box(x, 3, UFER + 2, .3, 6.4, .3); k.set(WARM, { e: 1 }).ball(x, 6.4, UFER + 2, .5, 8); }
     for (let i = 0; i < 7; i++) { const x = -320 + i * 96 + r() * 40, z = UFER - 90 - r() * 420; if (Math.abs(x + 230) < 60) continue; k.group(x, -7.6, z, () => { k.turn('y', r() * 6); k.set(pick(['#2f4a5a', '#8a3a2c', '#d8d0c0'], r), { g: .5 }).hull(0, 0, 0, [[2.6, 11, -.6], [3.6, 13, 2.6]], 2.3, 18); k.set('#efe7d8', { g: .4 }).rbox(0, 4, 2.4, 4.4, 3, 9, .3, 1); k.set('#ffd9a0', { e: .7 }).box(0, 4.3, 2.4, 4.5, .8, 7.6); }); } this.add(k.geometry(), M.werk, this.B(196), 1e9, 900);
-    const c = rng(90); for (const x of [-1, 1]) for (let i = 0; i < 46; i++) { const a = i / 46, X = -200 + x * (190 + a * 900 + c() * 60), Z = UFER - 500 - a * 700 - c() * 260, h = 40 + c() * 190 * (1 - a * .4); this.gebaeude(X, Z, 34 + c() * 26, 34 + c() * 20, h, c); } const u = new Kit(500); u.seg = 400; u.set('#5d5a56', { l: T.beton, uv: .05 }); for (const x of [-1, 1]) u.box(-200 + x * 700, -5, UFER - 900, 1080, 9, 1000); this.add(u.geometry(), M.werk, this.B(196), 1e9, 2000);
+    const u = new Kit(500); u.seg = 400; u.set('#5d5a56', { l: T.beton, uv: .05 }); for (const x of [-1, 1]) u.box(-200 + x * 700, -5, UFER - 900, 1080, 9, 1000); this.add(u.geometry(), M.werk, this.B(196), 1e9, 2000);
   }
 
   life() { // Hubschrauber mit Suchscheinwerfer, Autos auf der Avenue, rote Lichter auf den Spitzen
@@ -243,7 +244,7 @@ export class City extends Open {
     // Autos neben der Strecke
     const Q = [this.autos, this.licht, this.rueck]; for (const p of Q) p.begin(); if (beat < 62) for (const a of this.fahrt) { const z = 60 - ((a.o - a.v * a.w * t + 6400) % 640), v = a.v; A.set(v < 0 ? 1 : -1, 0, 0, a.x, 0, 1, 0, BODEN, 0, 0, v < 0 ? 1 : -1, z, 0, 0, 0, 1); if (cam.y < 60 && Math.abs(z - cam.z) > 520) continue; this.autos.add(A, a.c[0], a.c[1], a.c[2], 1); this.licht.add(A, 1, 1, 1, .7); if (v > 0) { A.multiply((this.m7 ??= new THREE.Matrix4()).set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -2.3, 0, 0, 0, 1)); this.rueck.add(A, 1, 1, 1, .7); } } for (const p of Q) p.end();
     // Dampf aus den Schächten und Lüftern
-    if (beat > 62 && beat < 134 && Math.random() < dt * 10 && this.schlote.length) { const v = this.schlote[Math.random() * this.schlote.length | 0]; if (Math.abs(v.z - cam.z) < 260) this.dampf.add([v.x, v.y, v.z], [(Math.random() - .5) * 2, 4 + Math.random() * 3, 1], 1.4, 6, 2.6, .24, -.6); } this.dampf.update(dt * g.slow);
+    if (beat > 62 && beat < 134 && Math.random() < dt * 10 && this.schlote.length) { const v = this.schlote[Math.random() * this.schlote.length | 0]; if (Math.abs(v.z - cam.z) < 260) this.dampf.add([v.x, v.y, v.z], [(Math.random() - .5) * 2, 4 + Math.random() * 3, 1], 1.4, 6, 2.6, .24, -.6); } if (beat > 203 && beat < 250 && this.rauch && Math.random() < dt * 16) { const v = this.rauch[Math.random() * this.rauch.length | 0]; if (v.z < cam.z - 20 && v.z > cam.z - 420) this.dampf.add([v.x, v.y, v.z], [2 + Math.random() * 1.5, 3 + Math.random() * 2, .6], 1.6, 9, 4.5, .20, -.35); } this.dampf.update(dt * g.slow);
     const wind = beat < 26 ? .06 : beat < 60 ? .06 + .24 * ss(beat, 30, 60) : beat < 134 ? .3 : beat < 166 ? .42 * ss(beat, 132, 140) * ss(beat, 168, 160) + .1 : beat < 204 ? .24 : .12; g.sound.roar(['play', 'title', 'outro'].includes(g.state) ? wind : 0);
   }
 }
