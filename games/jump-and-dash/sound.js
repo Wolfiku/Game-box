@@ -107,6 +107,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .4 }],
     still: n => n >= 494 && n < 514 || n >= 757 && n < 774 || n >= 1044 && n < 1062, hits: [514, 774, 1062]
   },
+  // Die Kristallhöhle: cis-Moll und viele Glocken. Im Dom und in der Orgel geht E-Dur auf, beim Einsturz treibt der Bass
+  kristall: {
+    dark: [[37, [56, 61, 64]], [33, [57, 61, 64]], [40, [56, 59, 64]], [35, [54, 59, 63]]], light: [[33, [61, 64, 69]], [40, [64, 68, 71]], [35, [63, 66, 71]], [37, [61, 64, 68]]], bright: [1, 3, 6, 7, 8], low: 0, end: [40, [64, 68, 71, 76]],
+    lead: [[0, 80], [2, 83], [4, 88], [7, 87], [10, 83], [12, 80], [16, 81], [18, 85], [20, 88], [23, 90], [26, 88], [28, 85], [32, 83], [34, 87], [36, 92], [39, 90], [42, 87], [44, 83], [48, 85], [50, 88], [52, 87], [55, 83], [58, 80], [60, 78]],
+    mix: [
+      { kick: 1, snare: .7, hat: 1, bass: 2, arp: 1, pad: .9, lead: .4, metal: 0 }, { kick: 1, snare: .8, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .5, pad: .5, lead: .3, metal: 1 }, { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: .9, metal: 0 },
+      { kick: 1, snare: .8, hat: 2, bass: 2, arp: 1, pad: 1, lead: .8, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .8, lead: .7, metal: .3 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .7, lead: .8, metal: .9 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
+    still: n => n >= 744 && n < 762 || n >= 1044 && n < 1062, hits: [762, 1062]
+  },
   // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
   schiff: {
     dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]]], bright: [5, 6, 7], low: 0, end: [34, [65, 70, 74, 77]],

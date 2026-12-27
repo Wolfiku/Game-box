@@ -4,7 +4,7 @@
 // Werte je Spiel: [Name, Zahl oder Text]. Leere Werte werden weggelassen
 const GAME_STATS = {
   'games/jump-and-dash/index.html': read => {
-    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {}, d = s.levels?.staudamm || {}, c = s.levels?.stadt || {}, p = s.levels?.park || {}, h = s.levels?.hafen || {}, f = s.levels?.flughafen || {}, x = s.levels?.absturz || {}, e = s.levels?.eisfall || {};
+    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {}, d = s.levels?.staudamm || {}, c = s.levels?.stadt || {}, p = s.levels?.park || {}, h = s.levels?.hafen || {}, f = s.levels?.flughafen || {}, x = s.levels?.absturz || {}, e = s.levels?.eisfall || {}, k = s.levels?.kristall || {};
     return [['Tutorial', s.done && 'geschafft'], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 398`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')],
       ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries],
       ['Staudamm', d.done ? `geschafft beim ${d.done}. Versuch` : d.far && `${Math.floor(d.far * 100)} % geschafft`], ['Meiste Muttern am Staudamm', d.best && `${d.best} von 420`], ['Versuche am Staudamm', d.tries],
@@ -13,7 +13,8 @@ const GAME_STATS = {
       ['Hafen', h.done ? `geschafft beim ${h.done}. Versuch` : h.far && `${Math.floor(h.far * 100)} % geschafft`], ['Meiste Muttern im Hafen', h.best && `${h.best} von 450`], ['Versuche im Hafen', h.tries], ['Geheimer Ausgang im Hafen', h.schiff && 'gefunden'],
       ['Flughafen', f.done ? `geschafft beim ${f.done}. Versuch` : f.far && `${Math.floor(f.far * 100)} % geschafft`], ['Meiste Muttern am Flughafen', f.best && `${f.best} von 574`], ['Versuche am Flughafen', f.tries],
       ['Absturz im Schnee', x.done ? `geschafft beim ${x.done}. Versuch` : x.far && `${Math.floor(x.far * 100)} % geschafft`], ['Meiste Muttern im Schnee', x.best && `${x.best} von 522`], ['Versuche im Schnee', x.tries],
-      ['Eisfall', e.done ? `geschafft beim ${e.done}. Versuch` : e.far && `${Math.floor(e.far * 100)} % geschafft`], ['Meiste Muttern am Eisfall', e.best && `${e.best} von 498`], ['Versuche am Eisfall', e.tries]];
+      ['Eisfall', e.done ? `geschafft beim ${e.done}. Versuch` : e.far && `${Math.floor(e.far * 100)} % geschafft`], ['Meiste Muttern am Eisfall', e.best && `${e.best} von 498`], ['Versuche am Eisfall', e.tries],
+      ['Kristallhöhle', k.done ? `geschafft beim ${k.done}. Versuch` : k.far && `${Math.floor(k.far * 100)} % geschafft`], ['Meiste Muttern in der Kristallhöhle', k.best && `${k.best} von 518`], ['Versuche in der Kristallhöhle', k.tries]];
   },
   'games/kesselwerk/index.html': read => {
     const s = read('kesselwerk_v1') || {}, t = s.stats || {}, n = Object.keys(s.helpers || {}).length;
