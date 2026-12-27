@@ -98,7 +98,7 @@ export class Kit {
   }
   // Drehkörper um y. profile: [[Radius, Höhe], …] von unten nach oben; flat = harte Kanten
   lathe(profile, n = 12, flat = true, a0 = 0, a1 = Math.PI * 2) {
-    n = Math.max(6, Math.round(n * this.lod));
+    n = Math.max(a1 - a0 < 1.2 ? 1 : 6, Math.round(n * this.lod)); // schmale Streifen dürfen aus einer Fläche bestehen
     const m = profile.length, ring = (r, y, nr, ny, v) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), s = Math.sin(a); this.v(c * r, y, -s * r, c * nr, ny, -s * nr, a * Math.max(.5, this.rr ?? r) * this.us, v * this.us); } };
     const nn = i => { const [r0, y0] = profile[i], [r1, y1] = profile[i + 1], l = Math.hypot(r1 - r0, y1 - y0) || 1; return [(y1 - y0) / l, -(r1 - r0) / l]; };
     let v = 0; this.rr = Math.max(...profile.map(p => Math.abs(p[0])));
