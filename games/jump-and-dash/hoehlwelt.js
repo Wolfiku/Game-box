@@ -195,7 +195,7 @@ export class Hoehle extends Eisfall {
 
   // ── Gang des Glimmwurms ─────────────────────────────────────────────────────
   wurmgang() {
-    const B = b => this.B(b); this.bewuchs(156.4, 185, { je: 5, farben: [C4, C1, C5, C4], g: [.5, 1.1] }); this.bewuchs(191.4, 194, { je: 6, farben: [C4, C1] }); const X = 27, bogen = (b, v, H, D = 4.6, x0 = X) => { const s = B(b); this.wurm.push({ von: b - 6.5, bis: b + 5, n: 34, je: .125, gr: 1.75, s, fn: t => { const w = PI * (t - (b - 4.8)) / D; return w < -.35 || w > PI + .35 ? null : [s + 5 * cos(w), v * x0 * cos(w), -6 + (H + 6) * max(-1, sin(w) * 1.0)]; } }); // Löcher, aus denen er kommt
+    const B = b => this.B(b); this.bewuchs(156.4, 185, { je: 6, farben: [C4, C1, C5, C4], g: [.5, 1.1] }); this.bewuchs(191.4, 194, { je: 6, farben: [C4, C1] }); const X = 27, bogen = (b, v, H, D = 4.6, x0 = X) => { const s = B(b); this.wurm.push({ von: b - 6.5, bis: b + 5, n: 34, je: .125, gr: 1.75, s, fn: t => { const w = PI * (t - (b - 4.8)) / D; return w < -.35 || w > PI + .35 ? null : [s + 5 * cos(w), v * x0 * cos(w), -6 + (H + 6) * max(-1, sin(w) * 1.0)]; } }); // Löcher, aus denen er kommt
       for (const q of [-1, 1]) for (let i = 0; i < 7; i++) { const w = i / 7 * 2 * PI, a = .30 + .16 * sin(w), z = s + 4 * cos(w) * 1.1; this.kr('b0', s, this.anHuelle(z, q > 0 ? a : PI - a, .9, w), [C4, C5][i % 2], .8); } this.staub.push({ s, x: v * 21, b: b - 4.4 }, { s, x: -v * 21, b: b - .7 }); };
     bogen(161.6, 1, 16); bogen(166, -1, 15); bogen(170.4, 1, 17); bogen(181.2, -1, 16, 4.2);
     // Er schwimmt ein Stück neben dem Roboter her und springt mit ihm über die Schlucht
