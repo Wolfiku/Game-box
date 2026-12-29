@@ -24,6 +24,7 @@ import { LEVEL9 } from './level9.js';
 import { LEVEL10 } from './level10.js';
 import { Eisfall, Fallverkehr } from './fallwelt.js';
 import { Hoehle, Hoehlenverkehr } from './hoehlwelt.js';
+import { bau as bauPinball } from './flipperspiel.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -34,6 +35,7 @@ import { setLook, tint } from './look.js';
 import { WorldMap } from './karte.js';
 import { PLACES } from './orte.js';
 import { Eiskarte, ORTE2 } from './karte2.js';
+import { Kasinokarte, ORTE3 } from './karte3.js';
 import { Stage, spline, TITLE_S, WAIT } from './stage.js';
 
 const $ = id => document.getElementById(id), body = document.body, KEY = 'jumpanddash_v1';
@@ -85,7 +87,7 @@ class Game {
   // ── Level wechseln ──────────────────────────────────────────────────────────
   get open() { return this.level.whole; } // Brücke, Staudamm und Stadt: unter freiem Himmel und ohne Rücksetzpunkte
   *make(id) { // erst bauen, wenn man das Level wirklich startet. Läuft Stück für Stück hinter dem geschlossenen Tor
-    if (this.sets[id]) return; const [level, World, Things, neben] = LEVELS[id], path = new Path(level); yield 0; const data = layout(level, path), zweig = neben && { level: neben, path: new Path(neben) }; if (zweig) { yield 0; zweig.data = layout(neben, zweig.path); } const world = new World(this.scene, path, data, zweig); yield 0; yield* world.build(); const things = new Things(this.scene, path, data); if (zweig) things.vor(zweig.data); yield 1;
+    if (this.sets[id]) return; if (id === 'pinball') { this.sets[id] = yield* bauPinball(this); const w = this.sets[id].world; w.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); w.group.traverse(o => { o.visible = o.seen; }); w.group.visible = this.sets[id].things.group.visible = false; return; } const [level, World, Things, neben] = LEVELS[id], path = new Path(level); yield 0; const data = layout(level, path), zweig = neben && { level: neben, path: new Path(neben) }; if (zweig) { yield 0; zweig.data = layout(neben, zweig.path); } const world = new World(this.scene, path, data, zweig); yield 0; yield* world.build(); const things = new Things(this.scene, path, data); if (zweig) things.vor(zweig.data); yield 1;
     this.sets[id] = { level, path, data, world, things, points: [0], zweig }; world.group.traverse(o => { o.seen = o.visible; o.visible = true; }); this.r.compile(this.scene, this.cam); world.group.traverse(o => { o.visible = o.seen; }); world.group.visible = things.group.visible = false;
   }
   // Geheimer Ausgang: Bis zur Gabelung sind beide Strecken genau gleich. Wer dann ganz links läuft, wechselt mitten im Lauf hinüber
@@ -95,14 +97,14 @@ class Game {
   }
   // Spuren, zwischen denen man gerade wechseln darf
   get rand() { const b = this.t / BEAT, q = this.level.sperre?.find(([a, e]) => b >= a + (this.geheim ? 0 : .6) && b < e); return q ? [q[2], q[3]] : [0, 2]; }
-  use(id) { this.geheim = ''; Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
+  use(id) { this.geheim = ''; this.regel = null; body.dataset.spiel = id; Object.assign(this, this.sets[id]); for (const [k, s] of Object.entries(this.sets)) s.world.group.visible = s.things.group.visible = k === id; if (id !== 'werk') { this.outside.show(false, 0); this.stage.g.visible = this.title.group.visible = false; U.uFan.value.w = 0; } this.rowsAhead = null; this.sound.setSong(id); }
   launch(id) { this.wipe(() => { this.map.close(); this.use(id); this.reset(false); }, this.make(id)); }
-  get place() { return Math.max(0, [PLACES, ORTE2][this.welt - 1].findIndex(p => p.id === this.level.id)); }
+  get place() { return Math.max(0, [PLACES, ORTE2, ORTE3][this.welt - 1].findIndex(p => p.id === this.level.id)); }
   get welt() { return this.level.welt || 1; }
-  // Die zweite Karte entsteht erst, wenn man sie braucht
-  *atlas(w) { if (this.karten[w - 1]) return; const k = new Eiskarte(this); for (const v of k.build()) yield v; k.resize(innerWidth, innerHeight); this.karten[w - 1] = k; }
+  // Die zweite Karte und die Kasino-Insel entstehen erst, wenn man sie braucht
+  *atlas(w) { if (this.karten[w - 1]) return; const k = new [Eiskarte, Kasinokarte][w - 2](this); for (const v of k.build()) yield v; k.resize(innerWidth, innerHeight); this.karten[w - 1] = k; }
   karte(w, tour, at) { this.wipe(() => { if (this.state === 'map') this.map.close(); this.toMap(tour, at, w); }, this.atlas(w)); }
-  wechsel(w) { const neu = w === 2 && !this.save.welt2; if (neu) { this.save.welt2 = 1; this.store(); } this.karte(w, neu, w === 1 ? 6 : 0); }
+  wechsel(w, at = w === 1 ? this.map.nr === 3 ? 5 : 6 : 0) { const neu = w > 1 && !this.save['welt' + w]; if (neu) { this.save['welt' + w] = 1; this.store(); } this.karte(w, neu && w === 2, at); }
   get mine() { return ((this.save.levels ??= {})[this.level.id] ??= { done: 0, best: 0, far: 0, tries: 0 }); }
 
   // ── Größe und Leistung ──────────────────────────────────────────────────────
@@ -148,10 +150,11 @@ class Game {
   }
 
   // ── Zustände ────────────────────────────────────────────────────────────────
-  screen(n) { this.state = n; body.dataset.screen = n; }
+  screen(n) { this.state = n; body.dataset.screen = n; if (n !== 'ende') $('pin-ende').hidden = true; }
   reset(wait, quick) { // quick: nach einem Fehler sofort wieder im Lauf
-    this.weiche(''); if (this.open) this.mine.tries++;
+    this.weiche(''); if (this.open) this.mine.tries++; if (this.regel) quick = false;
     Object.assign(this, { sitz: 0, t: quick ? -1.5 : this.path.t0 - (this.open ? .4 : WAIT), o: 0, bays: 0, lit: 0, bullet: 0, launched: false, lane: 1, x: 0, y: 0, vy: 0, rollT: 0, next: null, falls: 0, got: 0, flips: 0, flip: 0, dead: 0, cp: 0, shake: 0, glitch: 0, slow: 1, safe: 0, side: 0, out: null, hold: wait, waited: 0, doorsDone: false, creditDone: false, booted: !!quick, zone: 0, ground: 0, lift: 0, coyote: 0, stand: 0, g: G, dauer: JUMP_T, stufe: 0, seite: null, fly: null, fallen: false, prev: 1 }); if (quick) this.launched = true;
+    if (this.regel) { this.regel.start(); this.booted = this.launched = true; this.t = -.2; }
     this.vor = !quick && !wait && this.level.vorfilm || 0; this.data.nuts.forEach(n => { n.got = 0; }); this.data.obstacles.forEach(o => { o.gone = false; o.done = false; o.past = o.horn = 0; }); if (!this.open) { this.title.reset(); this.things.place(TITLE_S, 0, 0, this.title.group.matrix); this.title.group.matrixWorldNeedsUpdate = true; } this.sparks.clear(); this.trail.reset(); this.sound.step = null;
     $('nuts').textContent = 0; $('credit').className = ''; this.screen('title'); if (!wait) body.dataset.screen = 'intro'; this.post.u.dark.value = 0; $('fail').classList.remove('on'); $('done').hidden = true; $('best').hidden = !(this.open && this.mine.far > .02 && !this.mine.done); $('best').style.left = this.open ? this.mine.far * 100 + '%' : 0;
   }
@@ -186,17 +189,18 @@ class Game {
     const up = () => { from = null; };
     addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest?.('#rail')) e.preventDefault(); }, { passive: false });
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
-    addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
+    addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'ende') { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('button')) return; e.preventDefault(); this.reset(false); } return; } if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
     on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.open ? this.karte(this.welt, false, this.place) : this.wipe(() => this.toMenu(true)); });
     on('d-map', () => { this.sound.sfx('tap'); this.karte(this.welt, false, this.place); }); document.querySelectorAll('#welten button').forEach(b => b.addEventListener('click', () => { const w = +b.dataset.welt; if (this.state !== 'map' || this.wiping || this.map.reise || this.map.flugT || this.map.nr === w) return; this.sound.sfx('tap'); this.wechsel(w); })); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
+    on('pe-nochmal', () => { if (this.wiping) return; this.sound.sfx('tap'); this.reset(false); }); on('pe-karte', () => { this.sound.sfx('tap'); this.karte(this.welt, false, this.place); });
     on('go', () => { this.sound.sfx('tap'); this.wipe(() => this.toMap(true)); });
     const snd = () => { this.save.sound = !this.save.sound; this.sound.setOn(this.save.sound); this.store(); this.labels(); }; on('btn-sound', snd); on('p-sound', snd);
     addEventListener('message', e => { if (e.source === parent && e.data?.gamebox === 'pause') this.pause(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.hold(true); } else if (this.r.getContext().isContextLost()) this.heile(); if (!document.hidden && $('pause').hidden) this.sound.hold(false); this.last = performance.now(); });
     $('credit').innerHTML = [...'@wolfikuproduction'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
   }
-  pause() { if (!['play', 'title'].includes(this.state) || this.hold || !$('pause').hidden || this.t > this.path.end - 2) return; $('pause').hidden = false; this.sound.hold(true); this.labels(); }
+  pause() { if (!['play', 'title'].includes(this.state) || this.hold || !$('pause').hidden || !this.regel && this.t > this.path.end - 2) return; $('pause').hidden = false; this.sound.hold(true); this.labels(); }
   resume() { $('pause').hidden = true; this.sound.hold(false); this.last = performance.now(); }
 
   // ── Steuerung ───────────────────────────────────────────────────────────────
@@ -232,12 +236,12 @@ class Game {
     if (!$('pause').hidden) return; this.time += dt; if (this.state === 'map') { this.map.frame(dt); this.wacht(dt); return; } const steps = Math.ceil(dt / .0125); for (let i = 0; i < steps; i++) this.step(dt / steps); this.draw(dt);
   }
   step(dt) {
-    const P = this.path;
+    let P = this.path;
     if (this.hold) { this.waited += dt; if (this.waited > 9) this.hold = false, body.dataset.screen = 'intro'; else return; }
     if (this.vor > 0) { this.vor = Math.max(0, this.vor - dt); return; } // Film vor dem Lauf: die Uhr des Levels steht noch
-    if (this.dead) { const w = this.open ? .85 : 0; this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45 - w) / .3)); if (this.dead > .8 + w) this.open ? this.reset(false, true) : this.respawn(); return; }
+    if (this.dead) { if (this.regel) { this.dead += dt; this.regel.nach += dt; this.glitch = this.dead < .3 ? .5 : 0; if (this.dead > 1.35 && !this.regel.vorbei) this.regel.schluss(); return; } const w = this.open ? .85 : 0; this.dead += dt; this.glitch = Math.max(this.glitch, smooth((this.dead - .45 - w) / .3)); if (this.dead > .8 + w) this.open ? this.reset(false, true) : this.respawn(); return; }
     this.slow += (this.want(dt) - this.slow) * (1 - Math.exp(-22 * dt)); let d = dt * this.slow; const t0 = this.t; if (this.geheim && this.state === 'outro') { this.halt = smooth((P.total + 104 - this.s) / 46); d *= Math.max(this.halt, .0001); } else this.halt = 1; // vorn am Bug bleibt er stehen und winkt
-    this.t += d; const beat = this.t / BEAT, s = this.s = P.S(this.t);
+    this.t += d; if (this.regel) { this.regel.schritt(d); P = this.path; } const beat = this.t / BEAT, s = this.s = P.S(this.t);
     if (this.level.fork && !this.geheim && this.lane === 0 && beat >= this.level.fork && beat < this.level.fork + .6) return this.weiche('schiff');
     if (this.state === 'title' && this.t > -.9) { this.screen('play'); }
     if (!this.booted && this.t > P.t0 - 1.1) { this.booted = true; this.sound.sfx('boot'); }
@@ -255,7 +259,7 @@ class Game {
     // Tore zwischen den Hallen
     const z = Math.min(this.level.beats / 32 - 1, Math.floor(beat / 32)); if (z > this.zone && beat > 0) { this.zone = z; if (!this.open) this.sound.sfx('portal'); this.kick = 1; }
     if (!this.open && !this.doorsDone && beat > this.level.gate - 17) { this.doorsDone = true; this.sound.sfx('gate'); }
-    if (this.t > P.end && this.state === 'play') this.finish();
+    if (this.t > P.end && this.state === 'play' && !this.regel) this.finish();
     if (this.state === 'outro' || this.state === 'menu') {
       this.o += this.open ? dt : d; if (this.open) { const film = this.world.schluss; if (this.o > (film ? this.level.filmEnde ?? 12 : 1.6) && $('done').hidden && !this.wiping && !this.showed) { this.showed = true; $('done').hidden = false; } if (!film && this.o < 6 && Math.random() < dt * 2.6) this.firework(); return; } const o = this.o, c = $('credit');
       if (o > 1.2) { if (!this.title.placed) { this.title.placed = true; this.placeTitle(); } const hits = this.title.land(o, LAND); if (hits.length && o < 9) this.thump(hits); }
@@ -281,7 +285,7 @@ class Game {
     else if (fl && !hu && (this.y > .04 || this.vy > 0)) { this.fly = fl; this.fly0 = this.y; this.slowed = false; this.rollT = 0; this.next = null; this.sound.sfx('start'); this.kick = 1; this.shake = .5; for (let i = 0; i < 46; i++) this.burstAt(s, x, .1, i % 2 ? [8, 3, .6] : [6, 4.6, 2.4], 11, .6); }
     if (!this.fly && this.y < -1.1) return this.die(true);
     // Gegenverkehr: Hupe von weitem, Fahrtwind beim Vorbeirauschen
-    for (const o of D.obstacles) if (o.v < 0) { const e = o.s - s; if (!o.horn && o.type !== 'b' && e < 125 && e > 0) { o.horn = 1; if (o.type === 'L' || o.lane === this.lane) this.sound.sfx('hupe', o.type === 'L' ? 1 : .55); } if (!o.past && e < 1) { o.past = 1; const n = Math.abs(o.x - x); if (n < 5) { this.sound.sfx('wusch', n < 3 ? 1 : .5); this.shake = Math.max(this.shake, n < 3 ? .32 : .12); } } }
+    for (const o of D.obstacles) if (o.v < 0) { const e = o.s - s; if (!o.horn && o.type !== 'b' && o.type !== 'K' && e < 125 && e > 0) { o.horn = 1; if (o.type === 'L' || o.lane === this.lane) this.sound.sfx('hupe', o.type === 'L' ? 1 : .55); } if (!o.past && e < 1) { o.past = 1; const n = Math.abs(o.x - x); if (n < 5) { this.sound.sfx('wusch', n < 3 ? 1 : .5); this.shake = Math.max(this.shake, n < 3 ? .32 : .12); } } }
   }
   firework() { const { p, r, t, u } = this.path.at(this.path.total + 210, this.f3), a = (Math.random() - .5) * 120, h = 45 + Math.random() * 40, o = [0, 1, 2].map(i => p[i] + r[i] * a + u[i] * h + t[i] * Math.random() * 60), c = [[8, 2.6, .7], [7, 5, 1.2], [1.2, 6, 6.6], [7.5, 1.6, 4.6]][Math.random() * 4 | 0]; for (let j = 0; j < 60; j++) { const b = Math.random() * 6.283, e = Math.acos(Math.random() * 2 - 1), w = 24 + Math.random() * 5; this.sparks.add(o, [Math.sin(e) * Math.cos(b) * w, Math.cos(e) * w + 4, Math.sin(e) * Math.sin(b) * w], c, .8, 1.1 + Math.random() * .5, .07, [0, -14, 0]); } }
   // Tempo der Level-Uhr. Beim allerersten Hindernis jeder Art wartet das Spiel, bis man richtig gewischt hat
@@ -294,7 +298,7 @@ class Game {
       else if ((c === 'j' || c === 'c') && !this.save.seen.jump && t < .34) need = this.y > .2 ? null : ['jump', 'up']; else if ((c === 'r' || c === 'd') && !this.save.seen.roll && t < .3) need = this.rollT > .2 ? null : ['roll', 'down']; break;
     }
     if (need) { if (this.need !== need[0]) { this.need = need[0]; h.dataset.dir = need[1]; h.querySelector('span').textContent = HINTS[need[0]]; h.classList.add('on'); } return .012; }
-    if (this.need) { this.save.seen[this.need] = 1; this.need = null; h.classList.remove('on'); } return 1;
+    if (this.need) { this.save.seen[this.need] = 1; this.need = null; h.classList.remove('on'); } return this.regel ? this.regel.tempo : 1;
   }
   hit(s) {
     const x = this.x, abs = this.y, rolling = this.rollT > 0;
@@ -306,12 +310,12 @@ class Game {
     }
     for (const n of this.data.nuts) { if (n.got) continue; const d = n.s - s; if (d > 1.6 || d < -1.4) continue; if (Math.abs(n.x - x) < 1.1 && Math.abs(n.y - (abs + (rolling ? .5 : .8))) < 1.35) { n.got = 1; this.gain(1); this.sound.sfx('nut'); for (let i = 0; i < 4; i++) this.burstAt(n.s, n.x, n.y, [5, 3, .7], 5, .3); } }
   }
-  gain(n) { this.got += n; const e = $('nuts'), c = $('count'); e.textContent = this.got; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+  gain(n) { this.got += n; if (this.regel) this.regel.muenze(); const e = $('nuts'), c = $('count'); e.textContent = this.got; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
   die(fall) {
     this.fallen = !!fall; if (this.open) this.failed();
     this.dead = 1e-4; this.falls++; this.save.falls++; this.shake = 1.6; this.sound.sfx(fall ? 'sturz' : 'crash'); this.sound.step = null; navigator.vibrate?.(60); for (let i = 0; i < (fall ? 0 : 60); i++) this.burstAt(this.s, this.x, .9 + this.y, i % 3 ? [7, 2.4, .5] : [3, 4, 5], 16, .8);
   }
-  failed() { const m = this.mine, p = clamp(this.t / this.path.end), pc = v => Math.floor(v * 100) + ' %', neu = p > m.far; if (neu) m.far = p; this.store(); $('fail').innerHTML = `<b>${pc(p)}</b><span>${neu ? 'Neue Bestweite' : 'Bestweite ' + pc(m.far)}</span>`; $('fail').classList.add('on'); }
+  failed() { if (this.regel) return this.regel.tilt(); const m = this.mine, p = clamp(this.t / this.path.end), pc = v => Math.floor(v * 100) + ' %', neu = p > m.far; if (neu) m.far = p; this.store(); $('fail').innerHTML = `<b>${pc(p)}</b><span>${neu ? 'Neue Bestweite' : 'Bestweite ' + pc(m.far)}</span>`; $('fail').classList.add('on'); }
   respawn() { // der einzige Schnitt im Spiel
     this.dead = 0; this.t = this.points[this.cp] * BEAT; this.s = this.path.S(this.t); this.lane = 1; this.x = this.y = this.vy = this.rollT = this.side = this.flip = 0; this.next = null; this.safe = .5; this.shake = 0; this.trail.reset(); this.sparks.clear();
     const b = this.t / BEAT; this.lane = this.data.rows.find(r => r.beat > b)?.line ?? 1; this.x = (this.lane - 1) * LANE; for (const o of this.data.obstacles) if (o.beat > b) o.gone = false; this.zone = Math.min(this.level.beats / 32 - 1, Math.floor(b / 32)); if (b < this.level.gate - 17) this.doorsDone = false; this.lookP = null;
@@ -351,7 +355,7 @@ class Game {
     this.kick = (this.kick ?? 0) * Math.exp(-3.2 * dt); if (!this.dead) this.glitch *= Math.exp(-9 * dt); u.speed.value = still ? 0 : (pow * (1 - smooth(end / 1.6)) * (.55 + .45 * smooth((spd - .6) / .4)) + this.kick * .7) * this.slow; u.flash.value = still ? 0 : this.kick * .1; u.glitch.value = still ? 0 : this.glitch; u.dark.value = still ? this.glitch : 0; u.t.value = this.time % 100; u.tint.value.copy(tint); u.bloom.value = .5; u.tilt.value = 0; this.r.setClearColor(this.back_ ??= new THREE.Color()); this.back_.setRGB(...U.uFogB.value.toArray()); this.r.setClearColor(this.back_, 1);
     this.shutter(dt);
     // Ton und Anzeige
-    if (menu || this.o > (sch ? 15 : this.open ? 5 : 9.5)) this.sound.menu(dt); else if (!this.dead && !this.hold && !(this.vor > 0)) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
+    if (menu || this.regel?.vorbei || this.o > (sch ? 15 : this.open ? 5 : 9.5)) this.sound.menu(dt); else if (!this.dead && !this.hold && !(this.vor > 0)) this.sound.play(beat, this.slow); if (this.state === 'play') $('bar').firstElementChild.style.transform = `scaleX(${clamp(t / P.end)})`;
     this.r.info.reset(); this.post.render(this.scene, this.cam); this.wacht(dt);
   }
 
@@ -377,10 +381,10 @@ class Game {
   // ── Kamera ──────────────────────────────────────────────────────────────────
   key(b) { const K = this.level.camera; if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
   rig(dt, s, beat, F, hero, still) {
-    const P = this.path, V = this.v, [, dist, high, yawD, look, focus, wide, roll, up, ty = 1.25] = this.key(beat), yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2, hop = this.y - this.lift;
+    const P = this.path, V = this.v, [, d0, h0, yawD, l0, focus, wide, roll, up, ty = 1.25] = this.key(beat), [dd, dh, dl] = this.regel?.fern(beat) || [0, 0, 0], dist = d0 + dd, high = h0 + dh, look = l0 + dl, yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2, hop = this.y - this.lift;
     const cs = s - dist * Math.cos(yaw), side = dist * Math.sin(yaw), k = 1 - focus; P.at(cs, C); this.camH = P.hOf(cs); const cx = this.x * (tall ? .78 : .55) * k + side;
-    for (let i = 0; i < 3; i++) V.p.setComponent(i, C.p[i] + C.r[i] * cx + C.u[i] * (high + this.lift + hop * .22 * k)); A3(V.u, C.u);
-    const L = P.at(s + look, this.f3), lx = this.x * (tall ? .62 : .42) * k + this.x * focus; for (let i = 0; i < 3; i++) V.l.setComponent(i, L.p[i] + L.r[i] * lx + L.u[i] * (ty + this.lift + hop * (.3 + .55 * focus) - (this.fallen ? this.dead * 9 : 0)));
+    for (let i = 0; i < 3; i++) V.p.setComponent(i, C.p[i] + C.r[i] * cx + C.u[i] * (high + this.lift + hop * (this.regel && this.fly ? .78 : .22) * k)); A3(V.u, C.u);
+    const L = P.at(s + look, this.f3), lx = this.x * (tall ? .62 : .42) * k + this.x * focus; for (let i = 0; i < 3; i++) V.l.setComponent(i, L.p[i] + L.r[i] * lx + L.u[i] * (ty + this.lift + hop * (this.regel && this.fly ? .72 : .3 + .55 * focus) - (this.fallen ? this.dead * 9 : 0)));
     // Vom Seitenblick: "oben" zwischen Kamera- und Roboterplatz mitteln, damit nichts kippt
     if (focus > 0) V.u.lerp(V.c.set(F.u[0], F.u[1], F.u[2]), focus * .5).normalize(); if (up) V.u.lerp(V.c.set(0, 1, 0), up).normalize();
     let fov = clamp(2 * Math.atan(Math.tan(.405) / this.asp) * 57.3, 57, 86) + wide * (tall ? .62 : 1) + (still ? 0 : (this.kick || 0) * 9);

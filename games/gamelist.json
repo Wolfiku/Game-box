@@ -247,7 +247,7 @@
     {
       "index": 9,
       "name": "Jump and Roll",
-      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark, am Kranhaken durch den Hafen und über den Flughafen bis in den Transporter. In der zweiten Welt warten Eis und Feuer.",
+      "description": "Ein kleiner Roboter, drei Bahnen und eine Strecke, die sich um dich dreht. Wisch zur Seite, spring und roll dich durch die Fabrik, über die große Brücke, den brechenden Staudamm hinunter, hinauf auf die Dächer der Stadt, nachts durch den Freizeitpark, am Kranhaken durch den Hafen und über den Flughafen bis in den Transporter. In der zweiten Welt warten Eis und Feuer, und auf der Kasino-Insel jagst du im Pinball den Rekord.",
       "icon": "games/jump-and-dash/icon.svg",
       "screenshot": "games/jump-and-dash/menu-hero.jpg",
       "path": "games/jump-and-dash/index.html",
@@ -298,7 +298,11 @@
             "Neu in der Höhle: von Federpilz zu Federpilz durch ein leuchtendes Pilztal, über die Dächer der Förderzüge, auf dem Rücken des Riesenwurms und durch eine Lavakammer",
             "Eisfall abwechslungsreicher: Geysire tragen dich über den Wolken von Scholle zu Scholle, und die Wand hinunter geht es mit dem Schlitten durch Slalomtore",
             "Eisfall und Kristallhöhle starten jetzt sofort, ohne Kamerafahrt am Anfang",
-            "Behoben: Die Federpilze in der Kristallhöhle stehen jetzt fest auf dem Boden, und der Roboter ist in „Absturz im Schnee“ wieder zu sehen"
+            "Behoben: Die Federpilze in der Kristallhöhle stehen jetzt fest auf dem Boden, und der Roboter ist in „Absturz im Schnee“ wieder zu sehen",
+            "Neue Insel: ein riesiges Kasino mitten im Meer. Du erreichst sie mit dem Schiff vom geheimen Ausgang im Hafen, zum Testen vorerst auch direkt über die Knöpfe oben",
+            "Neues Spiel „Pinball“: Oben aus dem Flipperautomaten geschossen, unten 1.000 Punkte, und wieder hoch. Jede Runde ist schneller und dichter",
+            "Drei Wege, die sich anders spielen: Bumper-Stadt, Chrom-Rampe mit Looping und der Maschinenraum unter dem Spielfeld",
+            "Drei Ereignisse zum Auslösen: Fieber, Multiball und der Jackpot mit seinen Walzen. Münzen geben Punkte, der Rekord bleibt gespeichert"
           ]
         }
       ],

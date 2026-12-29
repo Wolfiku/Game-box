@@ -18,6 +18,10 @@
   <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 3h10l5 9-5 9H7l-5-9zm5 4.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400z"/></svg><b id="nuts">0</b></div>
   <button id="btn-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
 </div>
+<div id="pin"><b id="pin-punkte">0</b><span id="pin-runde">Runde 1</span><div id="pin-kugeln" aria-label="Silberkugeln"><i></i><i></i><i></i></div><div id="pin-fieber" aria-label="Neon-Fieber"><i></i></div></div>
+<div id="pin-walzen" aria-hidden="true"><span><canvas></canvas></span><span><canvas></canvas></span><span><canvas></canvas></span></div>
+<div id="pin-wahl" aria-hidden="true"><b>Bumper-Stadt</b><b>Chrom-Rampe</b><b>Maschinen&shy;raum</b></div>
+<div id="pin-ruf" role="status"></div>
 <div id="hint" role="status"><svg viewBox="0 0 80 80" aria-hidden="true"><path class="arrow" d="M40 8l20 22H48v26H32V30H20z"/><circle class="finger" cx="40" cy="62" r="11"/></svg><span></span></div>
 <button id="tap" type="button">Tippen zum Starten</button>
 <div id="credit" aria-live="polite"></div>
@@ -33,7 +37,7 @@
 <section id="map" aria-label="Weltkarte">
   <div id="rail"></div>
   <button id="map-back" type="button" aria-label="Zurück zum Hauptmenü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 3.500L7 12l8.500 8.500" fill="none" stroke="currentColor" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <div id="welten" role="group" aria-label="Welt wählen"><button type="button" data-welt="1" aria-pressed="true">Welt 1</button><button type="button" data-welt="2" aria-pressed="false">Welt 2</button></div>
+  <div id="welten" role="group" aria-label="Welt wählen"><button type="button" data-welt="1" aria-pressed="true">Welt 1</button><button type="button" data-welt="2" aria-pressed="false">Welt 2</button><button type="button" data-welt="3" aria-pressed="false">Kasino</button></div>
   <div id="map-info">
     <div aria-live="polite"><h2><b id="map-no">1</b><span id="map-name"></span></h2><p id="map-text"></p></div>
     <button id="map-go" type="button" class="main"><strong>Spielen</strong><em id="map-nuts"></em></button>
@@ -50,6 +54,14 @@
   <p id="d-weg" hidden></p>
   <button type="button" id="d-map" class="main"><strong>Zur Karte</strong></button>
   <button type="button" id="d-again">Nochmal rennen</button>
+</section>
+
+<section id="pin-ende" aria-label="Lauf vorbei" hidden>
+  <p id="pe-rekord"></p>
+  <h2 id="pe-punkte">0</h2>
+  <p><span id="pe-runde"></span><span id="pe-muenzen"></span></p>
+  <button type="button" id="pe-nochmal" class="main"><strong>Nochmal</strong></button>
+  <button type="button" id="pe-karte">Zur Karte</button>
 </section>
 
 <section id="pause" aria-label="Pause" hidden>

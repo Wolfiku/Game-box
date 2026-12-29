@@ -119,6 +119,13 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
     still: n => n >= 744 && n < 762 || n >= 1044 && n < 1062, hits: [762, 1062]
   },
+  // Pinball: läuft im Kreis (drei Teile je Runde) und rutscht jede Runde einen Halbton höher. Funk in c-Moll, unten hell in Es
+  pinball: {
+    rund: true, dark: [[36, [58, 63, 67]], [41, [60, 63, 69]], [44, [60, 63, 67]], [43, [59, 65, 67]]], light: [[39, [63, 67, 70]], [36, [63, 67, 72]], [44, [63, 68, 72]], [46, [62, 65, 70]]], bright: [2], low: 0, end: [39, [67, 70, 75]],
+    lead: [[0, 79], [2, 82], [3, 84], [6, 82], [8, 79], [11, 77], [14, 75], [16, 77], [19, 79], [22, 84], [24, 87], [27, 84], [30, 82], [32, 84], [34, 87], [35, 89], [38, 87], [40, 84], [43, 82], [46, 79], [48, 80], [51, 79], [54, 75], [56, 74], [59, 77], [62, 79]],
+    mix: [{ kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: .5, lead: 1, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .5, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .4 }],
+    still: n => n >= 4 && n < 13 || n >= 350, hits: [13, 108]
+  },
   // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
   schiff: {
     dark: [[38, [57, 62, 65]], [34, [58, 62, 65]], [41, [57, 60, 65]], [36, [55, 60, 64]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [36, [64, 67, 72]], [38, [62, 65, 69]]], bright: [5, 6, 7], low: 0, end: [34, [65, 70, 74, 77]],
@@ -131,6 +138,8 @@ const SONG = {
 export class Sound {
   constructor() { this.on = true; this.step = null; this.clock = 0; this.combo = 0; this.comboAt = 0; }
   setSong(id) { this.song = SONG[id] || SONG.werk; }
+  // Pinball: jede Runde einen Halbton höher
+  runde(nr) { const S = SONG.pinball, k = (nr - 1) % 7, h = C => C.map(([r, c]) => [r + k, c.map(v => v + k)]); this.song = { ...S, dark: h(S.dark), light: h(S.light), lead: S.lead.map(([p, v]) => [p, v + k]) }; }
   // Browser geben den Ton erst nach einer Berührung frei
   unlock() {
     if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { this.build(new C({ latencyHint: 'interactive' })); } catch { return; } }
@@ -164,7 +173,7 @@ export class Sound {
   }
   menu(dt) { this.clock += dt * 128 / 60 * .75; if (!this.ctx || this.ctx.state !== 'running') return; this.lp.frequency.setTargetAtTime(9000, this.ctx.currentTime, .3); const n = Math.floor(this.clock * 2); if (n === this.mstep) return; this.mstep = n; const at = this.ctx.currentTime + .03, [root, ch] = LIGHT[(n >> 4) % 4]; if (n % 16 === 0) { this.pad(at, root + 12, ch, 5.6, .7); } if ([0, 3, 6, 8, 11, 13].includes(n % 16)) this.pluck(at, ch[(n * 5) % 3] + 12 * ((n % 5) % 2), .1, .9); }
   tick(n, at) {
-    const S = this.song ??= SONG.werk;
+    const S = this.song ??= SONG.werk; if (S.rund) n = (n % 384 + 384) % 384;
     if (n < 0) { if (n === -46 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n === -36) this.noise(at, 1, .16, 'bandpass', 220, 1.1, this.drums, 4200); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
     const bar = n >> 4, q = n & 15, z = Math.min(S.mix.length - 1, n >> 7), m = S.mix[z], pos = (n >> 5) & 3, zoneStep = n & 127, bright = S.bright.includes(z), chords = bright ? S.light : S.dark, [root, ch] = chords[pos];
     const ende = S.mix.length * 128; if (n >= ende) { if (n === ende) { this.impact(at); this.pad(at, ...S.end, 9, 1.2); } return; }
@@ -227,6 +236,11 @@ export class Sound {
     else if (name === 'rakete') { const d = Math.random() * .03; this.osc('sine', 96, t + d, .5, E(.26, .5, .002), 34); this.noise(t + d, .5, .16 * v, 'lowpass', 1300, .5, F, 120); for (let i = 0; i < 5; i++) this.noise(t + .24 + i * .06 + Math.random() * .05, .035, .05 * v, 'highpass', 3600, .6, F); }
     else if (name === 'kanone') { this.osc('sine', 130, t, 1.3, E(.95, 1.3, .001), 24); this.noise(t, 1.4, .8, 'lowpass', 3200, .6, F, 70); this.noise(t, .12, .4, 'highpass', 1500, .6, F); this.clank(t, .3); }
     else if (name === 'geheim') [69, 74, 77, 81, 86, 89].forEach((n, i) => { const e = this.env(t + i * .075, .11, .6, F, .004); e.connect(this.echo); this.osc('sine', hz(n), t + i * .075, .55, e); this.osc('triangle', hz(n + 12), t + i * .075, .3, this.env(t + i * .075, .03, .3, F, .004)); });
+    else if (name === 'bumper') { const n = [72, 75, 79, 82][Math.random() * 4 | 0]; this.osc('square', hz(n), t, .09, E(.10, .09, .001)); this.osc('sine', hz(n + 12), t, .3, E(.16, .3, .001)); this.osc('sine', 150, t, .1, E(.4, .1, .001), 60); }
+    else if (name === 'kasse') { for (let i = 0; i < 14; i++) { const q = t + i * .055, n = [84, 88, 91, 96][i % 4] + (i > 7 ? 5 : 0), e = this.env(q, .1 * v, .26, F, .001); e.connect(this.echo); this.osc('sine', hz(n), q, .24, e); this.osc('sine', hz(n) * 2.76, q, .07, this.env(q, .05 * v, .07, F, .001)); } this.clank(t, .2); }
+    else if (name === 'walze') { this.osc('square', 320, t, .05, E(.22, .05, .001), 160); this.clank(t, .16); }
+    else if (name === 'multi') [79, 86, 91].forEach((n, i) => { const q = t + i * .06, e = this.env(q, .14, .5, F, .001); e.connect(this.echo); this.osc('sine', hz(n), q, .45, e); this.osc('triangle', hz(n) * 2, q, .2, this.env(q, .05, .2, F, .001)); });
+    else if (name === 'tilt') { [70, 66, 61, 54].forEach((n, i) => this.osc('square', hz(n), t + .12 + i * .16, .2, this.env(t + .12 + i * .16, .14, .2, F), hz(n - 3))); this.osc('sawtooth', 160, t, 1.2, E(.2, 1.2, .01), 26); }
     else if (name === 'tap') { this.osc('triangle', 520, t, .07, E(.2, .07, .001), 760); }
     else if (name === 'feder') { this.osc('triangle', 180, t, .34, E(.5, .34, .002), 900); this.osc('sine', 90, t, .22, E(.6, .22, .002), 300); this.noise(t, .4, .2, 'bandpass', 600, .9, F, 3400); }
     else if (name === 'star') { const e = E(.16, .7, .002); e.connect(this.echo); this.osc('sine', hz(86), t, .6, e); this.osc('sine', hz(93), t + .06, .5, e); }
