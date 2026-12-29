@@ -179,7 +179,7 @@ export class Eisfall extends Schnee {
     const To = [], M1 = new THREE.Matrix4(); let i = 0; for (const [b, code, line] of this.L.rows) if (b > b0 && b < b1 && code.includes('x')) To.push([this.B(b), M1.clone().copy(this.haftB(this.B(b), (line - 1) * 2.3, 0)), i++ % 2 ? [1, .42, .12] : [.16, .62, 1]]); this.streu(K9.slalomtor, To, 300);
   }
   haftB(s, x, y) { const p = this.world(s, x, y), { r, u, t } = this.f; return new THREE.Matrix4().set(r[0], u[0], -t[0], p[0], r[1], u[1], -t[1], p[1], r[2], u[2], -t[2], p[2], 0, 0, 0, 1); }
-  sitzt(b) { const q = this.L.rodel; return q && b > q[0] && b < q[1] ? 1 : 0; } // wie weit der Roboter gerade auf dem Schlitten sitzt
+  schlittenSitz(b) { const q = this.L.rodel; return q && b > q[0] && b < q[1] ? 1 : 0; } // wie weit der Roboter gerade auf dem Schlitten sitzt
   // ── Schmelzwasser: ein Fluss vom Hochland über die Kante bis in die Schlucht ─
   wasser() {
     const B = b => this.B(b), Q = [6, 8.5, 11.5, 15, 19, 24, 30, 37], hoehe = (b, x, z) => { let fall = 0; for (const g of this.kluft) fall = max(fall, 30 * ss(min(z - g.a, g.b - z), 0, 9)); const w = ss(b, 188.6, 192); return -.62 - .14 * ss(b, 163, 165) + w * (.35 + .5 * vn(x * .3, b * 2)) - ss(b, 222.5, 227.5) * .9 - ss(abs(x), 24, 37) * w * 5 - fall; }; this.wasserband(163, B(186.7), [-37, -30, -24, -19, -15, -11.5, -8.5, -6, -3, 0, 3, 6, 8.5, 11.5, 15, 19, 24, 30, 37], hoehe); for (const v of [-1, 1]) this.wasserband(186.7, this.kante + 1, (v > 0 ? Q : [...Q].reverse()).map(q => q * v), hoehe);

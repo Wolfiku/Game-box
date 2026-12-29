@@ -40,3 +40,9 @@ for (const { name, L, path, data } of wege) {
 
   test(`${name}: nach jedem Federsprung liegt ein Landeplatz bereit`, () => { const H = data.huepfer; assert.equal(H.length, 4); H.forEach((h, i) => { if (H[i + 1]) assert.ok(H[i + 1].beat - h.end >= .5, `Schlag ${h.beat}`); assert.ok(!data.obstacles.some(o => o.beat > h.beat && o.beat <= h.end), `Schlag ${h.beat}: Hindernis in der Luft`); }); });
 }
+
+test('die Abfrage für den Schlitten heißt nur im Eisfall so, sonst verschwindet der Roboter', async () => {
+  // Im Schneelevel hieß eine Funktion der Kulisse genauso: Der Roboter bekam unmögliche Werte und war unsichtbar
+  const { readFileSync, readdirSync } = await import('node:fs'), ort = new URL('../', import.meta.url), da = readdirSync(ort).filter(f => f.endsWith('.js') && /^  schlittenSitz\(/m.test(readFileSync(new URL(f, ort), 'utf8')));
+  assert.deepEqual(da, ['fallwelt.js']); assert.match(readFileSync(new URL('game.js', ort), 'utf8'), /world\.schlittenSitz\?\.\(beat\)/);
+});
