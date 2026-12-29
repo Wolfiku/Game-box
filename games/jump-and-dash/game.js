@@ -206,6 +206,7 @@ class Game {
   // ── Steuerung ───────────────────────────────────────────────────────────────
   input(d) {
     if (this.vor > .8) { this.vor = .8; return; } if (this.state === 'title') { this.start(); return; } if (this.dead > .5 && this.open) { this.dead = Math.max(this.dead, 1.3); return; } if (this.state !== 'play' || this.dead || this.t < -.6 || this.t > this.path.B2T(this.level.gate - 2)) return;
+    if (this.regel?.halt(d)) return;
     if (d === 'left' || d === 'right') { const l = clamp(this.lane + (d === 'left' ? -1 : 1), ...this.rand); if (l !== this.lane && !this.fly ? this.hinüber(l) : l !== this.lane) { this.prev = this.lane; this.lane = l; this.sound.sfx('lane'); } }
     else if (this.fly) return;
     else if (d === 'up') { const hole = this.ground < -50; if (hole ? this.coyote <= 0 : this.y - this.ground > .55 && !(this.coyote > 0 && this.vy <= 0)) this.next = ['up', .16]; else this.jump(); }

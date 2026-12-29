@@ -8,7 +8,7 @@ export const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, 
 // uF1…uF3 Farben der Runde · uFieber Neon-Fieber 0…1 · uWucht Lichtschlag bei Ereignissen · uBump Leuchtkreise der großen Bumper (x, z, Halbmesser, Kraft)
 export const FL = {
   uHalle: { value: null }, uKunst: { value: null }, uSchild: { value: null }, uAnzeige: { value: null }, uWalzen: { value: null }, uF1: { value: V3(1, .1, .5) }, uF2: { value: V3(.1, .7, 1) }, uF3: { value: V3(1, .6, .1) }, uFieber: { value: 0 }, uWucht: { value: 0 }, uHell: { value: 1 }, uPx: { value: 400 },
-  uBump: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uBumpF: { value: Array.from({ length: 8 }, () => V3(1, 1, 1)) }, uWalze: { value: V3(0, 0, 0) }
+  uBump: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uBumpF: { value: Array.from({ length: 8 }, () => V3(1, 1, 1)) }, uWalze: { value: V3(0, 0, 0) }, uWahl: { value: V3(.6, .6, .6) }
 };
 const LICHT = /* glsl */`
 uniform sampler2D uHalle; uniform vec3 uF1, uF2, uF3; uniform float uFieber, uWucht, uHell;
@@ -48,8 +48,8 @@ void main() {
   float we = welle(vP), lauf = fract(length(w - vec2(0., -120.)) * .012 - uBeat * .5), glut = exp(-lauf * 5.);
   vec3 dif = uSky * 1.25 + uKeyC * max(uKey.y, 0.) * .5; vec3 hd = uHero - vP; dif += uHeroC * 1.4 / (1. + dot(hd, hd) * .10); vec3 bl = vec3(0.);
   for (int i = 0; i < 8; i++) { vec2 q = w - uBump[i].xy; float e = length(q) / uBump[i].z; bl += uBumpF[i] * uBump[i].w * (exp(-max(e - 1., 0.) * 2.2) * step(.9, e) + .8 * exp(-pow((e - 1.12) * 16., 2.))); }
-  vec3 col = alb * (dif + bl * 2.2 + (p3 * .7 + .3) * we * 1.6); col += bl * .06;
-  col += l * (mix(p3, vec3(1.), .25) * (.15 + .8 * glut + 1.2 * we)); col += b * p2 * (.10 + .5 * glut);
+  vec3 col = alb * (dif + bl * 2.2 + (p3 * .7 + .3) * min(we, 1.) * 1.3); col += bl * .06;
+  col += l * (mix(p3, vec3(1.), .10) * (.12 + .46 * glut + .30 * min(we, 1.))); col += b * p2 * (.10 + .5 * glut);
   // Lichteinsätze: kleine Lampen unter dem Feld, in Reihen, die nacheinander aufleuchten
   vec2 z = w / 14., zi = floor(z), zf = (fract(z) - .5) * 14.; float h = hash(zi), an = step(.80, h), ld = length(zf) - 1.15; float pu = exp(-3. * fract(uBeat * .5 - h * 7. - zi.y * .125)); vec3 lf = h > .93 ? p1 : h > .865 ? p2 : p3; col = mix(col, lf * (.25 + 2.6 * pu), an * smoothstep(.12, -.12, ld) * (1. - a * .4)); col += lf * an * pu * .22 * exp(-max(ld, 0.) * .7);
   col = mix(col, regen(length(w) * .006 - uTime * .55) * (.25 + 1.1 * a + 1.3 * l + .8 * b) * (.55 + .6 * glut), uFieber * .72);
@@ -89,22 +89,24 @@ void main() {
 // uv = quer, längs · farbe = Farbe des Wegs · art 0 Glas, 1 Leuchtrohr am Rand, 2 Seite
 const BAHN_V = `attribute vec3 farbe; attribute float art; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA; void main() { vP = position - cameraPosition; vN = normal; vF = farbe; vA = art; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const BAHN_F = /* glsl */`
-precision highp float; uniform sampler2D uNoise; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA;
+precision highp float; uniform sampler2D uNoise; uniform vec3 uWahl; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA;
 ${COMMON}
 ${LICHT}
 float band(float x, float a, float b, float s) { return smoothstep(a - s, a + s, x) * smoothstep(b + s, b - s, x); }
 void main() {
   vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.) N = -N; float D = length(vP), x = vUv.x, s = vUv.y, ax = abs(x), nv = max(dot(N, V), 0.), we = welle(vP), lauf = fract(uBeat - s / 21.); vec3 F0 = mix(vF, regen(s * .012 - uTime * .8), uFieber); vec3 col;
   if (vA > .5 && vA < 1.5) { col = F0 * (.75 + 2.2 * exp(-5. * lauf) + 1.4 * we) + .10; }
-  else if (vA > 1.5) { vec3 e = halle(reflect(-V, N), 3.); col = e * e * e * .8 * uHell + F0 * .10; }
+  else if (vA > 1.5 && vA < 2.5) { vec3 e = halle(reflect(-V, N), 3.); col = e * e * e * .8 * uHell + F0 * .10; }
   else {
     float w = .02 + D * .0011, nah = 1. / (1. + D * .01); vec4 n = texture2D(uNoise, vec2(x * .16, s * .045));
     col = (vec3(.016, .013, .034) + F0 * .020) * (uSky * 2.2 + .25 + uHeroC * 1.4 / (1. + dot(uHero - vP, uHero - vP) * .22)) * (.8 + .5 * n.r);
     float platte = band(fract(s / 7.) * 7., 0., .10, w * 1.5); col += F0 * platte * .16 * nah;
     float spur = band(ax, 1.11, 1.19, w); col += mix(F0, vec3(1.), .35) * spur * (.42 + 1.1 * we);
     // Pfeile laufen im Takt voraus, darunter Lämpchen in jeder Spur
-    float zz = fract((s - ax * .8) / 21.) * 21., pf = band(zz, 0., .8, .06 + D * .003) * step(ax, .66) + band(zz, 1.5, 2.3, .06 + D * .003) * step(ax, .66); col += F0 * pf * (.10 + .9 * exp(-4. * fract(uBeat * .5 - s / 42.)));
-    vec2 q = vec2(abs(ax - 2.3 * step(1.15, ax)), (fract(s / 3.5) - .5) * 3.5); float lp = smoothstep(.17 + w, .12, length(q)) * step(1.15, ax); col += mix(F0, uF3, .5) * lp * (.14 + 1.5 * exp(-5. * fract(uBeat - floor(s / 3.5) / 6.)));
+    float weiche = clamp(vA - 3., 0., 1.), wahl = dot(uWahl, F0.r > max(F0.g, F0.b) ? vec3(1., 0., 0.) : F0.b > F0.g ? vec3(0., 1., 0.) : vec3(0., 0., 1.)); wahl *= wahl; float zz = fract((s + ax * .8) / 21.) * 21., pf = band(zz, 0., .8, .06 + D * .003) * step(ax, .66) + band(zz, 1.5, 2.3, .06 + D * .003) * step(ax, .66); col += F0 * pf * (1. - weiche) * (.10 + .9 * exp(-4. * fract(uBeat * .5 - s / 42.)));
+    // Weiche: jede Spur in der Farbe ihres Wegs, große Pfeile laufen voraus, die gewählte Spur strahlt
+    if (weiche > 0.) { float q = abs(x - floor(x / 2.3 + .5) * 2.3), z = fract((s + q * 1.25) / 9. - uBeat * .5) * 9., g = .05 + D * .006, pw = band(z, 0., 2.6, g) * smoothstep(.98 + w, .92, q) * (.35 + .65 * smoothstep(0., 2.6, z)); col += F0 * weiche * (.05 + .22 * wahl) * smoothstep(1.2, .2, q) + F0 * weiche * band(q, .98, 1.12, w) * (.3 + 1.6 * wahl) + mix(F0, vec3(1.), .08 + .10 * wahl) * weiche * pw * (.14 + .95 * wahl); }
+    vec2 q = vec2(abs(ax - 2.3 * step(1.15, ax)), (fract(s / 3.5) - .5) * 3.5); float lp = smoothstep(.17 + w, .12, length(q)) * step(1.15, ax) * (1. - weiche); col += mix(F0, uF3, .5) * lp * (.14 + 1.5 * exp(-5. * fract(uBeat - floor(s / 3.5) / 6.)));
     col += F0 * band(ax, 3.18, 3.30, w) * (.6 + 1.2 * we) + F0 * smoothstep(2.4, 3.45, ax) * .055;
     vec3 R = reflect(-V, normalize(N + vec3(n.g - .5, 0., n.b - .5) * .05)), e = halle(R, 1.8); col += e * e * e * 2.0 * uHell * (.05 + .85 * pow(1. - nv, 4.)); vec3 hd = uHero - vP; col += vec3(1.9, .75, .2) * exp(-dot(hd, hd) * .30) * .30;
   }
@@ -146,10 +148,10 @@ void main() {
 // ton = Farbe und Stärke · puls = Taktanteil, Phase
 const SCHILD_V = `attribute vec4 ton; attribute vec2 puls; varying vec2 vUv; varying vec3 vP; varying vec4 vT; varying vec2 vPu; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz - cameraPosition; vUv = uv; vT = ton; vPu = puls; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const SCHILD_F = /* glsl */`
-precision highp float; uniform sampler2D uSchild; varying vec2 vUv; varying vec3 vP; varying vec4 vT; varying vec2 vPu;
+precision highp float; uniform sampler2D uSchild; uniform vec3 uWahl; varying vec2 vUv; varying vec3 vP; varying vec4 vT; varying vec2 vPu;
 ${COMMON}
 ${LICHT}
-void main() { vec4 t = texture2D(uSchild, vUv, -.6); if (t.a < .35) discard; float p = mix(1., .45 + 1.3 * exp(-3. * fract(uBeat - vPu.y)), vPu.x); vec3 c = t.rgb * t.rgb * vT.rgb * vT.a * p; c = mix(c, c.g * 1.6 * regen(vUv.x * 2. - uTime), uFieber * .4); gl_FragColor = vec4(fog(c, vP), 1.); }`;
+void main() { vec4 t = texture2D(uSchild, vUv, -.6); if (t.a < .35) discard; float p = mix(1., .45 + 1.3 * exp(-3. * fract(uBeat - vPu.y)), min(vPu.x, 1.)); if (vPu.x > 1.5) p = .36 + .95 * (vPu.x < 2.5 ? uWahl.x : vPu.x < 3.5 ? uWahl.y : uWahl.z); vec3 c = t.rgb * t.rgb * vT.rgb * vT.a * p; c = mix(c, c.g * 1.6 * regen(vUv.x * 2. - uTime), uFieber * .4); gl_FragColor = vec4(fog(c, vP), 1.); }`;
 // ── Punktanzeige aus einzelnen Leuchtpunkten ──────────────────────────────────
 export const DMD = [192, 64];
 const TAFEL_F = /* glsl */`
@@ -229,7 +231,7 @@ export function halle(r) {
 }
 
 // Bild des Spielfelds. loch: Linien der Löcher [[[x, z], …], Breite]
-export function kunst(loch, r) {
+export function kunst(loch, r, umriss = [], linie = []) {
   const T = MASSE, w = 1024, h = 2048, X = x => (x - T[0]) / (T[1] - T[0]) * w, Y = z => (z - T[3]) / (T[2] - T[3]) * h, k = w / (T[1] - T[0]), neu = () => { const c = leinwand(w, h); c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = '#fff'; c.lineJoin = c.lineCap = 'round'; return c; };
   const A = neu(), B = neu(), C = neu(), H = neu(), ring = (c, x, z, R, b) => { c.lineWidth = b * k; c.beginPath(); c.arc(X(x), Y(z), R * k, 0, 7); c.stroke(); };
   // Strahlen von zwei Sonnen
@@ -242,6 +244,7 @@ export function kunst(loch, r) {
   const T1 = (t, x, z, s, c = C, wi) => text(c, t, X(x), Y(z), s * k, '#fff', wi && wi * k); T1('PINBALL', 0, 395, 34, C, 190); T1('JACKPOT', 0, -330, 25, C, 150); T1('MULTIBALL', -152, -205, 15, C, 110); T1('NEONFIEBER', 152, -205, 15, C, 110); T1('1000', 0, -520, 34, C); T1('777', -168, 190, 30, B); T1('777', 168, 190, 30, B); T1('EXTRA', -150, 420, 20, B); T1('BONUS', 150, 420, 20, B);
   for (const s of [-1, 1]) { C.lineWidth = 2 * k; for (let i = 0; i < 5; i++) { C.beginPath(); for (let z = 560; z > -600; z -= 8) C.lineTo(X(s * (224 - i * 5 + 5 * Math.sin(z * .02 + i))), Y(z)); C.stroke(); } }
   H.fillStyle = '#fff'; H.fillRect(0, 0, w, h); H.strokeStyle = '#000'; for (const [P, b] of loch) { H.lineWidth = b * k; H.beginPath(); P.forEach(p => H.lineTo(X(p[0]), Y(p[1]))); H.stroke(); C.strokeStyle = '#fff'; C.lineWidth = (b + 4) * k; C.beginPath(); P.forEach(p => C.lineTo(X(p[0]), Y(p[1]))); C.stroke(); }
+  for (const L of umriss) { H.fillStyle = '#000'; H.beginPath(); L.forEach(p => H.lineTo(X(p[0]), Y(p[1]))); H.closePath(); H.fill(); } C.lineWidth = 1.1 * k; for (const L of linie) { C.beginPath(); L.forEach(p => C.lineTo(X(p[0]), Y(p[1]))); C.stroke(); }
   const [a, b, c, d] = [A, B, C, H].map(q => lesen(q, w, h)), o = new Uint8Array(w * h * 4); for (let i = 0; i < o.length; i += 4) { o[i] = a[i]; o[i + 1] = b[i]; o[i + 2] = c[i]; o[i + 3] = d[i]; } FL.uKunst.value = tex(w, h, o, { anisotropy: 4 }); // oberste Zeile = unteres Ende des Tischs, so liest man die Schrift beim Hinunterlaufen
 }
 
@@ -249,9 +252,11 @@ export function kunst(loch, r) {
 export const BLATT = {};
 export function schilder() {
   if (FL.uSchild.value) return;
-  const w = 1024, h = 1024, c = leinwand(w, h); c.clearRect(0, 0, w, h); c.lineJoin = 'round'; let x = 0, y = 0, z = 0; const platz = (n, b, q) => { if (x + b > w) { x = 0; y += z + 6; z = 0; } const p = BLATT[n] = [x, y, b, q]; x += b + 6; z = Math.max(z, q); return p; };
+  const w = 1024, h = 1152, c = leinwand(w, h); c.clearRect(0, 0, w, h); c.lineJoin = 'round'; let x = 0, y = 0, z = 0; const platz = (n, b, q) => { if (x + b > w) { x = 0; y += z + 6; z = 0; } const p = BLATT[n] = [x, y, b, q]; x += b + 6; z = Math.max(z, q); return p; };
   const neon = (n, t, s, f, b) => { c.font = `${s}px ${DELA}`; const br = Math.ceil(b || c.measureText(t).width + s * .7), [X, Y, B, H] = platz(n, br, Math.ceil(s * 1.5)), g = c.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, '#fff8e8'); g.addColorStop(.42, f); g.addColorStop(1, f); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = s * .28; c.strokeStyle = '#1a0628'; c.strokeText(t, X + B / 2, Y + H / 2, B - s * .4); c.lineWidth = s * .14; c.strokeStyle = f; c.strokeText(t, X + B / 2, Y + H / 2, B - s * .4); c.fillStyle = g; c.fillText(t, X + B / 2, Y + H / 2, B - s * .4); };
-  neon('bumper', 'BUMPER-STADT', 60, '#ff4f8f', 500); neon('rampe', 'CHROM-RAMPE', 60, '#3fd0ff', 500); neon('keller', 'MASCHINENRAUM', 60, '#8dff4a', 500); neon('jackpot', 'JACKPOT', 90, '#ffb82a', 500); neon('casino', 'CASINO', 100, '#ff4fa8', 500); neon('pinball', 'PINBALL', 100, '#3fd0ff', 500); neon('tausend', '+1000', 74, '#ffb82a', 300); neon('multi', 'MULTIBALL', 60, '#c8d8ff', 400); neon('777', '777', 90, '#ff5a3a', 300);
+  // Tafeln über den drei Toren der Gabelung: dunkler Grund, helle Schrift in zwei Zeilen
+  [['BUMPER', 'STADT', '#ff4f8f'], ['CHROM', 'RAMPE', '#3fd0ff'], ['MASCHINEN', 'RAUM', '#8dff4a']].forEach(([a, b, f], i) => { const [X, Y, B, H] = platz('tor' + i, 334, 184); c.fillStyle = '#150828'; c.fillRect(X, Y, B, H); c.strokeStyle = f; c.lineWidth = 5; c.beginPath(); c.roundRect(X + 8, Y + 8, B - 16, H - 16, 14); c.stroke(); c.textAlign = 'center'; c.textBaseline = 'middle'; [[a, .315], [b, .71]].forEach(([t, y], j) => { c.font = `${i === 2 && !j ? 54 : 74}px ${DELA}`; c.lineWidth = 9; c.strokeStyle = f; c.strokeText(t, X + B / 2, Y + H * y, B - 40); c.fillStyle = '#fffaf0'; c.fillText(t, X + B / 2, Y + H * y, B - 40); }); });
+  neon('jackpot', 'JACKPOT', 90, '#ffb82a', 500); neon('casino', 'CASINO', 100, '#ff4fa8', 500); neon('pinball', 'PINBALL', 100, '#3fd0ff', 500); neon('tausend', '+1000', 74, '#ffb82a', 300); neon('multi', 'MULTIBALL', 60, '#c8d8ff', 400); neon('777', '777', 90, '#ff5a3a', 300);
   // Spielkarten
   ['A', 'K', 'Q', 'J', '7', '10'].forEach((t, i) => { const [X, Y, B, H] = platz('karte' + i, 138, 200), f = i % 2 ? '#d8143c' : '#1b1430'; c.fillStyle = '#fff6e2'; c.beginPath(); c.roundRect(X, Y, B, H, 16); c.fill(); c.strokeStyle = '#ffb82a'; c.lineWidth = 6; c.beginPath(); c.roundRect(X + 7, Y + 7, B - 14, H - 14, 11); c.stroke(); text(c, t, X + 34, Y + 38, 38, f); c.fillStyle = f; farbe(c, i % 2 ? i >> 1 & 1 : 2 + (i >> 1 & 1), X + B / 2, Y + H / 2 + 6, 44); text(c, t, X + B - 34, Y + H - 36, 38, f); });
   // Bumperkappen und runde Schilder
