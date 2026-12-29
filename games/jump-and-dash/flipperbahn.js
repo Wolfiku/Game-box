@@ -31,7 +31,7 @@ const mitte = {
   bumper: (p, [a, b]) => { p.bogen(-90, R1).gerade(60).bogen(180, R1).marke('b1').gerade(25).marke('s1'); insel(p, a ? 1 : -1).marke('j1').gerade(26).bogen(-180, R1).gerade(25).marke('s2'); insel(p, b ? 1 : -1).marke('j2').gerade(26).marke('b2').bogen(180, R1).gerade(60).bogen(-90, R1); },
   rampe: (p, [a, b]) => {
     p.gerade(118).marke('auf').looping(25, 9).marke('looping').gerade(22).marke('s1'); { const i = p.P.length - 1, { x, z } = p; p.bogen(a ? 360 : -360, 78).ziel(i, x, z); } p.marke('j1').bogen(-14.0701, 150).bogen(14.0701, 150).marke('s2');
-    const i = p.P.length - 1, z = p.z - 203; if (b) p.bogen(65, 56).bogen(-130, 56).bogen(65, 56).ziel(i, 0, z); else p.bogen(-32, 96).bogen(32, 96).marke('klein').looping(15, 8).bogen(32, 96).bogen(-32, 96).ziel(i, 0, z); p.marke('j2');
+    const i = p.P.length - 1, z = p.z - 203; if (b) p.bogen(65, 56).bogen(-130, 56).bogen(65, 56).ziel(i, 0, z); else p.bogen(-43.9, 73.3).bogen(43.9, 73.3).marke('klein').looping(15, 12).bogen(32, 96).bogen(-32, 96).ziel(i, 0, z); p.marke('j2');
   },
   keller: p => p.bogen(90, R1).gerade(60).bogen(-180, R1).marke('b1').gerade(230).bogen(180, R1).gerade(230).marke('b2').bogen(-180, R1).gerade(60).bogen(90, R1)
 };
@@ -51,7 +51,8 @@ export class Flipperbahn {
     // Übergänge zwischen Geraden und Bögen weich machen. Der Kreis ist zu, darum läuft der Mittelwert über das Ende hinweg
     const glatt = (A, r) => { const N = A.length - 1, d = A[0].length, S = Array.from({ length: d }, () => 0), o = []; for (let i = 0; i <= N; i++) { S.fill(0); let g = 0; for (let j = -r; j <= r; j++) { const w = 1 + Math.cos(j / (r + 1) * PI), k = (i + j + N) % N, q = A[k]; for (let c = 0; c < d; c++) S[c] += q[c] * w; g += w; } o.push(S.map(v => v / g)); } return o; };
     this.PX = glatt(P, 14); const nK = glatt(Q.map(q => [q.k]), 30); this.krumm = nK.map(v => v[0]);
-    const neig = []; const U = Q.map((q, i) => { const k = this.krumm[i], b = clamp(k * (this.weg === 'rampe' && i > I.gabel && i < I.treff ? 24 : i < I.feld || i > I.loch ? 62 : 13), -1.05, 1.05); neig.push(q.l ? 0 : Math.abs(Math.sin(b))); let u = [0, 1, 0]; if (q.l) { const f = [Math.sin(q.h), 0, -Math.cos(q.h)]; u = [-f[0] * Math.sin(q.l), Math.cos(q.l), -f[2] * Math.sin(q.l)]; } const r = [Math.cos(q.h), 0, Math.sin(q.h)], s = Math.sin(b), c = Math.cos(b); return q.l ? u : [r[0] * s, c, r[2] * s]; });
+    const NAHT = ['gabel', 's1', 'j1', 's2', 'j2', 'treff'].filter(n => n in I).map(n => I[n]), flach = i => smooth(clamp((Math.min(...NAHT.map(n => Math.abs(i - n))) - 12) / 34)); // neben Abzweigung und Treffpunkt liegen alle Bahnen flach, sonst schnitten sie sich
+    const neig = []; const U = Q.map((q, i) => { const k = this.krumm[i], b = clamp(k * (this.weg === 'rampe' && i > I.gabel && i < I.treff ? 24 : i < I.feld || i > I.loch ? 62 : 13), -1.05, 1.05) * flach(i); neig.push(q.l ? 0 : Math.abs(Math.sin(b))); let u = [0, 1, 0]; if (q.l) { const f = [Math.sin(q.h), 0, -Math.cos(q.h)]; u = [-f[0] * Math.sin(q.l), Math.cos(q.l), -f[2] * Math.sin(q.l)]; } const r = [Math.cos(q.h), 0, Math.sin(q.h)], s = Math.sin(b), c = Math.cos(b); return q.l ? u : [r[0] * s, c, r[2] * s]; });
     this.UX = glatt(U, 8); // in Kurven hebt sich die Außenkante, die Innenkante bleibt auf dem Feld liegen
     const hub = glatt(neig.map(v => [v]), 8); this.PX.forEach((q, i) => { q[1] += 3.4 * hub[i][0]; });
     for (let i = 1; i < n; i++) this.len.push(this.len[i - 1] + Math.hypot(...[0, 1, 2].map(k => this.PX[i][k] - this.PX[i - 1][k])));
@@ -77,6 +78,10 @@ export class Flipperbahn {
     const x = (((s / this.total) % 1 + 1) % 1) * this.n, i = Math.min(this.n - 1, x | 0), f = x - i, a = i * 3, { P, T, U } = this;
     for (let k = 0; k < 3; k++) { o.p[k] = P[a + k] + (P[a + 3 + k] - P[a + k]) * f; o.t[k] = T[a + k] + (T[a + 3 + k] - T[a + k]) * f; o.u[k] = U[a + k] + (U[a + 3 + k] - U[a + k]) * f; } return frame(o);
   }
+  // Steht eine Säule vom Feld bis zur Höhe hoch mit Halbmesser r dieser Bahn im Weg?
+  trifft(x, z, hoch, r) { const R = (4.3 + r) ** 2; for (let i = 0; i < this.n; i += 2) { const a = i * 3, dx = this.P[a] - x, dz = this.P[a + 2] - z; if (dx * dx + dz * dz < R && this.P[a + 1] < hoch - 2.5 && this.P[a + 1] > -8) return true; } return false; }
+  // Streift ein Ring (Matrix M, Halbmesser r) diese Bahn? Mittendurch darf sie laufen
+  streift(M, r) { for (let i = 0; i < this.n; i += 1) { const a = i * 3, d = [this.P[a] - M[12], this.P[a + 1] - M[13], this.P[a + 2] - M[14]]; if (Math.abs(d[0]) + Math.abs(d[2]) > r * 3) continue; const q = [0, 4, 8].map(c => (d[0] * M[c] + d[1] * M[c + 1] + d[2] * M[c + 2]) / Math.hypot(M[c], M[c + 1], M[c + 2])), l = Math.hypot(q[0], q[1]); if (Math.abs(q[2]) < 2.5 && l > r - 3.9 && l < r + 5.5) return true; } return false; }
   // nächster Punkt der Bahn auf dem Feld: für alles, was daneben steht
   abstand(x, z, von = 0, bis = this.total, hoch = 1e9) { let m = 1e9; for (let i = Math.round(von / this.ds); i < bis / this.ds; i += 3) { const a = i * 3; if (Math.abs(this.P[a + 1]) > hoch) continue; m = Math.min(m, Math.hypot(this.P[a] - x, this.P[a + 2] - z)); } return m; }
 }

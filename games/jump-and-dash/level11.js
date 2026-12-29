@@ -13,13 +13,15 @@ export const FEDER = 91, FLUG = 5, AUFBAU = 16.8; // Feder zum Jackpot, Dauer de
 
 // [Schlag, Abstand, Höhe, Seite, Blick voraus, Fokus, Weitwinkel, Rolle, aufrecht, Blickhöhe]
 const K = (d, h, look, wide, ty = 1.2) => [d, h, 0, look, 0, wide, 0, 0, ty], NORMAL = K(8, 4.4, 13, 10), KURVE = K(9, 5, 19, 14, 1); // in den engen Kurven weiter voraus schauen
-// Der Film beim Abschuss: Die Kamera fährt in einem Zug einmal um den Roboter. Seite 180 = von vorn, 360 = wieder dahinter
+// Der Film beim ersten Abschuss: ein Blick von vorn, dann schwenkt die Kamera einmal hinter den Roboter und bleibt dort. Seite 180 = von vorn, 360 = dahinter
 const F = (d, h, seite, look, fokus, wide, ty) => [d, h, seite, look, fokus, wide, 0, 0, ty];
 const SCHUSS = [
-  [0, ...F(5.2, 1.7, 212, 0, 1, -12, 1.2)], [1, ...F(4.6, 1.2, 218, 0, 1, -14, 1.1)], [2.7, ...F(7, 1.5, 262, .4, 1, -2, 1.3)], [3.2, ...F(7.6, 1.5, 270, 1.5, 1, 4, 1.4)], // von vorn, dann von der Seite: man sieht, wie sich die Feder spannt
-  [3.8, ...F(8, 1.7, 296, .5, 1, 16, 1.6)], [5, ...F(8.4, 2.4, 360, 15, .3, 26, 2.1)], [6.2, ...F(6.8, 1.5, 428, .5, 1, 10, 1.7)], [8, ...F(6.6, 1.9, 436, 1, 1, 10, 1.7)], [9.8, ...F(9.4, 3.2, 364, 14, .3, 22, 2.2)], // neben ihm her, zur Kurve wieder dahinter
-  [12.4, ...F(10.5, 5, 360, 16, .2, 20, 2.2)], [14.6, ...F(8, 4.4, 360, 13, 0, 10, 1.2)], [14.6, ...NORMAL]]; // 360 und 0 sind derselbe Blick
-const SCHLUSS = [[88, ...NORMAL], [101.4, ...NORMAL], [102.9, ...K(7, 4.6, 8, 14, .2)], [104.2, ...F(7.4, 3, 0, 9, .2, 20, 1)], [105.8, ...F(5.6, 1.5, 158, 0, 1, 12, 1.5)], [108.6, ...F(5.4, 1.8, 168, 0, 1, 10, 1.5)], [110.4, ...F(6.2, 2.4, 200, 0, 1, 0, 1.3)], [112, ...F(5.2, 1.7, 212, 0, 1, -12, 1.2)]];
+  [0, ...F(5.2, 1.7, 212, 0, 1, -12, 1.2)], [.9, ...F(4.9, 1.4, 216, 0, 1, -13, 1.1)], [2.9, ...F(6.4, 2.2, 280, .6, 1, 0, 1.3)], [3.4, ...F(7.2, 2.6, 306, 2, .8, 6, 1.5)], [5, ...F(9, 3, 360, 15, .3, 20, 2.1)],
+  [9.8, ...F(9.6, 3.6, 360, 15, .3, 20, 2.2)], [12.4, ...F(10, 4.8, 360, 16, .2, 16, 2)], [14.6, ...F(8, 4.4, 360, 13, 0, 10, 1.2)], [14.6, ...NORMAL]]; // 360 und 0 sind derselbe Blick
+const RUNTER = [[88, ...NORMAL], [101.4, ...NORMAL], [103, ...K(8.4, 4.8, 9, 14, .4)], [105.2, ...K(8.8, 3.2, 14, 18, 1.4)]];
+const SCHLUSS = [...RUNTER, [108.6, ...K(8.4, 3, 13, 16, 1.4)], [112, ...F(5.2, 1.7, 212, 0, 1, -12, 1.2)]];
+// Ab dem zweiten Mal kurz: Die Kamera bleibt hinter dem Roboter. Er verschwindet bei AB im Licht und kommt bei AN oben schon im Flug wieder heraus
+export const KURZ = { ab: 105.1, los: 2.8, weg: 4.7, an: 9, camera: [[0, ...F(7, 2.8, -62, 1.5, .9, 4, 1.4)], [3.2, ...F(7, 2.8, -62, 1.5, .9, 4, 1.4)], [4.6, ...K(8.8, 3.2, 14, 18, 1.4)], [9, ...K(8.8, 3.2, 14, 18, 1.4)], [12.4, ...K(9.6, 4.6, 15, 15, 1.6)], [14.6, ...NORMAL], [27, ...NORMAL], ...RUNTER] };
 export const FILM = [102.2, 13.4]; // von … bis: so lange führt der Film, gelenkt wird erst danach wieder
 export const imFilm = b => b >= FILM[0] || b < FILM[1];
 // teile: Mischung der Hindernisse auf dem gemeinsamen Stück und links/rechts an den beiden Abzweigungen. fest: [Teil, Seite, Reihe], Teil -1 = gemeinsames Stück

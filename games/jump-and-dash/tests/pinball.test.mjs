@@ -5,7 +5,7 @@ import { bahnen, bahn, formen, runde, waehle, wuerfel, tempo, fern, imFilm, FORK
 import { TREFFB, LOCHB } from '../flipperbahn.js';
 import { teiler } from '../gabel.js';
 import { haltung } from '../abschuss.js';
-import { stadt } from '../flipper.js';
+import { stadt, saeuleFrei } from '../flipper.js';
 import { newFrame, BEAT } from '../path.js';
 
 const B = bahnen(), W = Object.keys(WEGE), ALLE = W.flatMap(w => formen(w).map(a => [w, a, bahn(B, w, a)])), nah = (a, b, e, t) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < e, `${t}: ${a} / ${b}`));
@@ -25,8 +25,12 @@ test('Abzweigungen: davor liegt in allen Formen dasselbe, dahinter gehen die Bah
   for (const w of ['bumper', 'rampe']) { const { alle } = runde(3, wuerfel(5), B, { weg: w }), S = TEILUNG[w][0][0], f = a => JSON.stringify([alle[a].obstacles.filter(o => o.beat < S).map(o => [o.beat, o.x, +o.s0.toFixed(1)]), alle[a].kugeln.filter(k => k.beat < S).map(k => k.beat)]); for (const a in alle) assert.equal(f(a), f('00')); }
 });
 test('Die Wege kommen sich nirgends zu nahe', () => {
-  for (const [w, a, P] of ALLE) { const q = i => [0, 1, 2].map(k => P.P[i * 3 + k]); for (let i = Math.round(P.s.gabel / P.ds); i < P.s.treff / P.ds; i += 5) for (let j = i + 60; j < P.s.treff / P.ds; j += 5) { if ([[P.s.auf - 20, P.s.looping + 20], [P.s.klein - 20, P.s.klein + 115]].some(([x, y]) => i * P.ds > x && j * P.ds < y)) continue; // in den Loopings selbst liegt die Ausfahrt neben der Einfahrt
+  for (const [w, a, P] of ALLE) { const q = i => [0, 1, 2].map(k => P.P[i * 3 + k]); for (let i = Math.round(P.s.gabel / P.ds); i < P.s.treff / P.ds; i += 5) for (let j = i + 60; j < P.s.treff / P.ds; j += 5) { if ([[P.s.auf - 20, P.s.looping + 20]].some(([x, y]) => i * P.ds > x && j * P.ds < y)) continue; // in den Loopings selbst liegt die Ausfahrt neben der Einfahrt
       const A = q(i), C = q(j), h = Math.hypot(A[0] - C[0], A[2] - C[2]); if (h < 8) assert.ok(Math.abs(A[1] - C[1]) > 7.5 || Math.abs(P.T[i * 3 + 1]) > .5 || Math.abs(P.T[j * 3 + 1]) > .5 || P.U[i * 3 + 1] < .8 || P.U[j * 3 + 1] < .8, `${w}${a} bei ${i} und ${j}: ${h.toFixed(1)} m, Höhe ${A[1].toFixed(1)} und ${C[1].toFixed(1)}`); } }
+});
+test('Kein Bumper steht in der Abschussbahn, und Säulen in einer Bahn werden erkannt', () => {
+  const P = B.bumper, f = newFrame(); for (const [x, z, R] of stadt(B)) for (let s = 40; s < P.s.bogen; s += 4) { P.at(s, f); assert.ok(Math.hypot(f.p[0] - x, f.p[2] - z) > R + 4, `Bumper ${x}/${z}`); }
+  for (const [w, a, Q] of ALLE) for (let s = Q.s.gabel + 40; s < Q.s.treff; s += 40) { Q.at(s, f); if (f.p[1] > -5) assert.ok(!saeuleFrei(B, f.p[0], f.p[2], f.p[1] + 6), `${w}${a} ${s}`); }
 });
 test('Der Film: Haltung ohne Sprünge, danach steht der Roboter wieder normal', () => {
   assert.equal(haltung(20), null); let v = null; for (let b = LOCHB - 1; b < RUNDE + 14; b += .02) { const h = haltung(b % RUNDE); if (v && h) { assert.ok(Math.abs(h.y - v.y) < .35, `Höhe springt bei ${b % RUNDE}: ${v.y} → ${h.y}`); assert.ok(Math.abs(h.z - v.z) < .8, `Abzug springt bei ${b % RUNDE}`); } v = h; } assert.ok(imFilm(5) && imFilm(LOCHB) && !imFilm(FORK));

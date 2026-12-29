@@ -25,7 +25,7 @@ import { LEVEL10 } from './level10.js';
 import { Eisfall, Fallverkehr } from './fallwelt.js';
 import { Hoehle, Hoehlenverkehr } from './hoehlwelt.js';
 import { bau as bauPinball } from './flipperspiel.js';
-import { imFilm } from './level11.js';
+import { imFilm, KURZ } from './level11.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -382,7 +382,7 @@ class Game {
   }
 
   // ── Kamera ──────────────────────────────────────────────────────────────────
-  key(b) { const K = this.level.camera; if (this.regel && imFilm(b) && calm()) return this.key(20); if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
+  key(b) { const K = this.regel?.kurz && (b < 27 || b > 88) ? KURZ.camera : this.level.camera; if (this.regel && imFilm(b) && calm()) return this.key(20); if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
   rig(dt, s, beat, F, hero, still) {
     if (this.pose?.z) s -= this.pose.z; // der Abzug zieht den Roboter zurück, die Kamera geht mit
     const P = this.path, V = this.v, [, d0, h0, yawD, l0, focus, wide, roll, up, ty = 1.25] = this.key(beat), [dd, dh, dl] = this.regel?.fern(beat) || [0, 0, 0], dist = d0 + dd, high = h0 + dh, look = l0 + dl, yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2, hop = this.y - this.lift;

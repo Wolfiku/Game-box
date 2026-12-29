@@ -17,13 +17,13 @@ export function haltung(b, still) {
   if (!imFilm(b)) return null; const st = { run: 1, flug: 0, hocke: 0 }, o = { st, y: 0, z: 0, rolle: 0 };
   if (b >= FILM[0]) {
     o.y = wurf(b, 102.2, 103.7, 3); if (b < 103.7) st.flip = clamp((b - 102.3) / 1.3) || 1e-4; // Salto ins Loch
-    st.rolling = b >= 103.6 && b < 104.7; st.flug = ss(b, 104.6, 105) * (1 - ss(b, 109.5, 109.8)); if (st.flug) { st.run = 0; o.y = 1.1 * st.flug + .15 * sin(b * 4); if (!still) o.rolle = 2 * PI * (ss(b, 105, 106.4) + ss(b, 107.2, 108.6)); } if (b >= 109.7) { o.y = wurf(b, 109.7, 110.8, 2.2); st.flip = b < 110.8 ? clamp((b - 109.7) / 1.05) || 1e-4 : 0; st.run = 0; st.rolling = false; }
+    st.rolling = b >= 103.6 && b < 104.7; st.flug = ss(b, 104.6, 105) * (1 - ss(b, 109.5, 109.8)); if (st.flug) { st.run = 0; o.y = 1.1 * st.flug + .15 * sin(b * 4); if (!still) o.rolle = 2 * PI * ss(b, 106, 108); } if (b >= 109.7) { o.y = wurf(b, 109.7, 110.8, 2.2); st.flip = b < 110.8 ? clamp((b - 109.7) / 1.05) || 1e-4 : 0; st.run = 0; st.rolling = false; }
     if (b > 111) { st.wave = ss(b, 111, 111.4); st.happy = true; }
   } else if (b < LOS) {
     st.run = 0; st.wave = 1 - ss(b, .3, .8); st.happy = b < .9; st.hocke = ss(b, .8, 1.5); o.z = zug(b); if (b > 2.3) { const k = still ? 0 : (b - 2.3) * .05; o.x = sin(b * 90) * k; o.y = max(0, cos(b * 113) * k); }
   } else {
     st.run = 0; st.flug = ss(b, LOS, LOS + .35) * (1 - ss(b, 11.7, 12.2)); st.hocke = 1 - ss(b, LOS, LOS + .15); o.z = zug(b); o.y = 1.25 * ss(b, LOS, LOS + .8) * (1 - ss(b, 11.6, 13.2)) + .16 * sin(b * 4) * st.flug;
-    if (!still) for (const [a, e, v] of [[4.7, 5.7, 1], [7.2, 8.2, -1], [9.6, 10.8, 1]]) if (b > a) o.rolle = b < e ? v * 2 * PI * ss(b, a, e) : 0;
+    if (!still) for (const [a, e, v] of [[6.4, 8, 1]]) if (b > a) o.rolle = b < e ? v * 2 * PI * ss(b, a, e) : 0;
     if (b > 11.8) { const u = clamp((b - 11.8) / 1.5); o.y += wurf(b, 11.8, 13.3, 2.4); st.flip = u < 1 ? u || 1e-4 : 0; st.run = u >= 1 ? 1 : 0; }
   }
   return o;

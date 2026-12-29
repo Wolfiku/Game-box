@@ -4,7 +4,7 @@
 // Multiball: drei Silberkugeln in einer Runde sammeln, dann räumen drei Riesenkugeln die Bahn frei. Vor dem Loch ist alles vorbei, was übrig ist, wird zu Punkten.
 // Jackpot: über die grüne Feder durch den Goldring, die Walzen entscheiden über den Gewinn.
 // Neon-Fieber: Leiste mit Münzen füllen, dann liegt überall Geld und alles zählt dreifach.
-import { bahnbau, bahn, runde, waehle, tempo, fern, wuerfel, wegLevel, imFilm, WEGE, TEILUNG, FORK, LOCHB, RUNDE, BEAT, AUFBAU } from './level11.js';
+import { bahnbau, bahn, runde, waehle, tempo, fern, wuerfel, wegLevel, imFilm, KURZ, WEGE, TEILUNG, FORK, LOCHB, RUNDE, BEAT, AUFBAU } from './level11.js';
 import { Flipper, Flipperverkehr, RUNDEN, MULTI } from './flipper.js';
 import { haltung, LAMPEN, LOS } from './abschuss.js';
 import { THREE } from './gl.js';
@@ -20,10 +20,10 @@ const bogen = (b, a, e) => b >= a && b < e, klemme = (x, a, e) => a > e ? (a + e
 const FEGEN = LOCHB - 1.5, ZUSPAET = 93; // Ende der Ereignisse vor dem Loch, danach startet keins mehr
 
 export class Regel {
-  constructor(g, bahn) { this.g = g; this.bahn = bahn; this.walze = [0, 0, 0]; this.fieber = this.multi = 0; this.el = Object.fromEntries(['punkte', 'runde', 'kugeln', 'fieber', 'ruf', 'walzen'].map(k => [k, $('pin-' + k)])); for (const [i, w] of [...this.el.walzen.children].entries()) { const c = w.firstElementChild, x = c.getContext('2d'); c.width = 96; c.height = 96 * 7; for (let j = 0; j < 7; j++) { x.fillStyle = '#fff6e6'; x.fillRect(0, j * 96, 96, 96); symbol(x, (j + i * 2) % 6, 48, j * 96 + 48, 34); } } }
+  constructor(g, bahn) { this.g = g; this.bahn = bahn; this.walze = [0, 0, 0]; this.fieber = this.multi = 0; this.el = Object.fromEntries(['punkte', 'runde', 'kugeln', 'fieber', 'ruf', 'walzen', 'blitz'].map(k => [k, $('pin-' + k)])); for (const [i, w] of [...this.el.walzen.children].entries()) { const c = w.firstElementChild, x = c.getContext('2d'); c.width = 96; c.height = 96 * 7; for (let j = 0; j < 7; j++) { x.fillStyle = '#fff6e6'; x.fillRect(0, j * 96, 96, 96); symbol(x, (j + i * 2) % 6, 48, j * 96 + 48, 34); } } }
   // Neuer Lauf
   start(seed = random() * 1e9) {
-    const g = this.g; Object.assign(this, { nr: 1, punkte: 0, kugeln: 0, voll: 0, fieber: 0, multi: 0, muenzen: 0, jackpots: 0, tor: 0, unten: false, vorbei: 0, spin: 0, preis: null, nach: 0, rekordGezeigt: false, gefegt: false, geteilt: 0, eilt: false, vorhin: -1, fliegt: 0, walze: [3, 1, 4], wege: [], rnd: wuerfel(floor(seed)) }); this.naechste = this.weg_ = this.art_ = null; this.wuerfeln();
+    const g = this.g; Object.assign(this, { nr: 1, punkte: 0, kugeln: 0, voll: 0, fieber: 0, multi: 0, muenzen: 0, jackpots: 0, tor: 0, unten: false, vorbei: 0, spin: 0, preis: null, nach: 0, rekordGezeigt: false, gefegt: false, geteilt: 0, eilt: false, blitz: false, kurz: !!g.save.seen.abschuss, vorhin: -1, fliegt: 0, walze: [3, 1, 4], wege: [], rnd: wuerfel(floor(seed)) }); this.naechste = this.weg_ = this.art_ = null; this.wuerfeln();
     g.world.farbe(1); g.sound.runde?.(1); FL.uFieber.value = 0; g.things.multi = null; this.el.walzen.classList.remove('an'); this.el.ruf.className = ''; document.querySelectorAll('.pin-flug').forEach(e => e.remove()); g.things.wellen = []; $('pin-ende').hidden = true; document.body.classList.remove('fieber'); this.hud(true);
   }
   // Nächste Runde würfeln und gleich auf ihre Bahn wechseln. Oben sind alle Bahnen gleich, darum sieht man davon nichts
@@ -40,16 +40,21 @@ export class Regel {
   get faktor() { return this.fieber > 0 ? 3 : 1; }
   // Im Film wird nicht gelenkt. Wer wischt, spult vor
   halt() { const b = this.g.t / BEAT; if (!imFilm(b)) return false; if (b > LOCHB + 1 || b > .4 && b < 11) this.eilt = true; return true; }
+  // Zeitsprung mitten im Lichtblitz: Uhr, Musik und Leuchtspur ziehen mit
+  sprung(b) { const g = this.g; this.blitz = false; g.t = b * BEAT; g.sound.step = null; g.trail.reset(); this.vorhin = b < RUNDE ? b : -1; }
   // Nach jedem Schritt der Uhr. Hier läuft die Bahn im Kreis
   schritt(d) {
     const g = this.g; let b = g.t / BEAT; if (b >= RUNDE) { g.t -= g.path.end; b = g.t / BEAT; if (g.sound.step !== null) g.sound.step -= RUNDE * 4; this.rundeNeu(); g.zone = 0; }
+    // Den ganzen Film gibt es nur beim allerersten Abschuss. Danach springt die Uhr im Lichtblitz ein Stück weiter
+    if (this.kurz) { if (b < KURZ.los) { g.t = KURZ.los * BEAT; b = KURZ.los; } else if (b > KURZ.weg && b < KURZ.an) this.sprung(KURZ.an); else if (b > KURZ.ab) { this.sprung(RUNDE + KURZ.an); return; } const v = b > 50 ? KURZ.ab - b : KURZ.weg - b; if (v > 0 && v < .56 * this.tempo && !this.blitz) { this.blitz = true; this.el.blitz.className = ''; void this.el.blitz.offsetWidth; this.el.blitz.className = 'an'; g.sound.sfx('wusch'); } }
+    else if (b > 14 && b < 20) { this.kurz = true; g.save.seen.abschuss = 1; }
     const aktiv = bogen(b, AUFBAU - 2, LOCHB - .6), da = d / BEAT, vor = this.vorhin, bei = x => vor < x && b >= x && b < x + 1; this.vorhin = b;
     // Der Film: Mitte halten, Lampen, Schuss, Landung
-    const film = imFilm(b); if (film !== this.film_) { this.film_ = film; document.body.classList.toggle('film', film); } if (film) { g.lane = 1; g.next = null; if (b > LOCHB && b < 110) g.rollT = 0; } if (b > 12.6 && b < 20) this.eilt = false;
+    const film = imFilm(b); if (film !== this.film_) { this.film_ = film; document.body.classList.toggle('film', film); } if (film) { if (b < 12.6 && b > LOS - .1 || b > 104.5) g.trail.reset(); g.lane = 1; g.next = null; if (b > LOCHB && b < 110) g.rollT = 0; } if (b > 12.6 && b < 20) this.eilt = false;
     if (vor > b) this.vorhin = -1; for (const l of LAMPEN) if (bei(l)) { g.sound.sfx('walze'); g.sound.sfx('tap'); g.shake = max(g.shake, .12); g.things.welle(g.path.S(g.t), 0, .1, [1, .25, .3], 4, .4); }
-    if (bei(LOS)) { g.sound.sfx('kanone'); g.sound.sfx('start'); g.kick = 1; g.shake = 1.1; FL.uWucht.value = 1.2; const s = g.path.S(g.t); g.things.welle(s, 0, .15, [1, .75, .25], 12, .6); g.things.welle(s, 0, 1.8, [1, .4, .7], 7, .45, true); for (let i = 0; i < 90; i++) g.burstAt(s - 2 + random() * 3, (random() - .5) * 5, .2 + random() * 2.5, i % 3 ? [8, 3.4, .8] : [7, 6.5, 5], 16, .8); }
+    if (bei(LOS)) { g.sound.sfx('kanone'); g.sound.sfx('start'); g.kick = .8; g.shake = .6; FL.uWucht.value = 1.2; const s = g.path.S(g.t); g.things.welle(s, 0, .15, [1, .75, .25], 12, .6); g.things.welle(s, 0, 1.8, [1, .4, .7], 7, .45, true); for (let i = 0; i < 90; i++) g.burstAt(s - 2 + random() * 3, (random() - .5) * 5, .2 + random() * 2.5, i % 3 ? [8, 3.4, .8] : [7, 6.5, 5], 16, .8); }
     if (bei(5.2) || bei(8.6)) g.sound.sfx('wusch'); if (bei(11.8)) g.sound.sfx('jump');
-    if (bei(13.3)) { const s = g.path.S(g.t); g.sound.sfx('land2'); g.shake = .9; g.kick = .5; FL.uWucht.value = .9; g.things.welle(s, 0, .12, [1, .75, .25], 11, .6); g.things.welle(s, 0, .12, [1, .3, .65], 7, .45); g.puff?.(20, 8); for (let i = 0; i < 40; i++) g.burstAt(s, (random() - .5) * 3, .1, i % 2 ? [8, 3.4, .8] : [7, 6, 4], 12, .6); }
+    if (bei(13.3)) { const s = g.path.S(g.t); g.sound.sfx('land2'); g.shake = .5; g.kick = .4; FL.uWucht.value = .9; g.things.welle(s, 0, .12, [1, .75, .25], 11, .6); g.things.welle(s, 0, .12, [1, .3, .65], 7, .45); g.puff?.(20, 8); for (let i = 0; i < 40; i++) g.burstAt(s, (random() - .5) * 3, .1, i % 2 ? [8, 3.4, .8] : [7, 6, 4], 12, .6); }
     if (bei(102.3)) g.sound.sfx('jump'); if (bei(103.7)) { const s = g.path.S(g.t); g.things.welle(s, 0, .3, [1, .8, .3], 9, .5, true); } if (bei(109.7)) g.sound.sfx('feder', .6); if (bei(110.8)) { g.sound.sfx('land2', .6); g.shake = .35; g.things.welle(g.path.S(g.t), 0, .12, [1, .75, .25], 5, .45); }
     // Abzweigungen: Kurz davor entscheidet die Spur, auf der man gerade läuft
     const T = TEILUNG[this.weg_][this.geteilt]; if (T && b >= T[0] - 1.1) { const i = this.geteilt++, v = g.lane === 0 ? '0' : g.lane === 2 ? '1' : this.art_[i], a = i ? this.art_[0] + v : v + this.art_[1]; if (a !== this.art_) this.form(a); }
