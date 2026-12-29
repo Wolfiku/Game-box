@@ -25,6 +25,7 @@ import { LEVEL10 } from './level10.js';
 import { Eisfall, Fallverkehr } from './fallwelt.js';
 import { Hoehle, Hoehlenverkehr } from './hoehlwelt.js';
 import { bau as bauPinball } from './flipperspiel.js';
+import { imFilm } from './level11.js';
 import { World } from './world.js';
 import { Outside } from './outside.js';
 import { Robot } from './robot.js';
@@ -342,7 +343,8 @@ class Game {
     if (halt < .3) R.root.matrix.multiply((this.tmp2 ??= new THREE.Matrix4()).makeRotationY(Math.PI * smooth(1 - halt / .3)));
     if (menu || end > 0) this.x *= Math.exp(-3 * dt); R.root.matrixWorldNeedsUpdate = true;
     this.sitz = (this.sitz || 0) + ((this.rollT > 0 || this.dead ? 0 : this.open && this.world.schlittenSitz?.(beat) || 0) - (this.sitz || 0)) * Math.min(1, dt * 16); // im Eisfall geht es ein Stück mit dem Schlitten
-    R.update(dt * Math.max(.15, this.slow), { run: sch ? sch.lauf : run * (1 - this.sitz * .9), sit: sch ? sch.sitz : this.sitz, y: this.y - this.base - this.stufe + this.sitz * .22, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1, wave: sch ? sch.winkt : halt < .05 ? 1 : 0, happy: !!sch && sch.winkt > .3 });
+    const po = this.pose = this.regel && !this.dead && !menu ? this.regel.haltung(beat, still) : null; if (po) { const m = this.tmp2 ??= new THREE.Matrix4(); R.root.matrix.multiply(m.makeTranslation(po.x || 0, 0, po.z)); if (po.rolle) R.root.matrix.multiply(m.makeTranslation(0, po.y + .75, 0)).multiply(m.makeRotationZ(po.rolle)).multiply(m.makeTranslation(0, -po.y - .75, 0)); }
+    R.update(dt * Math.max(.15, this.slow), { run: sch ? sch.lauf : run * (1 - this.sitz * .9), sit: sch ? sch.sitz : this.sitz, y: this.y - this.base - this.stufe + this.sitz * .22, vy: clamp(this.vy, -16, 16), rolling: this.rollT > 0, phase: beat * 1.0, time: this.time, side: this.side, flip: this.flip, nod: (1 - on) * -.42, on, shadow: this.dead || this.ground < -50 ? 0 : 1, wave: sch ? sch.winkt : halt < .05 ? 1 : 0, happy: !!sch && sch.winkt > .3, ...(po && { ...po.st, y: this.y + po.y }) });
     const F = P.at(s, this.f); const hero = [0, 1, 2].map(i => F.p[i] + F.r[i] * this.x + F.u[i] * (this.y + .9)); if (sch) for (let i = 0; i < 3; i++) hero[i] = sch.m.elements[12 + i] + (i === 1 ? .9 : 0);
     this.rig(dt, s, beat, F, hero, still);
     if (this.open) { this.world.update(this, dt, s, beat, this.cam.position, still); this.things.update(s, this.time, beat, !(this.vor > 3)); } else this.works(dt, t, s, h, beat, tau, end);
@@ -380,8 +382,9 @@ class Game {
   }
 
   // ── Kamera ──────────────────────────────────────────────────────────────────
-  key(b) { const K = this.level.camera; if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
+  key(b) { const K = this.level.camera; if (this.regel && imFilm(b) && calm()) return this.key(20); if (b <= K[0][0]) return K[0]; for (let i = 1; i < K.length; i++) if (b < K[i][0]) { const f = smooth((b - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[i].map((v, j) => K[i - 1][j] + (v - K[i - 1][j]) * f); } return K.at(-1); }
   rig(dt, s, beat, F, hero, still) {
+    if (this.pose?.z) s -= this.pose.z; // der Abzug zieht den Roboter zurück, die Kamera geht mit
     const P = this.path, V = this.v, [, d0, h0, yawD, l0, focus, wide, roll, up, ty = 1.25] = this.key(beat), [dd, dh, dl] = this.regel?.fern(beat) || [0, 0, 0], dist = d0 + dd, high = h0 + dh, look = l0 + dl, yaw = yawD * Math.PI / 180, tall = this.asp < 1, C = this.f2, hop = this.y - this.lift;
     const cs = s - dist * Math.cos(yaw), side = dist * Math.sin(yaw), k = 1 - focus; P.at(cs, C); this.camH = P.hOf(cs); const cx = this.x * (tall ? .78 : .55) * k + side;
     for (let i = 0; i < 3; i++) V.p.setComponent(i, C.p[i] + C.r[i] * cx + C.u[i] * (high + this.lift + hop * (this.regel && this.fly ? .78 : .22) * k)); A3(V.u, C.u);

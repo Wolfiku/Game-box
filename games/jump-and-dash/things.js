@@ -81,8 +81,8 @@ const KIND = {
   k: { act: 'dodge', color: RED },
   // Nur im Hafen. p: Räder eines Portalhubwagens, der entgegenkommt
   p: { act: 'dodge', color: RED, v: AUTO, len: 9 },
-  // Nur auf dem Flippertisch. K: Stahlkugel rollt entgegen
-  K: { act: 'dodge', color: RED, v: -17, len: 2 }
+  // Nur auf dem Flippertisch. K: Stahlkugel rollt entgegen, man springt darüber oder weicht aus
+  K: { act: 'jump', color: YELLOW, v: -17, len: 2 }
 };
 // Fahrende Hindernisse treffen den Roboter genau auf ihrem Schlag. t: Zeit der Level-Uhr
 const RUCK = .5; // so weich fährt ein stehender Lkw an (Sekunden)

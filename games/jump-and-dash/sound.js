@@ -119,12 +119,12 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
     still: n => n >= 744 && n < 762 || n >= 1044 && n < 1062, hits: [762, 1062]
   },
-  // Pinball: läuft im Kreis (drei Teile je Runde) und rutscht jede Runde einen Halbton höher. Funk in c-Moll, unten hell in Es
+  // Pinball: läuft im Kreis (vier Teile je Runde) und rutscht jede Runde einen Halbton höher. Funk in c-Moll, unten hell in Es
   pinball: {
-    rund: true, dark: [[36, [58, 63, 67]], [41, [60, 63, 69]], [44, [60, 63, 67]], [43, [59, 65, 67]]], light: [[39, [63, 67, 70]], [36, [63, 67, 72]], [44, [63, 68, 72]], [46, [62, 65, 70]]], bright: [2], low: 0, end: [39, [67, 70, 75]],
+    rund: 448, dark: [[36, [58, 63, 67]], [41, [60, 63, 69]], [44, [60, 63, 67]], [43, [59, 65, 67]]], light: [[39, [63, 67, 70]], [36, [63, 67, 72]], [44, [63, 68, 72]], [46, [62, 65, 70]]], bright: [2], low: 0, end: [39, [67, 70, 75]],
     lead: [[0, 79], [2, 82], [3, 84], [6, 82], [8, 79], [11, 77], [14, 75], [16, 77], [19, 79], [22, 84], [24, 87], [27, 84], [30, 82], [32, 84], [34, 87], [35, 89], [38, 87], [40, 84], [43, 82], [46, 79], [48, 80], [51, 79], [54, 75], [56, 74], [59, 77], [62, 79]],
-    mix: [{ kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: .5, lead: 1, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .5, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .4 }],
-    still: n => n >= 4 && n < 13 || n >= 350, hits: [13, 108]
+    mix: [{ kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: .5, lead: 1, metal: .3 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .5, metal: .9 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: 1, lead: 1, metal: .4 }, { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: .8, metal: .5 }],
+    still: n => n >= 4 && n < 12 || n >= 412, hits: [12, 108]
   },
   // Geheimweg: dieselbe Harmonie, aber weit und schwebend. In der Röhre pulst nur der Bass
   schiff: {
@@ -173,7 +173,7 @@ export class Sound {
   }
   menu(dt) { this.clock += dt * 128 / 60 * .75; if (!this.ctx || this.ctx.state !== 'running') return; this.lp.frequency.setTargetAtTime(9000, this.ctx.currentTime, .3); const n = Math.floor(this.clock * 2); if (n === this.mstep) return; this.mstep = n; const at = this.ctx.currentTime + .03, [root, ch] = LIGHT[(n >> 4) % 4]; if (n % 16 === 0) { this.pad(at, root + 12, ch, 5.6, .7); } if ([0, 3, 6, 8, 11, 13].includes(n % 16)) this.pluck(at, ch[(n * 5) % 3] + 12 * ((n % 5) % 2), .1, .9); }
   tick(n, at) {
-    const S = this.song ??= SONG.werk; if (S.rund) n = (n % 384 + 384) % 384;
+    const S = this.song ??= SONG.werk; if (S.rund) n = (n % S.rund + S.rund) % S.rund;
     if (n < 0) { if (n === -46 || n === -26) this.pad(at, 26, [50, 57, 62], 4, .8); if (n === -36) this.noise(at, 1, .16, 'bandpass', 220, 1.1, this.drums, 4200); if (n >= -26 && n % 2 === 0) this.kick(at, .35 + (n + 26) / 60); if (n > -16) this.noise(at, .05, .05 + (n + 16) * .008, 'highpass', 7000, .5, this.drums); if (n === -16) this.noise(at, 1.8, .22, 'bandpass', 300, 1.2, this.drums, 6000); return; }
     const bar = n >> 4, q = n & 15, z = Math.min(S.mix.length - 1, n >> 7), m = S.mix[z], pos = (n >> 5) & 3, zoneStep = n & 127, bright = S.bright.includes(z), chords = bright ? S.light : S.dark, [root, ch] = chords[pos];
     const ende = S.mix.length * 128; if (n >= ende) { if (n === ende) { this.impact(at); this.pad(at, ...S.end, 9, 1.2); } return; }

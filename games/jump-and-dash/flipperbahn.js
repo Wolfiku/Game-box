@@ -1,12 +1,15 @@
 // ── Bahn über den Flippertisch ────────────────────────────────────────────────
 // Anders als path.js kein Weg ohne Ende, sondern ein geschlossener Kreis: Abschuss hinauf, drei Wege hinunter, unten durchs
 // Loch zurück zum Abschuss. Alle drei Wege haben denselben Anfang und dasselbe Ende, darum passt jeder nahtlos an jeden.
+// Bumper-Stadt und Rampe teilen sich unterwegs noch zweimal: art = '00', '01', '10', '11' sagt, wo es links (0) oder rechts (1) weitergeht.
 // Tisch: x quer, z längs (unten ist -z), Spielfeld auf y = 0. Richtung 0 = bergab, 90 = nach rechts, 180 = hinauf.
 import { BEAT, clamp, smooth, curve, frame } from './path.js';
 
 const PI = Math.PI, W = PI / 180, DS = 1;
-export const R1 = 75, RA = 107.5, LINKS = -215, OBEN = 480, GABEL = 205, TREFF = -245, LOCH = -570;
-export const FORK = 27, TREFFB = 71, LOCHB = 87, RUNDE = 96, SCHUSS = 3; // Schläge
+export const R1 = 60, RA = 107.5, LINKS = -215, OBEN = 480, GABEL = 220, TREFF = -260, LOCH = -570;
+export const FORK = 27, TREFFB = 87, LOCHB = 103, RUNDE = 112, SCHUSS = 3; // Schläge
+// Schläge der beiden Abzweigungen: Trennung und Zusammenkommen
+export const TEILUNG = { bumper: [[43.5, 52], [62.5, 71]], rampe: [[42, 66], [69.5, 84]], keller: [] };
 
 // Stücke der Bahn: gerade [Länge], Bogen [Winkel, Halbmesser], Looping. y als Höhe je Weg
 class Stift {
@@ -16,26 +19,33 @@ class Stift {
   bogen(w, r) { const l = Math.abs(w * W * r), n = Math.round(l), a = w * W / n; for (let i = 0; i < n; i++) { this.h += a / 2; this.x += Math.sin(this.h) * l / n; this.z -= Math.cos(this.h) * l / n; this.h += a / 2; this.add({ k: Math.sign(w) / r }); } return this; }
   // Looping: hinauf, kopfüber und seitlich versetzt wieder hinaus
   looping(r, quer) { const n = Math.round(2 * PI * r), x = this.x, z = this.z, f = [Math.sin(this.h), -Math.cos(this.h)], q = [Math.cos(this.h), Math.sin(this.h)]; for (let i = 1; i <= n; i++) { const w = i / n * 2 * PI, v = r * Math.sin(w), s = quer * smooth(i / n); this.x = x + f[0] * v + q[0] * s; this.z = z + f[1] * v + q[1] * s; this.add({ l: w, lr: r }); } return this; }
+  // Rückt das Stück seit Punkt i sanft zurecht, bis es genau bei x, z endet
+  ziel(i, x, z) { const n = this.P.length - 1 - i, dx = x - this.x, dz = z - this.z; for (let j = 1; j <= n; j++) { const f = smooth(j / n), q = this.P[i + j]; q.x += dx * f; q.z += dz * f; } this.x = x; this.z = z; return this; }
   marke(n) { this.marken[n] = this.P.length - 1; return this; }
 }
-const anfang = () => new Stift(LINKS, LOCH, PI).marke('start').gerade(OBEN - LOCH).marke('bogen').bogen(-180, RA).marke('feld').gerade(24).bogen(24, 150).bogen(-48, 150).bogen(24, 150);
+const anfang = () => new Stift(LINKS, LOCH, PI).marke('start').gerade(OBEN - LOCH).marke('bogen').bogen(-180, RA).marke('feld').gerade(24).bogen(21, 150).bogen(-42, 150).bogen(21, 150);
 const ende = p => { const d = p.gerade(24).bogen(-26, 170).bogen(52, 170).bogen(-26, 170), rest = LOCH - d.z; d.gerade(Math.max(1, -rest)).marke('loch'); return d.gerade(40).bogen(-180, RA).gerade(40).marke('ende'); };
+// Links oder rechts um eine Insel herum: gleich lang, danach geht es auf derselben Linie weiter
+const insel = (p, v, w = 36, r = 76) => p.bogen(v * w, r).bogen(-2 * v * w, r).bogen(v * w, r);
 const mitte = {
-  bumper: p => p.bogen(-90, R1).gerade(20).bogen(180, R1).marke('b1').gerade(190).marke('b2').bogen(-180, R1).gerade(20).bogen(90, R1),
-  rampe: p => p.gerade(118).marke('auf').looping(25, 9).marke('looping').gerade(22).marke('schnecke').bogen(-360, 70).marke('raus').bogen(-14.0701, 150).bogen(14.0701, 150),
-  keller: p => p.bogen(90, R1).gerade(20).bogen(-180, R1).marke('b1').gerade(190).marke('b2').bogen(180, R1).gerade(20).bogen(-90, R1)
+  bumper: (p, [a, b]) => { p.bogen(-90, R1).gerade(60).bogen(180, R1).marke('b1').gerade(25).marke('s1'); insel(p, a ? 1 : -1).marke('j1').gerade(26).bogen(-180, R1).gerade(25).marke('s2'); insel(p, b ? 1 : -1).marke('j2').gerade(26).marke('b2').bogen(180, R1).gerade(60).bogen(-90, R1); },
+  rampe: (p, [a, b]) => {
+    p.gerade(118).marke('auf').looping(25, 9).marke('looping').gerade(22).marke('s1'); { const i = p.P.length - 1, { x, z } = p; p.bogen(a ? 360 : -360, 78).ziel(i, x, z); } p.marke('j1').bogen(-14.0701, 150).bogen(14.0701, 150).marke('s2');
+    const i = p.P.length - 1, z = p.z - 203; if (b) p.bogen(65, 56).bogen(-130, 56).bogen(65, 56).ziel(i, 0, z); else p.bogen(-32, 96).bogen(32, 96).marke('klein').looping(15, 8).bogen(32, 96).bogen(-32, 96).ziel(i, 0, z); p.marke('j2');
+  },
+  keller: p => p.bogen(90, R1).gerade(60).bogen(-180, R1).marke('b1').gerade(230).bogen(180, R1).gerade(230).marke('b2').bogen(-180, R1).gerade(60).bogen(90, R1)
 };
 
 export class Flipperbahn {
-  constructor(level) {
-    this.level = level; this.weg = level.weg; this.beats = RUNDE; this.end = RUNDE * BEAT; this.t0 = 0; this.start = this.stop = 0; this.v0 = this.v1 = 46;
-    const p = anfang(); { const l = p.z - GABEL; p.gerade(Math.max(1, l)); p.x = 0; p.P.at(-1).x = 0; } p.marke('gabel'); mitte[this.weg](p); if (this.weg === 'rampe') p.gerade(p.z - TREFF); p.x = p.P.at(-1).x = 0; p.marke('treff'); ende(p);
+  constructor(level, art = '00') {
+    this.level = level; this.weg = level.weg; this.art = art; this.beats = RUNDE; this.end = RUNDE * BEAT; this.t0 = 0; this.start = this.stop = 0; this.v0 = this.v1 = 46;
+    const p = anfang(); { const l = p.z - GABEL; p.gerade(Math.max(1, l)); p.x = 0; p.P.at(-1).x = 0; } p.marke('gabel'); mitte[this.weg](p, [...art].map(Number)); if (this.weg === 'rampe') p.gerade(p.z - TREFF); p.x = p.P.at(-1).x = 0; p.marke('treff'); ende(p);
     this.roh(p); this.zeit(level.tempo);
   }
   roh(p) {
     const Q = p.P, n = Q.length, m = p.marken; this.len = [0]; let y0;
     // Höhen: je Weg eine Kurve über den Punkten, dazu das Loch am Ende
-    const I = m, H = this.weg === 'rampe' ? [[I.gabel + 6, 0], [I.auf - 10, 40], [I.looping, 40], [I.schnecke + 40, 45], [I.raus + 6, 26], [I.treff - 26, 0], [n, 0]] : this.weg === 'keller' ? [[I.gabel + 12, 0], [I.gabel + 118, -30], [I.treff - 124, -30], [I.treff - 14, 0], [n, 0]] : [[0, 0], [n, 0]];
+    const I = m, H = this.weg === 'rampe' ? [[I.gabel + 6, 0], [I.auf - 10, 40], [I.looping, 40], [I.s1 + 40, 45], [I.j1 + 6, 27], [I.s2 + 90, 27], [I.j2, 15], [I.treff - 14, 0], [n, 0]] : this.weg === 'keller' ? [[I.gabel + 22, 0], [I.gabel + 128, -30], [I.treff - 132, -30], [I.treff - 20, 0], [n, 0]] : this.art[1] === '0' ? [[I.s2 + 26, 0], [I.s2 + 84, 11], [I.j2 - 84, 11], [I.j2 - 22, 0], [n, 0]] : [[0, 0], [n, 0]];
     const T = [[I.loch - 2, 0], [I.loch + 52, -40], [I.ende - 150, -40], [I.ende - 24, 0], [n, 0]], hoch = i => i <= H[0][0] ? 0 : curve(H, i), tief = i => i > I.loch - 4 ? curve(T, i) : 0;
     const P = Q.map((q, i) => { y0 = hoch(i) + tief(i); return [q.x, y0 + (q.l ? q.lr * (1 - Math.cos(q.l)) : 0), q.z]; });
     // Übergänge zwischen Geraden und Bögen weich machen. Der Kreis ist zu, darum läuft der Mittelwert über das Ende hinweg
@@ -54,7 +64,7 @@ export class Flipperbahn {
   }
   // Zeit → Weg: je Abschnitt ein eigenes Tempo, so gestreckt, dass Gabel, Treffpunkt und Loch genau auf ihrem Schlag liegen
   zeit(K) {
-    const dt = this.dt = 1 / 240, A = [[0, 0], [14, this.s.feld + 6], [FORK, this.s.gabel], [TREFFB, this.s.treff], [LOCHB, this.s.loch], [RUNDE, this.total]], S = this.S_ = [0], N = Math.round(this.end / dt); this.dt = this.end / N;
+    const dt = this.dt = 1 / 240, A = [[0, 0], [14, this.s.feld + 6], [FORK, this.s.gabel], ...TEILUNG[this.weg].flatMap(([a, b], i) => [[a, this.s['s' + (i + 1)]], [b, this.s['j' + (i + 1)]]]), [TREFFB, this.s.treff], [LOCHB, this.s.loch], [RUNDE, this.total]], S = this.S_ = [0], N = Math.round(this.end / dt); this.dt = this.end / N;
     const v = Array.from({ length: N }, (_, i) => curve(K, (i + .5) * this.dt / BEAT));
     for (let a = 1; a < A.length; a++) { const i0 = Math.round(A[a - 1][0] * BEAT / this.dt), i1 = Math.round(A[a][0] * BEAT / this.dt), soll = A[a][1] - A[a - 1][1]; let ist = 0, w = 0; const h = i => { const u = (i - i0 + .5) / (i1 - i0); return Math.min(1, u * 5, (1 - u) * 5); }; for (let i = i0; i < i1; i++) { ist += v[i] * this.dt; w += v[i] * h(i) * this.dt; } const q = (soll - ist) / w; for (let i = i0; i < i1; i++) v[i] *= 1 + q * h(i); }
     for (let i = 0; i < N; i++) S.push(S[i] + v[i] * this.dt); this.v = v;

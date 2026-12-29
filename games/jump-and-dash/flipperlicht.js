@@ -8,7 +8,7 @@ export const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, 
 // uF1…uF3 Farben der Runde · uFieber Neon-Fieber 0…1 · uWucht Lichtschlag bei Ereignissen · uBump Leuchtkreise der großen Bumper (x, z, Halbmesser, Kraft)
 export const FL = {
   uHalle: { value: null }, uKunst: { value: null }, uSchild: { value: null }, uAnzeige: { value: null }, uWalzen: { value: null }, uF1: { value: V3(1, .1, .5) }, uF2: { value: V3(.1, .7, 1) }, uF3: { value: V3(1, .6, .1) }, uFieber: { value: 0 }, uWucht: { value: 0 }, uHell: { value: 1 }, uPx: { value: 400 },
-  uBump: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uBumpF: { value: Array.from({ length: 8 }, () => V3(1, 1, 1)) }, uWalze: { value: V3(0, 0, 0) }, uWahl: { value: V3(.6, .6, .6) }
+  uBump: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uBumpF: { value: Array.from({ length: 8 }, () => V3(1, 1, 1)) }, uWalze: { value: V3(0, 0, 0) }, uWahl: { value: V3(.6, .6, .6) }, uBis: { value: 1e9 }
 };
 const LICHT = /* glsl */`
 uniform sampler2D uHalle; uniform vec3 uF1, uF2, uF3; uniform float uFieber, uWucht, uHell;
@@ -89,12 +89,12 @@ void main() {
 // uv = quer, längs · farbe = Farbe des Wegs · art 0 Glas, 1 Leuchtrohr am Rand, 2 Seite
 const BAHN_V = `attribute vec3 farbe; attribute float art; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA; void main() { vP = position - cameraPosition; vN = normal; vF = farbe; vA = art; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const BAHN_F = /* glsl */`
-precision highp float; uniform sampler2D uNoise; uniform vec3 uWahl; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA;
+precision highp float; uniform sampler2D uNoise; uniform float uBis; varying vec3 vP, vN, vF; varying vec2 vUv; varying float vA;
 ${COMMON}
 ${LICHT}
 float band(float x, float a, float b, float s) { return smoothstep(a - s, a + s, x) * smoothstep(b + s, b - s, x); }
 void main() {
-  vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.) N = -N; float D = length(vP), x = vUv.x, s = vUv.y, ax = abs(x), nv = max(dot(N, V), 0.), we = welle(vP), lauf = fract(uBeat - s / 21.); vec3 F0 = mix(vF, regen(s * .012 - uTime * .8), uFieber); vec3 col;
+  if (vUv.y > uBis) discard; vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.) N = -N; float D = length(vP), x = vUv.x, s = vUv.y, ax = abs(x), nv = max(dot(N, V), 0.), we = welle(vP), lauf = fract(uBeat - s / 21.); vec3 F0 = mix(vF, regen(s * .012 - uTime * .8), uFieber); vec3 col;
   if (vA > .5 && vA < 1.5) { col = F0 * (.75 + 2.2 * exp(-5. * lauf) + 1.4 * we) + .10; }
   else if (vA > 1.5 && vA < 2.5) { vec3 e = halle(reflect(-V, N), 3.); col = e * e * e * .8 * uHell + F0 * .10; }
   else {
@@ -103,14 +103,14 @@ void main() {
     float platte = band(fract(s / 7.) * 7., 0., .10, w * 1.5); col += F0 * platte * .16 * nah;
     float spur = band(ax, 1.11, 1.19, w); col += mix(F0, vec3(1.), .35) * spur * (.42 + 1.1 * we);
     // Pfeile laufen im Takt voraus, darunter Lämpchen in jeder Spur
-    float weiche = clamp(vA - 3., 0., 1.), wahl = dot(uWahl, F0.r > max(F0.g, F0.b) ? vec3(1., 0., 0.) : F0.b > F0.g ? vec3(0., 1., 0.) : vec3(0., 0., 1.)); wahl *= wahl; float zz = fract((s + ax * .8) / 21.) * 21., pf = band(zz, 0., .8, .06 + D * .003) * step(ax, .66) + band(zz, 1.5, 2.3, .06 + D * .003) * step(ax, .66); col += F0 * pf * (1. - weiche) * (.10 + .9 * exp(-4. * fract(uBeat * .5 - s / 42.)));
-    // Weiche: jede Spur in der Farbe ihres Wegs, große Pfeile laufen voraus, die gewählte Spur strahlt
-    if (weiche > 0.) { float q = abs(x - floor(x / 2.3 + .5) * 2.3), z = fract((s + q * 1.25) / 9. - uBeat * .5) * 9., g = .05 + D * .006, pw = band(z, 0., 2.6, g) * smoothstep(.98 + w, .92, q) * (.35 + .65 * smoothstep(0., 2.6, z)); col += F0 * weiche * (.05 + .22 * wahl) * smoothstep(1.2, .2, q) + F0 * weiche * band(q, .98, 1.12, w) * (.3 + 1.6 * wahl) + mix(F0, vec3(1.), .08 + .10 * wahl) * weiche * pw * (.14 + .95 * wahl); }
+    float weiche = clamp(vA - 3., 0., 1.), zz = fract((s + ax * .8) / 21.) * 21., pf = band(zz, 0., .8, .06 + D * .003) * step(ax, .66) + band(zz, 1.5, 2.3, .06 + D * .003) * step(ax, .66); col += F0 * pf * (1. - weiche) * (.10 + .9 * exp(-4. * fract(uBeat * .5 - s / 42.)));
+    // Weiche: große Pfeile laufen auf allen Spuren voraus
+    if (weiche > 0.) { float q = abs(x - floor(x / 2.3 + .5) * 2.3), z = fract((s + q * 1.25) / 9. - uBeat * .5) * 9., g = .05 + D * .006, pw = band(z, 0., 2.6, g) * smoothstep(.98 + w, .92, q) * (.35 + .65 * smoothstep(0., 2.6, z)); col += F0 * weiche * (.13) * smoothstep(1.2, .2, q) + F0 * weiche * band(q, .98, 1.12, w) * .9 + mix(F0, vec3(1.), .14) * weiche * pw * .55; }
     vec2 q = vec2(abs(ax - 2.3 * step(1.15, ax)), (fract(s / 3.5) - .5) * 3.5); float lp = smoothstep(.17 + w, .12, length(q)) * step(1.15, ax) * (1. - weiche); col += mix(F0, uF3, .5) * lp * (.14 + 1.5 * exp(-5. * fract(uBeat - floor(s / 3.5) / 6.)));
     col += F0 * band(ax, 3.18, 3.30, w) * (.6 + 1.2 * we) + F0 * smoothstep(2.4, 3.45, ax) * .055;
     vec3 R = reflect(-V, normalize(N + vec3(n.g - .5, 0., n.b - .5) * .05)), e = halle(R, 1.8); col += e * e * e * 2.0 * uHell * (.05 + .85 * pow(1. - nv, 4.)); vec3 hd = uHero - vP; col += vec3(1.9, .75, .2) * exp(-dot(hd, hd) * .30) * .30;
   }
-  gl_FragColor = vec4(fog(col, vP), 1.);
+  col += mix(F0, vec3(1.), .6) * 3. * smoothstep(5., 0., uBis - vUv.y); gl_FragColor = vec4(fog(col, vP), 1.);
 }`;
 
 // ── Unter dem Spielfeld: Platinen, Leiterbahnen mit Lichtpulsen, Sockel ───────
