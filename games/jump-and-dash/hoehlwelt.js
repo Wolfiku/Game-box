@@ -30,10 +30,10 @@ const im = (z, b) => b > z[0] && b < z[1];
 export class Hoehlenverkehr extends Fallverkehr {
   constructor(scene, path, data) {
     super(scene, path, data); const P = this.pools, neu = (name, fn, n) => { const k = new Kit(3000); fn(k); if (P[name]) { this.group.remove(P[name].mesh); P[name].mesh.geometry.dispose(); } P[name] = new Pool(k.geometry(), n, M.frei); this.group.add(P[name].mesh); };
-    neu('x', K10.klotz, 16); neu('lorex', K10.lorePark, 12); neu('J', K10.schranke(6.9), 6); neu('j', K10.schranke(2.05), 8); neu('R', K10.stuetztor(6.9), 6); neu('r1', K10.stuetztor(2.3), 4); neu('a', K10.lore, 8); neu('b', K10.drusenkugeln, 3); neu('o', K10.tropfstein, 8); neu('wurzel', K10.wurzel, 8); neu('scholle', K10.leuchtplatte, 36);
+    neu('x', K10.klotz, 16); neu('lorex', K10.lorePark, 12); neu('J', K10.schranke(6.9), 6); neu('j', K10.schranke(2.05), 8); neu('R', K10.stuetztor(6.9), 6); neu('r1', K10.stuetztor(2.3), 4); neu('a', K10.lore, 8); neu('b', K10.drusenkugeln, 3); neu('o', K10.tropfstein, 8); neu('wurzel', K10.wurzel, 8); neu('scholle', K10.leuchtplatte, 36); neu('absprung', K10.absprung, 4); neu('sprungpfeil', K10.sprungpfeil, 4);
     neu('stachel', K10.stachel, 10); neu('kamm', K10.kamm(6.9), 3); neu('Rh', K10.stuetztor(6.9, 2.7), 3); neu('wagen', K10.foerderwagen, 14); neu('rampe', K10.rampe, 2);
   }
-  vor(data) { super.vor(data); const C = [[.62, .30, .16], [.20, .42, .55], [.50, .20, .34]]; let n = 0; for (const o of data.obstacles) { if (o.type === 'x') { const i = o.beat * 7 + o.lane * 5 | 0; o.pool = im(this.path.level.ruecken, o.beat) ? 'stachel' : im(this.path.level.mine, o.beat) && i % 3 ? 'lorex' : 'x'; } if (o.type === 'j' && im(this.path.level.ruecken, o.beat)) o.kamm = 1; if (o.type === 'a') o.col = C[n++ % 3]; } data.decks.forEach(d => { d.hell = 0; }); }
+  vor(data) { super.vor(data); const C = [[.62, .30, .16], [.20, .42, .55], [.50, .20, .34]]; let n = 0; for (const o of data.obstacles) { if (o.type === 'x') { const i = o.beat * 7 + o.lane * 5 | 0; o.pool = im(this.path.level.ruecken, o.beat) ? 'stachel' : im(this.path.level.mine, o.beat) && i % 3 ? 'lorex' : 'x'; } if (o.type === 'j' && im(this.path.level.ruecken, o.beat)) o.kamm = 1; if (o.type === 'a') o.col = C[n++ % 3]; } data.decks.forEach(d => { d.hell = 0; d.sprung = d.type === 'f' && data.decks.some(e => e.type === 'f' && e.lane === d.lane && e.beat > d.end && e.beat < d.end + 1.2); }); }
   // Leuchtplatten: Beim Betreten gehen sie an, dahinter kippen sie weg und verlöschen
   wagen(d, X, s, time) {
     if (d.type !== 'f') return this.zug(d, X, s);
@@ -42,6 +42,8 @@ export class Hoehlenverkehr extends Fallverkehr {
       const q = d.s + i * L, w = max(0, (s - q - L - .5) / 20); if (q - s < -46 || q - s > 300 || w > 1.7) continue; const v = i % 2 ? 1 : -1, lauf = d.t0 > 0 && u < 3 ? Math.exp(-pow2((u * 46 - i * L) / 9)) + (auf ? .8 : 0) : 0, hell = .42 + .18 * puls + .42 * min(1.2, lauf);
       this.place(q + L / 2, d.x, d.top + .03 * sin(time * 1.9 + i + d.beat) * (w ? 1 : .6) - 2.6 * w * w, X).multiply(A.makeRotationZ(v * (.5 * w + .01 * sin(time * 1.3 + i)))).multiply(A.makeRotationX(.7 * w * w)).multiply(A.makeTranslation(0, 0, L / 2)); B.copy(X).multiply(A.makeScale(1, 1, (L - .12) / PL)); const k = max(.15, 1 - w); P.scholle.add(B, 1, 1, 1, hell * k); if (w < .3) P.unten.add(B, .8, 1, 1.2, .9 + .3 * lauf); if (!i) P.kante.add(X);
     }
+    // Geht es auf derselben Spur erst hinter einer Lücke weiter, zeigen gelbe Kante und Pfeile: hier springen
+    const e = d.s + d.len; if (d.sprung && e > s - 3 && e - s < 75) { this.place(e, d.x, d.top, X); P.absprung.add(X, 1, 1, 1, .9 + .5 * puls); X.multiply(A.makeTranslation(0, 1.25 + .22 * puls, -1.6)); P.sprungpfeil.add(X, 1, 1, 1, 1 + .5 * puls); }
     return true;
   }
   // Förderzug: vorn die Rampe, dahinter gedeckte Wagen, über die man läuft
