@@ -195,6 +195,7 @@ class Game {
     addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest?.('#rail')) e.preventDefault(); }, { passive: false });
     const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' };
     addEventListener('keydown', e => { if (e.repeat) return; if (this.state === 'ende') { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest?.('button')) return; e.preventDefault(); this.reset(false); } return; } if (this.state === 'map') { if (e.key === 'Escape') this.map.leave(); else if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.map.key(K[e.key]); } return; } if (e.key === 'Escape' || e.key === 'p') return $('pause').hidden ? this.pause() : this.resume(); const d = K[e.key]; if (!d || !$('pause').hidden || this.state === 'menu') return; if (e.target.closest?.('button') && e.key === ' ' && this.state !== 'play') return; this.sound.unlock(); e.preventDefault(); this.state === 'title' ? this.start() : act(d); });
+    for (const e of ['pointerup', 'touchend']) addEventListener(e, () => this.sound.unlock(), { capture: true, passive: true }); // Safari gibt den Ton erst beim Loslassen frei
     const on = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); this.sound.unlock(); fn(); });
     on('tap', () => this.start()); on('btn-pause', () => this.pause()); on('p-go', () => this.resume()); on('p-again', () => { this.resume(); this.wipe(() => this.reset(false)); }); on('p-menu', () => { this.resume(); this.open ? this.karte(this.welt, false, this.place) : this.wipe(() => this.toMenu(true)); });
     on('d-map', () => { this.sound.sfx('tap'); this.karte(this.welt, false, this.place); }); document.querySelectorAll('#welten button').forEach(b => b.addEventListener('click', () => { const w = +b.dataset.welt; if (this.state !== 'map' || this.wiping || this.map.reise || this.map.flugT || this.map.nr === w) return; this.sound.sfx('tap'); this.wechsel(w); })); on('d-again', () => { this.sound.sfx('tap'); this.wipe(() => this.reset(false)); });
@@ -238,6 +239,7 @@ class Game {
     this.puls = performance.now(); if (this.r.getContext().isContextLost()) return; try { this.bild(now); this.stolper = 0; } catch (e) { if (!this.stolper++) console.error(e); if (this.stolper > 40) { this.r.setAnimationLoop(null); this.bereit = false; window.panne('Das Spiel ist gestolpert.', e?.message); } }
   }
   bild(now) {
+    this.sound.pflege(now);
     const ms = now - this.last; this.last = now; let dt = Math.min(.05, ms / 1000); this.pace(ms);
     if (!$('pause').hidden) return; this.time += dt; if (this.state === 'map') { this.map.frame(dt); this.wacht(dt); return; } const steps = Math.ceil(dt / .0125); for (let i = 0; i < steps; i++) this.step(dt / steps); this.draw(dt);
   }
@@ -256,7 +258,8 @@ class Game {
     if (this.state !== 'outro' && this.state !== 'menu' && !this.open) this.title.update(d); if (this.open) advance(this.data, this.t);
     // Bewegung
     const tx = (this.lane - 1) * LANE, px = this.x; this.x += (tx - this.x) * (1 - Math.exp(-19 * d)); this.side += ((this.x - px) / Math.max(d, 1e-5) / 16 - this.side) * (1 - Math.exp(-20 * d));
-    if (this.open) this.terrain(s, beat, d); const gr = this.ground;
+    const vorher = this.ground, steht = this.vy === 0 && vorher > -50 && this.y <= vorher + .001; if (this.open) this.terrain(s, beat, d); const gr = this.ground;
+    if (steht && !this.fly && gr > .1 && this.y > gr && this.y - gr < .25) this.y = gr; // Die Platte federt nach: er geht mit ihr mit, das ist keine neue Landung
     if (this.fly || this.dead) { /* terrain() führt den großen Sprung */ }
     else if (this.y > gr || this.vy > 0) { this.vy -= this.g * d; this.y += this.vy * d; if (this.y <= gr) { this.stufe += gr - this.y; this.y = gr; this.g = G; this.vy = this.flip = 0; this.sound.sfx(gr > 1 ? 'dach' : gr > 0 ? 'floss' : 'land'); if (gr > 1) { this.shake = Math.max(this.shake, .12); this.puff(9, 5); } this.puff(7, 4); if (this.next) { const n = this.next[0]; this.next = null; n === 'up' ? this.jump() : this.roll(); } } } else this.y = gr;
     if (this.dead) return;
