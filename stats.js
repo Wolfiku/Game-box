@@ -4,7 +4,7 @@
 // Werte je Spiel: [Name, Zahl oder Text]. Leere Werte werden weggelassen
 const GAME_STATS = {
   'games/jump-and-dash/index.html': read => {
-    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {}, d = s.levels?.staudamm || {}, c = s.levels?.stadt || {}, p = s.levels?.park || {}, h = s.levels?.hafen || {}, f = s.levels?.flughafen || {}, x = s.levels?.absturz || {}, e = s.levels?.eisfall || {}, k = s.levels?.kristall || {}, g = s.levels?.gletscher || {}, q = s.levels?.pinball || {};
+    const s = read('jumpanddash_v1') || {}, b = s.levels?.bruecke || {}, d = s.levels?.staudamm || {}, c = s.levels?.stadt || {}, p = s.levels?.park || {}, h = s.levels?.hafen || {}, f = s.levels?.flughafen || {}, x = s.levels?.absturz || {}, e = s.levels?.eisfall || {}, k = s.levels?.kristall || {}, g = s.levels?.gletscher || {}, hq = s.levels?.quellen || {}, q = s.levels?.pinball || {};
     return [['Tutorial', s.done && 'geschafft'], ['Muttern insgesamt', s.total], ['Meiste Muttern im Werk', s.best && `${s.best} von 398`], ['Läufe', s.runs], ['Stürze', s.falls], ['Wenigste Stürze in einem Lauf', s.done && (s.fewest || 'keiner')],
       ['Brücke', b.done ? `geschafft beim ${b.done}. Versuch` : b.far && `${Math.floor(b.far * 100)} % geschafft`], ['Meiste Muttern auf der Brücke', b.best && `${b.best} von 384`], ['Versuche auf der Brücke', b.tries],
       ['Staudamm', d.done ? `geschafft beim ${d.done}. Versuch` : d.far && `${Math.floor(d.far * 100)} % geschafft`], ['Meiste Muttern am Staudamm', d.best && `${d.best} von 420`], ['Versuche am Staudamm', d.tries],
@@ -16,6 +16,7 @@ const GAME_STATS = {
       ['Eisfall', e.done ? `geschafft beim ${e.done}. Versuch` : e.far && `${Math.floor(e.far * 100)} % geschafft`], ['Meiste Muttern am Eisfall', e.best && `${e.best} von 499`], ['Versuche am Eisfall', e.tries],
       ['Kristallhöhle', k.done ? `geschafft beim ${k.done}. Versuch` : k.far && `${Math.floor(k.far * 100)} % geschafft`], ['Meiste Muttern in der Kristallhöhle', k.best && `${k.best} von 531`], ['Versuche in der Kristallhöhle', k.tries],
       ['Gletscherbahn', g.done ? `geschafft beim ${g.done}. Versuch` : g.far && `${Math.floor(g.far * 100)} % geschafft`], ['Meiste Muttern auf der Gletscherbahn', g.best && `${g.best} von 550`], ['Versuche auf der Gletscherbahn', g.tries],
+      ['Die heißen Quellen', hq.done ? `geschafft beim ${hq.done}. Versuch` : hq.far && `${Math.floor(hq.far * 100)} % geschafft`], ['Meiste Muttern in den heißen Quellen', hq.best && `${hq.best} von 616`], ['Versuche in den heißen Quellen', hq.tries],
       ['Pinball-Rekord', q.best && `${q.best.toLocaleString('de-DE')} Punkte`], ['Höchste Runde im Pinball', q.runde], ['Versuche im Pinball', q.tries]];
   },
   'games/kesselwerk/index.html': read => {

@@ -131,6 +131,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
     still: n => n >= 363 && n < 382 || n >= 768 && n < 788, hits: [382, 788]
   },
+  // Die heißen Quellen: Fünftonleiter in e-Moll wie auf der Koto, am See bricht G-Dur durch, im Dampfsturm rast alles, am Ende glühen tiefe Töne
+  quellen: {
+    dark: [[40, [59, 64, 67]], [36, [59, 64, 67]], [43, [59, 62, 67]], [38, [57, 62, 66]]], light: [[43, [62, 67, 71]], [38, [62, 66, 69]], [40, [64, 67, 71]], [36, [64, 67, 72]]], bright: [2, 4, 5], low: 0, end: [43, [67, 71, 74, 79]],
+    lead: [[0, 76], [1, 79], [2, 81], [4, 83], [6, 81], [7, 79], [8, 76], [11, 74], [12, 76], [14, 79], [16, 83], [17, 86], [18, 88], [20, 86], [22, 83], [24, 81], [26, 83], [28, 79], [30, 76], [32, 74], [33, 76], [34, 79], [36, 81], [38, 83], [40, 86], [43, 83], [46, 81], [48, 88], [50, 86], [52, 83], [54, 81], [56, 79], [58, 81], [60, 76], [62, 74]],
+    mix: [
+      { kick: 1, snare: .9, hat: 2, bass: 2, arp: .8, pad: .7, lead: .9, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .8, metal: .5 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .5, lead: .4, metal: .8 },
+      { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: .9, metal: .5 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .7, pad: .6, lead: .8, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .7, lead: .7, metal: 1 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .8, lead: .9, metal: .8 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: .9, pad: .7, lead: 1, metal: 1 }],
+    still: n => n >= 508 && n < 526 || n >= 853 && n < 871, hits: [526, 871]
+  },
   // Pinball: läuft im Kreis (vier Teile je Runde) und rutscht jede Runde einen Halbton höher. Funk in c-Moll, unten hell in Es
   pinball: {
     rund: 448, dark: [[36, [58, 63, 67]], [41, [60, 63, 69]], [44, [60, 63, 67]], [43, [59, 65, 67]]], light: [[39, [63, 67, 70]], [36, [63, 67, 72]], [44, [63, 68, 72]], [46, [62, 65, 70]]], bright: [2], low: 0, end: [39, [67, 70, 75]],
@@ -235,6 +247,7 @@ export class Sound {
     else if (name === 'dach') { this.osc('sine', 120, t, .14, E(.4, .14, .001), 60); this.clank(t, .1 * v); this.noise(t, .1, .16, 'bandpass', 700, 1.2, F); }
     else if (name === 'hupe') for (const f of v > .9 ? [155, 196, 233] : [392, 494]) { const e = this.ctx.createBiquadFilter(); e.type = 'lowpass'; e.frequency.value = v > .9 ? 1300 : 2200; e.connect(E(v > .9 ? .24 : .34, v > .9 ? .8 : .34, .02)); this.osc('sawtooth', f * 1.03, t, v > .9 ? .8 : .34, e, f * .97); }
     else if (name === 'wusch') { this.noise(t, .42, .5 * v, 'bandpass', 2600, .8, F, 240); this.osc('sawtooth', 210, t, .4, E(.11, .4, .02), 82); }
+    else if (name === 'zisch') { this.noise(t, .7, .34 * v, 'bandpass', 1900, .6, F, 700); this.noise(t, .3, .18 * v, 'highpass', 5200, .6, F); }
     else if (name === 'donner') { this.noise(t, 2.4, .55 * v, 'lowpass', 900, .5, F, 60); this.noise(t, .16, .3 * v, 'highpass', 1800, .5, F); this.osc('sine', 62, t, 1.6, E(.4, 1.6, .01), 26); }
     else if (name === 'bruch') { this.noise(t, .7, .5, 'lowpass', 1500, .7, F, 110); for (let i = 0; i < 4; i++) this.noise(t + i * .07, .08, .3, 'bandpass', 500 + Math.random() * 900, 1.4, F, 200); this.osc('sine', 70, t, .6, E(.6, .6, .002), 30); }
     else if (name === 'sturz') { this.noise(t, 1.2, .3, 'bandpass', 1800, .9, F, 260); this.osc('triangle', 620, t, 1.1, E(.16, 1.1, .02), 110); }

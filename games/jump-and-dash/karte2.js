@@ -13,7 +13,7 @@ export const ORTE2 = [
   { name: 'Der Eisfall', text: 'Ein Wasserfall, mitten im Sturz gefroren. Senkrecht hinauf bis über die Wolken, dann taut alles.', open: true, id: 'eisfall', nuts: 499 },
   { name: 'Die Kristallhöhle', text: 'Tief im Berg leuchtet jeder Schritt. Ein Dom aus Riesenkristallen, eine Mine und jemand, der dort wohnt.', open: true, id: 'kristall', nuts: 531 },
   { name: 'Die Gletscherbahn', text: 'Von Gondel zu Gondel über Gletscher und Wolken. Dann reißt das Seil, und der Sturm zieht auf.', open: true, id: 'gletscher', nuts: 550 },
-  { name: 'Die heißen Quellen', text: 'Hier taut das Eis. Achtung, die Geysire haben ihren eigenen Takt.' },
+  { name: 'Die heißen Quellen', text: 'Das bisher schwerste Level. Mit dem Boot den heißen Fluss hinab, und die Geysire haben ihren eigenen Takt.', open: true, id: 'quellen', nuts: 616 },
   { name: 'Die Lavahöhlen', text: 'Auf Steinplatten den glühenden Fluss hinunter.' },
   { name: 'Der Vulkan', text: 'Das Finale: einmal quer durch den Ausbruch.' }
 ];
