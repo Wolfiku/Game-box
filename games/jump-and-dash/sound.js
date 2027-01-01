@@ -119,6 +119,18 @@ const SONG = {
       { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
     still: n => n >= 744 && n < 762 || n >= 1044 && n < 1062, hits: [762, 1062]
   },
+  // Die Gletscherbahn: Walzertraum in g-Moll, im Maschinenhaus stampft es, über den Wolken geht B-Dur auf, im Sturm treibt der Bass
+  gletscher: {
+    dark: [[43, [58, 62, 67]], [39, [58, 63, 67]], [34, [58, 62, 65]], [41, [57, 60, 65]]], light: [[34, [62, 65, 70]], [41, [65, 69, 72]], [39, [63, 67, 70]], [43, [62, 67, 70]]], bright: [1, 4, 5, 7, 8], low: 0, end: [34, [65, 70, 74, 77]],
+    lead: [[0, 79], [3, 82], [6, 86], [8, 84], [11, 82], [14, 79], [16, 82], [19, 87], [22, 86], [26, 82], [30, 79], [32, 77], [35, 82], [38, 86], [41, 89], [44, 86], [48, 84], [51, 81], [54, 84], [57, 86], [60, 82], [62, 81]],
+    mix: [
+      { kick: 1, snare: .8, hat: 1, bass: 2, arp: .8, pad: .7, lead: .5, metal: .6 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: 1, metal: .1 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .6, pad: .4, lead: .3, metal: 1 }, { kick: 1, snare: .9, hat: 2, bass: 2, arp: 1, pad: 1, lead: .7, metal: .3 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: 0 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .9, lead: .9, metal: .5 },
+      { kick: 1, snare: 1, hat: 2, bass: 3, arp: .8, pad: .6, lead: .6, metal: 1 }, { kick: 1, snare: 1, hat: 2, bass: 3, arp: 1, pad: .8, lead: .9, metal: .4 },
+      { kick: 1, snare: 1, hat: 2, bass: 2, arp: 1, pad: 1, lead: 1, metal: .2 }],
+    still: n => n >= 363 && n < 382 || n >= 768 && n < 788, hits: [382, 788]
+  },
   // Pinball: läuft im Kreis (vier Teile je Runde) und rutscht jede Runde einen Halbton höher. Funk in c-Moll, unten hell in Es
   pinball: {
     rund: 448, dark: [[36, [58, 63, 67]], [41, [60, 63, 69]], [44, [60, 63, 67]], [43, [59, 65, 67]]], light: [[39, [63, 67, 70]], [36, [63, 67, 72]], [44, [63, 68, 72]], [46, [62, 65, 70]]], bright: [2], low: 0, end: [39, [67, 70, 75]],
