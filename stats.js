@@ -14,7 +14,7 @@ const GAME_STATS = {
       ['Flughafen', f.done ? `geschafft beim ${f.done}. Versuch` : f.far && `${Math.floor(f.far * 100)} % geschafft`], ['Meiste Muttern am Flughafen', f.best && `${f.best} von 574`], ['Versuche am Flughafen', f.tries],
       ['Absturz im Schnee', x.done ? `geschafft beim ${x.done}. Versuch` : x.far && `${Math.floor(x.far * 100)} % geschafft`], ['Meiste Muttern im Schnee', x.best && `${x.best} von 522`], ['Versuche im Schnee', x.tries],
       ['Eisfall', e.done ? `geschafft beim ${e.done}. Versuch` : e.far && `${Math.floor(e.far * 100)} % geschafft`], ['Meiste Muttern am Eisfall', e.best && `${e.best} von 499`], ['Versuche am Eisfall', e.tries],
-      ['Kristallhöhle', k.done ? `geschafft beim ${k.done}. Versuch` : k.far && `${Math.floor(k.far * 100)} % geschafft`], ['Meiste Muttern in der Kristallhöhle', k.best && `${k.best} von 516`], ['Versuche in der Kristallhöhle', k.tries],
+      ['Kristallhöhle', k.done ? `geschafft beim ${k.done}. Versuch` : k.far && `${Math.floor(k.far * 100)} % geschafft`], ['Meiste Muttern in der Kristallhöhle', k.best && `${k.best} von 531`], ['Versuche in der Kristallhöhle', k.tries],
       ['Pinball-Rekord', q.best && `${q.best.toLocaleString('de-DE')} Punkte`], ['Höchste Runde im Pinball', q.runde], ['Versuche im Pinball', q.tries]];
   },
   'games/kesselwerk/index.html': read => {

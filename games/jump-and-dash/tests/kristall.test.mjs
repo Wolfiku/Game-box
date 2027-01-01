@@ -13,7 +13,7 @@ const len = v => Math.hypot(...v), sub = (a, b) => a.map((x, i) => x - b[i]), we
 for (const { name, L, path, data } of wege) {
   test(`${name}: 135 Sekunden am Stück`, () => assert.equal(L.beats * BEAT, 135));
 
-  test(`${name}: drittes Level von Welt 2, luftiger als der Hafen`, () => { const luft = K => { const Z = fest(K), d = Z.slice(1).map((r, i) => r[0] - Z[i][0]).filter(v => v < 2.2); return d.reduce((a, b) => a + b) / d.length; }; assert.ok(luft(L) >= luft(LEVEL6) + .05, `${luft(L).toFixed(2)} gegen ${luft(LEVEL6).toFixed(2)}`); });
+  test(`${name}: das schwerste Level bisher, dichter als der Hafen, aber mit Luft zum Atmen`, () => { const luft = K => { const Z = fest(K), d = Z.slice(1).map((r, i) => r[0] - Z[i][0]).filter(v => v < 2.2); return d.reduce((a, b) => a + b) / d.length; }; assert.ok(luft(L) < luft(LEVEL6) && luft(L) >= 1.5, `${luft(L).toFixed(2)} gegen ${luft(LEVEL6).toFixed(2)}`); });
 
   test(`${name}: jede Reihe ist schaffbar und lässt genug Zeit`, () => fest(L).forEach(([beat, code, line], i, Z) => {
     assert.ok(!'xaLkp'.includes(code[line]), `Schlag ${beat}: die Ideallinie ist versperrt`);
@@ -34,7 +34,7 @@ for (const { name, L, path, data } of wege) {
   });
 
   // Diese Zahl steht auch in orte.js, app.js und stats.js
-  test(`${name}: Muttern`, () => assert.equal(data.nuts.length, 516));
+  test(`${name}: Muttern`, () => assert.equal(data.nuts.length, 531));
 
   test(`${name}: kein Film vor dem Lauf`, () => assert.ok(!L.vorfilm));
 
